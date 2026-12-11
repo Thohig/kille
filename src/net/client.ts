@@ -1,14 +1,23 @@
 import { signal } from '@preact/signals';
-import type { PlayerView } from '../engine/types';
-import type { ClientLink, LobbyInfo } from './protocol';
+import type { ActionMsg, ClientLink, ClockInfo, LobbyInfo } from './protocol';
+
+export interface AutoNote {
+  seat: string;
+  reason: 'timeout' | 'ai' | 'disconnected';
+  seq: number;
+  at: number;
+}
 
 /** Klientens bild av partiet: det den fått från värden, inget mer. */
-export class GameClient {
-  readonly view = signal<PlayerView | null>(null);
+export class GameClient<V = unknown> {
+  readonly view = signal<V | null>(null);
+  readonly seq = signal(0);
   readonly lobby = signal<LobbyInfo | null>(null);
   readonly seat = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly welcomed = signal(false);
+  readonly clock = signal<(ClockInfo & { receivedAt: number }) | null>(null);
+  readonly lastAuto = signal<AutoNote | null>(null);
   private unsub: () => void;
 
   constructor(
@@ -28,8 +37,16 @@ export class GameClient {
           if (!msg.lobby.started) this.view.value = null;
           break;
         case 'view':
-          this.view.value = msg.view;
+          this.view.value = msg.view as V;
+          this.seq.value = msg.seq;
           this.error.value = null;
+          break;
+        case 'clock':
+          // Räkna om till lokal tid: klockorna på olika enheter behöver inte stämma.
+          this.clock.value = { ...msg.clock, receivedAt: Date.now() };
+          break;
+        case 'auto':
+          this.lastAuto.value = { seat: msg.seat, reason: msg.reason, seq: msg.seq, at: Date.now() };
           break;
         case 'error':
           this.error.value = msg.message;
@@ -42,8 +59,12 @@ export class GameClient {
     this.link.send({ t: 'hello', name, token });
   }
 
-  act(action: 'keep' | 'swap'): void {
-    this.link.send({ t: 'act', action });
+  act(action: ActionMsg | string): void {
+    this.link.send({ t: 'act', action: typeof action === 'string' ? { type: action } : action });
+  }
+
+  takeBack(): void {
+    this.link.send({ t: 'takeBack' });
   }
 
   close(): void {

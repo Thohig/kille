@@ -1,4 +1,4 @@
-import { createDeck, RANK_OF, type Card, type CardKind } from './cards';
+import { createDeck, rankOf, type Card, type CardKind } from './cards';
 import { createGame } from './game';
 import type { Rules } from './rules';
 import type { GameState, PlayerId } from './types';
@@ -23,9 +23,9 @@ export function rigged(opts: {
   lives?: Record<PlayerId, number>;
 }): GameState {
   const s = createGame(opts.players ?? P4, opts.rules, 1);
-  const pool = createDeck();
+  const pool = createDeck(s.rules.deck);
   const take = (kind: CardKind): Card => {
-    const i = pool.findIndex((c) => c.rank === RANK_OF[kind]);
+    const i = pool.findIndex((c) => c.rank === rankOf(s.rules.deck, kind));
     if (i < 0) throw new Error(`Slut på ${kind}`);
     return pool.splice(i, 1)[0];
   };
@@ -54,6 +54,7 @@ export function rigged(opts: {
     deck: [...top, ...pool],
     order,
     turnIndex: 0,
+    swaps: [],
     knowledge,
   };
   return s;

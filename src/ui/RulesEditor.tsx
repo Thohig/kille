@@ -1,4 +1,4 @@
-import { KINDS, type CardKind } from '../engine/cards';
+import { DECKS, type CardKind } from '../engine/cards';
 import type { Rules, SwapReaction } from '../engine/rules';
 
 const REACTIONS: { value: SwapReaction | ''; label: string }[] = [
@@ -7,11 +7,8 @@ const REACTIONS: { value: SwapReaction | ''; label: string }[] = [
   { value: 'stop', label: 'Stopp – korten visas' },
   { value: 'skip', label: 'Förbi – nästa spelare' },
   { value: 'penalty', label: 'Hugg – frågaren förlorar liv' },
+  { value: 'undo', label: 'Mjau – byten går tillbaka, frågaren förlorar liv' },
 ];
-
-const FIGURE_KINDS = KINDS.filter((k) => k.figure)
-  .map((k) => k)
-  .reverse();
 
 interface Props {
   rules: Rules;
@@ -21,6 +18,7 @@ interface Props {
 /** Husregler. Utan onChange visas de bara (för klienter i ett rum). */
 export function RulesEditor({ rules, onChange }: Props) {
   const ro = !onChange;
+  const figureKinds = DECKS[rules.deck].filter((k) => k.figure).slice().reverse();
   const setReaction = (kind: CardKind, value: string) => {
     const next = { ...rules.swapReactions };
     if (value) next[kind] = value as SwapReaction;
@@ -57,10 +55,10 @@ export function RulesEditor({ rules, onChange }: Props) {
       </label>
 
       <p class="dampad liten">När någon vill byta med en spelare som har kortet:</p>
-      {FIGURE_KINDS.map((k) => (
+      {figureKinds.map((k) => (
         <label class="rad" key={k.key}>
           <span class="vaxer">{k.name}</span>
-          <select style="width:auto;max-width:62%" disabled={ro} value={rules.swapReactions[k.key] ?? ''} onChange={(e) => setReaction(k.key, (e.target as HTMLSelectElement).value)}>
+          <select style="width:auto;max-width:62%" disabled={ro} value={rules.swapReactions[k.key as CardKind] ?? ''} onChange={(e) => setReaction(k.key as CardKind, (e.target as HTMLSelectElement).value)}>
             {REACTIONS.map((r) => (
               <option value={r.value} key={r.value}>{r.label}</option>
             ))}

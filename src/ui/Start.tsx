@@ -13,7 +13,7 @@ export function Start() {
           <Card kind="7" size="md" />
         </div>
         <h1>Kille</h1>
-        <p class="dampad">Enkortskille. Behåll ditt kort eller byt med grannen – den med lägst kort förlorar ett liv.</p>
+        <p class="dampad">Enkortskille, Gnav, Femkortskille och Krypkille – mot botar, på samma enhet eller med vänner.</p>
       </header>
       <nav class="knappar" aria-label="Spelläge">
         {saved && (

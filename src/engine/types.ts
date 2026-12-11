@@ -38,6 +38,8 @@ export interface RoundState {
   turnIndex: number;
   /** Spelare som åkt ut under rundan innan visningen (via straff). */
   eliminatedDuringRound: PlayerId[];
+  /** Byten mellan spelare i rundan, i ordning (för Kattens "byt tillbaka"). */
+  swaps: [PlayerId, PlayerId][];
   /**
    * Vad varje spelare (och PUBLIC) vet om andras nuvarande kort.
    * knowledge[betraktare][ägare] = kort.
@@ -53,6 +55,9 @@ export type GameEvent =
   | { type: 'kept'; player: PlayerId }
   | { type: 'swapped'; player: PlayerId; target: PlayerId }
   | { type: 'swappedWithDeck'; player: PlayerId }
+  | { type: 'dealerRedrew'; player: PlayerId; card: Card }
+  | { type: 'revealedOnDeal'; player: PlayerId; card: Card }
+  | { type: 'swapsUndone'; count: number }
   | { type: 'reaction'; player: PlayerId; target: PlayerId; reaction: SwapReaction; card: Card }
   | { type: 'lifeLost'; player: PlayerId; reason: 'showdown' | 'penalty' }
   | { type: 'eliminated'; player: PlayerId }

@@ -1,12 +1,19 @@
 import type { Personality } from '../bots/bot';
-import type { Rules } from '../engine/rules';
-import type { PlayerView } from '../engine/types';
+import type { GameId } from '../games/types';
 
-// Meddelanden mellan klient och värd. Samma format oavsett transport.
+// Meddelanden mellan klient och värd. Samma format oavsett transport och spel.
+
+/** Ett drag utan spelare – värden fyller i vem som gjorde det. */
+export interface ActionMsg {
+  type: string;
+  [key: string]: unknown;
+}
 
 export type ClientMsg =
   | { t: 'hello'; name: string; token?: string }
-  | { t: 'act'; action: 'keep' | 'swap' };
+  | { t: 'act'; action: ActionMsg }
+  /** Ta tillbaka kontrollen från AI:n. */
+  | { t: 'takeBack' };
 
 export interface SeatInfo {
   id: string;
@@ -15,18 +22,38 @@ export interface SeatInfo {
   personality?: Personality;
   connected: boolean;
   isHost: boolean;
+  /** AI spelar åt en frånvarande människa. */
+  ai: boolean;
+}
+
+export interface HostSettings {
+  /** Sekunder per drag, 0 = ingen timer. */
+  turnSeconds: number;
+  /** AI tar över vid inaktivitet eller tappad anslutning. */
+  takeover: boolean;
 }
 
 export interface LobbyInfo {
+  game: GameId;
   seats: SeatInfo[];
-  rules: Rules;
+  rules: unknown;
+  settings: HostSettings;
   started: boolean;
+}
+
+export interface ClockInfo {
+  /** Vems drag som tidsätts, och hur mycket tid som är kvar. */
+  turn: { seat: string; msLeft: number; totalMs: number; reason: 'timer' | 'disconnected' } | null;
+  /** Nästa runda startar automatiskt om så här många ms. */
+  nextRoundMs: number | null;
 }
 
 export type HostMsg =
   | { t: 'welcome'; seat: string | null; token: string | null }
   | { t: 'lobby'; lobby: LobbyInfo }
-  | { t: 'view'; view: PlayerView }
+  | { t: 'view'; view: unknown; seq: number }
+  | { t: 'clock'; clock: ClockInfo }
+  | { t: 'auto'; seat: string; reason: 'timeout' | 'ai' | 'disconnected'; seq: number }
   | { t: 'error'; message: string };
 
 export type Unsubscribe = () => void;

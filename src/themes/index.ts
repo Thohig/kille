@@ -1,4 +1,4 @@
-import { KINDS, type CardKind } from '../engine/cards';
+import { kindName as engineKindName, type CardKind } from '../engine/cards';
 import { deco } from './deco';
 import { kurbits } from './kurbits';
 import { minimal } from './minimal';
@@ -27,6 +27,15 @@ const CORNER: Partial<Record<CardKind, string>> = {
   krans: '0',
   potta: '0',
   blare: '0',
+  // Gnav
+  gjok: 'G',
+  dragon: 'D',
+  katt: 'K',
+  hest: 'He',
+  hus: 'Hu',
+  potte: 'P',
+  ugle: 'U',
+  narr: 'N',
 };
 
 export function cornerValue(kind: CardKind): string {
@@ -38,7 +47,7 @@ export function isZeroCard(kind: CardKind): boolean {
 }
 
 export function kindName(kind: CardKind): string {
-  return KINDS.find((k) => k.key === kind)!.name;
+  return engineKindName(kind);
 }
 
 /** Hela kortets framsida som HTML. Används av kortkomponenten och testerna. */

@@ -217,7 +217,7 @@ function leftNeighbor(s: GameState, from: PlayerId, exclude: PlayerId): PlayerId
 
 function startRound(s: GameState, dealer: PlayerId, number: number): void {
   let deck: Card[];
-  [deck, s.rng] = shuffle(createDeck(), s.rng);
+  [deck, s.rng] = shuffle(createDeck(s.rules.deck), s.rng);
 
   const hands: Record<PlayerId, Card | null> = {};
   for (const p of s.players) {
@@ -244,11 +244,19 @@ function startRound(s: GameState, dealer: PlayerId, number: number): void {
     order,
     turnIndex: 0,
     eliminatedDuringRound: [],
+    swaps: [],
     knowledge,
     result: null,
   };
   s.phase = 'playing';
   log(s, { type: 'roundStarted', round: number, dealer });
+  for (const p of s.players) {
+    const card = hands[p.id];
+    if (card && s.rules.revealOnDeal.includes(card.kind)) {
+      reveal(s, p.id, card);
+      log(s, { type: 'revealedOnDeal', player: p.id, card: { ...card } });
+    }
+  }
 }
 
 function advanceTurn(s: GameState): void {
@@ -271,8 +279,9 @@ function reveal(s: GameState, owner: PlayerId, card: Card): void {
 }
 
 /** Byter kort mellan a och b. Bytet är öppet; korten är dolda. */
-function exchange(s: GameState, a: PlayerId, b: PlayerId): void {
+function exchange(s: GameState, a: PlayerId, b: PlayerId, record = true): void {
   const { hands, knowledge } = s.round;
+  if (record) s.round.swaps.push([a, b]);
   const cardA = hands[a]!;
   const cardB = hands[b]!;
   hands[a] = cardB;
@@ -297,7 +306,14 @@ function exchange(s: GameState, a: PlayerId, b: PlayerId): void {
 function swapWithDeck(s: GameState, dealer: PlayerId): void {
   const { round } = s;
   const old = round.hands[dealer]!;
-  round.hands[dealer] = round.deck.shift()!;
+  let drawn = round.deck.shift()!;
+  // Gnav: drar given Hest eller Hus dras ett nytt kort.
+  while (s.rules.dealerRedraw.includes(drawn.kind) && round.deck.length > 0) {
+    round.discard.push(drawn);
+    log(s, { type: 'dealerRedrew', player: dealer, card: { ...drawn } });
+    drawn = round.deck.shift()!;
+  }
+  round.hands[dealer] = drawn;
   round.discard.push(old);
   for (const [observer, k] of Object.entries(round.knowledge)) {
     if (observer !== dealer) delete k[dealer];
@@ -329,6 +345,16 @@ function resolveSwap(s: GameState, asker: PlayerId, target: PlayerId, visited: S
       loseLife(s, asker, 'penalty');
       if (s.players.filter(isAlive).length <= 1) endGame(s);
       return;
+    case 'undo': {
+      const swaps = s.round.swaps.splice(0);
+      for (const [a, b] of swaps.reverse()) {
+        if (s.round.hands[a] && s.round.hands[b]) exchange(s, b, a, false);
+      }
+      log(s, { type: 'swapsUndone', count: swaps.length });
+      loseLife(s, asker, 'penalty');
+      if (s.players.filter(isAlive).length <= 1) endGame(s);
+      return;
+    }
     case 'skip': {
       const next = leftNeighbor(s, target, asker);
       if (next !== null && !visited.has(next)) resolveSwap(s, asker, next, visited);
@@ -364,6 +390,14 @@ function showdown(s: GameState): void {
   const minRank = Math.min(...contenders.map((p) => cards[p.id].rank));
   const lowest = contenders.filter((p) => cards[p.id].rank === minRank);
   let losers = s.rules.tieRule === 'noneLose' && lowest.length > 1 ? [] : lowest;
+  // Gnav: är lägsta kortet Narren förlorar även den/de med näst lägsta kortet.
+  if (s.rules.foolKind && cards[lowest[0].id].kind === s.rules.foolKind) {
+    const rest = contenders.filter((p) => cards[p.id].rank !== minRank);
+    if (rest.length) {
+      const next = Math.min(...rest.map((p) => cards[p.id].rank));
+      losers = [...lowest, ...rest.filter((p) => cards[p.id].rank === next)];
+    } else losers = lowest;
+  }
 
   // Om alla som är kvar skulle åka ut räknas inte rundan.
   const voided =

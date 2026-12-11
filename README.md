@@ -1,7 +1,8 @@
 # Kille
 
-Det svenska kortspelet Kille (Enkortskille) i webbläsaren. Spela mot botar, flera på samma
-enhet eller med vänner via en länk. Allt körs statiskt på GitHub Pages, utan egen server.
+Det svenska kortspelet Kille i webbläsaren, i fyra varianter: Enkortskille, Gnav,
+Femkortskille och Krypkille. Spela mot botar, flera på samma enhet eller med vänner via en
+länk. Allt körs statiskt på GitHub Pages, utan egen server.
 
 **Spela:** https://thohig.github.io/kille/
 
@@ -32,6 +33,70 @@ enhet eller med vänner via en länk. Allt körs statiskt på GitHub Pages, utan
 | Lika lägsta kort | Alla med lägsta kortet förlorar ett liv |
 | Byta med utslagen spelare | Nej, utslagna hoppas över |
 | Alla kvarvarande skulle åka ut | Rundan räknas inte |
+
+## Fler spel
+
+Värden, botarna, rummen, timern och AI-övertagandet fungerar likadant för alla spel. Regler
+markerade **BEKRÄFTA** i koden är tolkningar där källorna är tunna eller går isär.
+
+### Gnav (Norge och Danmark)
+
+Samma spel som Enkortskille, men med Gnavs lek: Gjøk, Dragon, Katt, Hest, Hus, 12 … 0, Potte,
+Ugle och Narr (högst till lägst). Regler i [`src/engine/rules.ts`](src/engine/rules.ts) (`GNAV_RULES`):
+
+| Kort | Vid bytesförsök |
+|---|---|
+| Gjøk | Stopp – rundan avbryts och korten visas |
+| Dragon | Hugg – frågaren förlorar ett liv |
+| Katt | Mjau – alla byten i rundan går tillbaka och frågaren förlorar ett liv |
+| Hest, Hus | Förbi – frågaren byter med nästa spelare i stället |
+
+- **Narr** visas direkt när den delas ut. Har Narren lägst kort förlorar även den/de med näst lägst.
+- Given som drar **Hest** eller **Hus** ur leken drar igen.
+
+### Femkortskille (stickspel om marker)
+
+3–8 spelare, 20 marker var och insats 1 per giv. Alla får tre kort och väljer i tur och ordning
+att **knacka**, **avvakta** eller **passa**. De som knackar får två kort till och spelar fem stick;
+man måste ta över sticket om man kan, och lika högt tar över. Den som tar sista sticket vinner
+potten. Regler i [`src/games/femkortskille/`](src/games/femkortskille/):
+
+| Regel (BEKRÄFTA) | Standard |
+|---|---|
+| Ingen knackar | Given är ogiltig, potten står kvar |
+| En enda knackar | Vinner potten direkt |
+| Förlorande knackare | Betalar pottens storlek (högst vad hen har) |
+| Förlorarnas betalning | Till vinnaren (kan ändras till nästa pott) |
+
+### Krypkille (stickspel om liv)
+
+3–7 spelare. Hela leken delas ut. Man spelar stick: antingen tar man över med ett lika högt eller
+högre kort, eller så "kryper" man med sitt lägsta. Den som har högst kort i **sista sticket**
+förlorar ett liv. Regler i [`src/games/krypkille/`](src/games/krypkille/):
+
+| Regel (BEKRÄFTA) | Standard |
+|---|---|
+| Liv | 1 |
+| Måste ta över om man kan | Nej |
+| Första utspel | Spelaren efter given |
+
+### Cucù är inte med
+
+Italienska Cucù hör till samma familj, men källorna går isär om grundreglerna (byte åt höger,
+värdshuset som förhandlar, att man kan köpa sig tillbaka). Det blir ett annat spel snarare än en
+variant, så det får vänta tills det finns en säker regelbeskrivning.
+
+## Timer och AI-övertagande
+
+- **Tid per drag** väljs i lobbyn eller inställningarna: ingen, 15, 30 eller 60 sekunder (rum: 30 som
+  standard). När tiden går ut gör värden ett drag åt spelaren med den beräknande botens logik.
+- **AI tar över** efter två timeouts i rad, eller om en spelare tappar anslutningen när det är hens
+  tur (efter 10 sekunders frist). Platsen märks "AI" för alla. Spelaren får en knapp
+  **Ta tillbaka**, och ett eget drag ger också tillbaka kontrollen.
+- **Nästa runda** startar av sig själv efter 8 sekunder när timern är på.
+- På samma enhet tar AI:n aldrig över; där är timern bara en påminnelse.
+- Värden räknar med tidsstämplar, så en flik som webbläsaren bromsat i bakgrunden kommer ikapp så
+  fort den vaknar. **Värden måste ändå ha fliken öppen** – stängs den stannar partiet.
 
 ## Spellägen
 
@@ -83,8 +148,9 @@ I GitHub Actions lägger du in dem som secrets och skickar dem som `env` till by
 
 ```
 src/
-  engine/   Regelmotor: rena funktioner utan DOM eller nätverk.
+  engine/   Regelmotor för Enkortskille och Gnav: rena funktioner utan DOM eller nätverk.
             createGame, applyAction, legalActions, viewFor. Seedad slump (mulberry32).
+  games/    Ett GameDef per spel (samma gränssnitt), plus femkortskille/ och krypkille/.
   bots/     Botarnas beslut utifrån en PlayerView.
   net/      GameHost (håller statet och validerar), protokoll,
             LocalTransport (botar, pass-and-play) och WebRTCTransport (Trystero).
@@ -92,6 +158,8 @@ src/
   ui/       Preact-komponenter.
 ```
 
+- **Ett gränssnitt för alla spel.** `GameDef` i [`src/games/types.ts`](src/games/types.ts) har
+  `create`, `apply`, `legal`, `view` och `bot`. Värden, timern och AI:n känner bara till det.
 - **Värden styr.** Värdens webbläsare håller hela statet. Klienter skickar förfrågningar, värden
   kontrollerar dem med `legalActions` och skickar `viewFor(state, spelare)` till var och en.
   Andras dolda kort skickas aldrig. Ett test spelar 200 slumpade partier och kontrollerar det.

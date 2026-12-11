@@ -1,0 +1,45 @@
+import type { Personality } from '../bots/bot';
+import type { PlayerSetup } from '../engine/types';
+
+export type GameId = 'enkortskille' | 'gnav' | 'femkortskille' | 'krypkille';
+export type Phase = 'playing' | 'roundOver' | 'gameOver';
+
+/** Alla drag har en typ och en spelare. Värden fyller i spelaren. */
+export interface BaseAction {
+  type: string;
+  player: string;
+}
+
+/** Varje vy innehåller åtminstone detta (resten är spelspecifikt). */
+export interface BaseView {
+  you: string;
+  phase: Phase;
+  currentPlayer: string | null;
+  winner: string | null;
+}
+
+/**
+ * Ett spel som värden kan köra. Regelmotorn är rena funktioner; värden,
+ * timern och AI-övertagandet fungerar likadant för alla spel.
+ */
+export interface GameDef<S = unknown, A extends BaseAction = BaseAction, V extends BaseView = BaseView, R = unknown> {
+  id: GameId;
+  name: string;
+  description: string;
+  minPlayers: number;
+  maxPlayers: number;
+  withDefaults(partial?: Partial<R>): R;
+  create(players: PlayerSetup[], rules: R, seed: number | string): S;
+  /** Spelardrag eller { type: 'nextRound' } från värden. */
+  apply(state: S, action: A | { type: 'nextRound' }): S;
+  legal(state: S, player: string): A[];
+  view(state: S, player: string): V;
+  phase(state: S): Phase;
+  /** Vems drag värden väntar på (för timer och AI). */
+  current(state: S): string | null;
+  /** Botens val, utan spelare. */
+  bot(view: V, personality: Personality, random?: () => number): Omit<A, 'player'>;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyGameDef = GameDef<any, any, any, any>;

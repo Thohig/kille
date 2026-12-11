@@ -17,7 +17,7 @@ export function unseenCards(view: PlayerView): Card[] {
   if (view.yourCard) seen.add(view.yourCard.id);
   for (const c of Object.values(view.known)) seen.add(c.id);
   for (const c of Object.values(view.publicKnown)) seen.add(c.id);
-  return createDeck().filter((c) => !seen.has(c.id));
+  return createDeck(view.rules.deck).filter((c) => !seen.has(c.id));
 }
 
 /**
@@ -49,6 +49,7 @@ export function swapScore(view: PlayerView): number {
       case undefined:
         return survival(card.rank, pool, opponents) - base;
       case 'penalty':
+      case 'undo':
         return -1; // ett säkert förlorat liv
       default:
         return 0; // vägrat, stopp eller förbi: kortet blir kvar
@@ -57,6 +58,11 @@ export function swapScore(view: PlayerView): number {
 
   if (target !== 'deck' && view.known[target]) return valueOf(view.known[target], false);
   if (pool.length === 0) return 0;
+  if (target === 'deck') {
+    const drawable = pool.filter((c) => !view.rules.dealerRedraw.includes(c.kind));
+    if (drawable.length === 0) return 0;
+    return drawable.reduce((sum, c) => sum + valueOf(c, true), 0) / drawable.length;
+  }
   return pool.reduce((sum, c) => sum + valueOf(c, target === 'deck'), 0) / pool.length;
 }
 

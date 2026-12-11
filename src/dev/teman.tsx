@@ -1,6 +1,6 @@
 // Bara i utveckling: hela leken i alla teman sida vid sida (/teman/).
 import { render } from 'preact';
-import { KINDS } from '../engine/cards';
+import { GNAV_KINDS, KINDS } from '../engine/cards';
 import { THEMES } from '../themes';
 import { Card } from '../ui/Card';
 import { installThemes } from '../ui/themeStore';
@@ -18,6 +18,9 @@ function Teman() {
           <div style="display:flex;flex-wrap:wrap;gap:8px">
             {[...KINDS].reverse().map((k) => (
               <Card key={k.key} kind={k.key} theme={t.id} size="md" />
+            ))}
+            {[...GNAV_KINDS].reverse().filter((k) => k.figure || k.key === '0').map((k) => (
+              <Card key={`g-${k.key}`} kind={k.key} theme={t.id} size="md" />
             ))}
             <Card faceDown theme={t.id} size="md" />
           </div>

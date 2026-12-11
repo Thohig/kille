@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { Card as CardT } from '../engine/cards';
 import type { PlayerSummary, PlayerView } from '../engine/types';
 import { Card } from './Card';
+import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import { describeResult, nameFn, roundEventTexts } from './texts';
 
 export interface HostControls {
@@ -13,8 +14,8 @@ interface Props {
   view: PlayerView;
   onAct?: (action: 'keep' | 'swap') => void;
   host?: HostControls | null;
-  /** Bot-markering per plats. */
-  bots?: Set<string>;
+  /** Klocka, AI/bot-markeringar och automatiska drag från värden. */
+  extras?: Extras;
   onLeave: () => void;
   onTheme: () => void;
   /** Text när det inte är din tur (t.ex. pass-and-play). */
@@ -43,7 +44,7 @@ function involved(view: PlayerView): Set<string> {
   return out;
 }
 
-export function Table({ view, onAct, host, bots, onLeave, onTheme, waitingFor, footer, hideOwn }: Props) {
+export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, footer, hideOwn }: Props) {
   const name = nameFn(view);
   const me = view.players.find((p) => p.id === view.you);
   const opponents = view.players.filter((p) => p.id !== view.you);
@@ -111,7 +112,8 @@ export function Table({ view, onAct, host, bots, onLeave, onTheme, waitingFor, f
                 {p.isDealer && <span class="etikett etikett-giv">Giv</span>}
                 {p.eliminated && <span class="etikett etikett-ute">Ute</span>}
                 {isTarget && <span class="etikett etikett-granne">Granne</span>}
-                {bots?.has(p.id) && !p.isDealer && !p.eliminated && !isTarget && <span class="etikett etikett-bot">Bot</span>}
+                {isAi(extras, p.id) && <span class="etikett etikett-ai">AI</span>}
+                {isBot(extras, p.id) && !p.isDealer && !p.eliminated && !isTarget && <span class="etikett etikett-bot">Bot</span>}
               </span>
             </div>
           );
@@ -120,6 +122,8 @@ export function Table({ view, onAct, host, bots, onLeave, onTheme, waitingFor, f
 
       <section class="bord-mitt">
         <p class="status" aria-live="polite">{status}</p>
+        {view.phase === 'playing' && <TurnTimer extras={extras} you={view.you} nameOf={(id) => name(id)} />}
+        <AutoNoteText extras={extras} nameOf={(id) => name(id)} you={view.you} />
         <ol class="handelser" aria-live="polite" aria-label="Senaste händelser">
           {events.map((t, i) => (
             <li key={`${view.log.length}-${i}`} class={i === events.length - 1 ? 'senast tona-in' : ''}>{t}</li>
@@ -144,6 +148,7 @@ export function Table({ view, onAct, host, bots, onLeave, onTheme, waitingFor, f
         {view.phase === 'playing' && <p class="leken">{view.deckCount} kort kvar i leken</p>}
       </section>
 
+      <AiBanner extras={extras} you={view.you} />
       {view.phase === 'playing' && myTurn && onAct && (
         <div class="drag tona-in">
           <button class="btn btn-kontur" onClick={() => onAct('keep')}>Behåll</button>
@@ -158,9 +163,15 @@ export function Table({ view, onAct, host, bots, onLeave, onTheme, waitingFor, f
           {result && <p class="info">{describeResult(result, view)}</p>}
           {view.phase === 'roundOver' &&
             (host ? (
-              <button class="btn btn-primar" onClick={host.nextRound}>Nästa runda</button>
+              <>
+                <button class="btn btn-primar" onClick={host.nextRound}>Nästa runda</button>
+                <NextRoundIn extras={extras} />
+              </>
             ) : (
-              <p class="dampad">Väntar på att värden startar nästa runda…</p>
+              <>
+                <p class="dampad">Väntar på att värden startar nästa runda…</p>
+                <NextRoundIn extras={extras} />
+              </>
             ))}
           {view.phase === 'gameOver' && (
             <>

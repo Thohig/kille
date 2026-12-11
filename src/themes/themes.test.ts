@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createDeck, KINDS, kindOf } from '../engine/cards';
+import { createDeck, GNAV_KINDS, KINDS, kindOf } from '../engine/cards';
 import { contrast } from './contrast';
 import { cardFaceHtml, THEMES } from './index';
 
 describe('kortlekar', () => {
   it('varje sort har en figur eller siffra i varje tema', () => {
     for (const theme of THEMES) {
-      for (const k of KINDS) {
+      for (const k of [...KINDS, ...GNAV_KINDS]) {
         const face = theme.renderFace(k.key);
         expect(face.length, `${theme.id}/${k.key}`).toBeGreaterThan(20);
         expect(face).not.toContain('undefined');
@@ -15,11 +15,13 @@ describe('kortlekar', () => {
     }
   });
 
-  it('renderar alla 42 kort i alla teman', () => {
+  it('renderar alla 42 kort i båda lekarna i alla teman', () => {
     const out: Record<string, string[]> = {};
     for (const theme of THEMES) {
-      out[theme.id] = createDeck().map((c) => cardFaceHtml(theme, kindOf(c)));
+      out[theme.id] = createDeck('kille').map((c) => cardFaceHtml(theme, kindOf(c)));
+      out[`${theme.id}-gnav`] = createDeck('gnav').map((c) => cardFaceHtml(theme, kindOf(c)));
       expect(out[theme.id]).toHaveLength(42);
+      expect(out[`${theme.id}-gnav`]).toHaveLength(42);
     }
     expect(out).toMatchSnapshot();
   });

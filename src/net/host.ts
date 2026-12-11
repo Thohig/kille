@@ -1,10 +1,8 @@
-import { chooseAction, PERSONALITIES, PERSONALITY_KEYS, type Personality } from '../bots/bot';
-import { applyAction, createGame, KilleError, legalActions, MAX_PLAYERS, viewFor } from '../engine/game';
-import { withDefaults, type Rules } from '../engine/rules';
-import type { GameState, PlayerView } from '../engine/types';
+import { PERSONALITIES, PERSONALITY_KEYS, type Personality } from '../bots/bot';
+import { getGame, type AnyGameDef, type BaseView, type GameId } from '../games';
 import { Emitter } from './emitter';
 import { createLocalLink } from './local';
-import type { ClientLink, ClientMsg, HostLink, LobbyInfo } from './protocol';
+import type { ActionMsg, ClientLink, ClientMsg, ClockInfo, HostLink, HostMsg, HostSettings, LobbyInfo } from './protocol';
 
 export interface Seat {
   id: string;
@@ -13,17 +11,32 @@ export interface Seat {
   personality?: Personality;
   token?: string;
   isHost?: boolean;
+  /** AI spelar åt en frånvarande människa. */
+  ai?: boolean;
+  /** Timeouts i rad. */
+  timeouts?: number;
 }
 
 interface Snapshot {
-  version: 1;
+  version: 2;
+  game: GameId;
   seats: Seat[];
-  rules: Rules;
-  state: GameState | null;
+  rules: unknown;
+  settings: HostSettings;
+  state: unknown | null;
   nextSeat: number;
 }
 
 export const SPECTATOR = '__åskådare';
+export const MAX_SEATS = 10;
+/** Hur länge en frånkopplad spelare får på sig innan AI:n tar över. */
+export const DISCONNECT_GRACE_MS = 10_000;
+/** Timeouts i rad innan AI:n tar över. */
+export const TIMEOUTS_BEFORE_TAKEOVER = 2;
+/** Paus innan nästa runda startar av sig själv (när timern är på). */
+export const AUTO_NEXT_ROUND_MS = 8_000;
+
+export const DEFAULT_SETTINGS: HostSettings = { turnSeconds: 0, takeover: true };
 
 const BOT_NAMES = ['Greta', 'Sixten', 'Majken', 'Ture', 'Elvira', 'Harald', 'Signe', 'Valdemar', 'Ingrid', 'Folke'];
 
@@ -38,17 +51,27 @@ export interface HostOptions {
   /** Hur länge botar "tänker" (ms). */
   botDelay?: number;
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  /** Klocka (för tester). */
+  now?: () => number;
+  /** Starta inte den inbyggda klockan (tester anropar tick själva). */
+  manualClock?: boolean;
 }
 
+type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
+
 /**
- * Värden håller det fullständiga statet. Klienter skickar förfrågningar,
- * värden validerar med legalActions och skickar tillbaka varje spelares egen vy.
+ * Värden håller det fullständiga statet för valfritt spel. Klienter skickar
+ * förfrågningar, värden validerar mot spelets legal() och skickar varje spelares
+ * egen vy. Värden äger även timern och AI-övertagandet.
  * Värden vet inte vilken transport en klient använder.
  */
 export class GameHost {
+  game: GameId = 'enkortskille';
   seats: Seat[] = [];
-  rules: Rules = withDefaults();
-  state: GameState | null = null;
+  rules: unknown = getGame('enkortskille').withDefaults();
+  settings: HostSettings = { ...DEFAULT_SETTINGS };
+  state: unknown | null = null;
+  private seq = 0;
   private nextSeat = 1;
   private links = new Map<string, Set<HostLink>>();
   private spectators = new Set<HostLink>();
@@ -56,27 +79,50 @@ export class GameHost {
   private changed = new Emitter<void>();
   private botDelay: number;
   private storage: HostOptions['storage'];
+  private now: () => number;
+  private pending: Pending | null = null;
+  private nextRoundAt: number | null = null;
+  private interval: ReturnType<typeof setInterval> | undefined;
+  private onVisible = () => this.tick();
 
   constructor(private opts: HostOptions = {}) {
     this.botDelay = opts.botDelay ?? 900;
     this.storage = opts.storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+    this.now = opts.now ?? Date.now;
+    if (!opts.manualClock) {
+      // Tidsstämplar i stället för långa setTimeout: tål att webbläsaren bromsar bakgrundsflikar.
+      this.interval = setInterval(() => this.tick(), 500);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisible);
+    }
+  }
+
+  get def(): AnyGameDef {
+    return getGame(this.game);
   }
 
   static restore(opts: HostOptions & { storageKey: string }): GameHost | null {
     const host = new GameHost(opts);
     const raw = host.storage?.getItem(opts.storageKey);
-    if (!raw) return null;
+    if (!raw) {
+      host.dispose();
+      return null;
+    }
     try {
-      const snap = JSON.parse(raw) as Snapshot;
-      if (snap.version !== 1) return null;
+      const snap = JSON.parse(raw) as Snapshot | { version: 1; seats: Seat[]; rules: unknown; state: unknown; nextSeat: number };
       host.seats = snap.seats;
-      host.rules = withDefaults(snap.rules);
-      host.state = snap.state;
       host.nextSeat = snap.nextSeat;
+      host.state = snap.state;
+      if (snap.version === 2) {
+        host.game = snap.game;
+        host.settings = { ...DEFAULT_SETTINGS, ...snap.settings };
+      }
+      host.rules = host.def.withDefaults(snap.rules as never);
     } catch {
+      host.dispose();
       return null;
     }
     for (const seat of host.seats) if (seat.kind === 'bot') host.spawnBot(seat);
+    host.schedule();
     return host;
   }
 
@@ -88,17 +134,27 @@ export class GameHost {
 
   lobby(): LobbyInfo {
     return {
+      game: this.game,
       seats: this.seats.map((s) => ({
         id: s.id,
         name: s.name,
         kind: s.kind,
         personality: s.personality,
-        connected: s.kind === 'bot' || (this.links.get(s.id)?.size ?? 0) > 0,
+        connected: s.kind === 'bot' || this.isConnected(s.id),
         isHost: !!s.isHost,
+        ai: !!s.ai,
       })),
       rules: structuredClone(this.rules),
+      settings: { ...this.settings },
       started: this.state !== null,
     };
+  }
+
+  setGame(id: GameId): void {
+    this.assertLobby();
+    this.game = id;
+    this.rules = this.def.withDefaults();
+    this.broadcast();
   }
 
   addHuman(name: string, isHost = false): Seat {
@@ -136,24 +192,37 @@ export class GameHost {
     this.broadcast();
   }
 
-  setRules(rules: Partial<Rules>): void {
+  setRules(rules: Record<string, unknown>): void {
     this.assertLobby();
-    this.rules = withDefaults({ ...this.rules, ...rules });
+    this.rules = this.def.withDefaults({ ...(this.rules as object), ...rules } as never);
+    this.broadcast();
+  }
+
+  setSettings(settings: Partial<HostSettings>): void {
+    this.settings = { ...this.settings, ...settings };
+    this.schedule();
     this.broadcast();
   }
 
   canStart(): boolean {
-    return this.state === null && this.seats.length >= 2 && this.seats.length <= MAX_PLAYERS;
+    const d = this.def;
+    return this.state === null && this.seats.length >= d.minPlayers && this.seats.length <= d.maxPlayers;
   }
 
   start(seed: number | string = Date.now()): void {
-    if (this.seats.length < 2) throw new KilleError('Det behövs minst två spelare.');
-    this.state = createGame(
+    const d = this.def;
+    if (this.seats.length < d.minPlayers) throw new Error(`${d.name} kräver minst ${d.minPlayers} spelare.`);
+    if (this.seats.length > d.maxPlayers) throw new Error(`${d.name} kan spelas av högst ${d.maxPlayers} spelare.`);
+    for (const s of this.seats) {
+      s.ai = false;
+      s.timeouts = 0;
+    }
+    this.state = d.create(
       this.seats.map((s) => ({ id: s.id, name: s.name })),
       this.rules,
       seed,
     );
-    this.broadcast();
+    this.changedState();
   }
 
   /** Nytt parti med samma spelare och regler. */
@@ -165,17 +234,35 @@ export class GameHost {
   /** Tillbaka till lobbyn (behåller platserna). */
   backToLobby(): void {
     this.state = null;
-    this.broadcast();
+    this.pending = null;
+    this.nextRoundAt = null;
+    this.changedState();
+  }
+
+  phase(): 'playing' | 'roundOver' | 'gameOver' | null {
+    return this.state ? this.def.phase(this.state) : null;
   }
 
   nextRound(): void {
-    if (this.state?.phase !== 'roundOver') return;
-    this.state = applyAction(this.state, { type: 'nextRound' });
-    this.broadcast();
+    if (this.phase() !== 'roundOver') return;
+    this.state = this.def.apply(this.state, { type: 'nextRound' });
+    this.changedState();
   }
 
-  viewFor(seatId: string): PlayerView | null {
-    return this.state ? viewFor(this.state, seatId) : null;
+  viewFor<V extends BaseView = BaseView>(seatId: string): V | null {
+    return this.state ? (this.def.view(this.state, seatId) as V) : null;
+  }
+
+  clock(): ClockInfo {
+    const now = this.now();
+    const p = this.pending;
+    return {
+      turn:
+        p && p.kind !== 'ai'
+          ? { seat: p.seat, msLeft: Math.max(0, p.at - now), totalMs: p.totalMs, reason: p.kind }
+          : null,
+      nextRoundMs: this.nextRoundAt === null ? null : Math.max(0, this.nextRoundAt - now),
+    };
   }
 
   // ── Förbindelser ───────────────────────────────────────────────────
@@ -194,6 +281,7 @@ export class GameHost {
       this.links.get(id)!.add(link);
       const seat = this.seats.find((s) => s.id === id)!;
       link.send({ t: 'welcome', seat: id, token: seat.token ?? null });
+      this.schedule();
       this.broadcast();
     };
 
@@ -202,9 +290,9 @@ export class GameHost {
         if (bound || spectator) return;
         const known = msg.token ? this.seats.find((s) => s.token === msg.token) : undefined;
         // Samma token från en annan flik medan platsen är ansluten räknas som ny spelare.
-        if (known && known.kind === 'human' && !(this.links.get(known.id)?.size)) {
+        if (known && known.kind === 'human' && !this.isConnected(known.id)) {
           bind(known.id);
-        } else if (this.state === null && this.seats.length < MAX_PLAYERS) {
+        } else if (this.state === null && this.seats.length < MAX_SEATS) {
           bind(this.addHuman(msg.name).id);
         } else {
           spectator = true;
@@ -215,20 +303,23 @@ export class GameHost {
             t: 'error',
             message: this.state ? 'Partiet har redan börjat. Du tittar på.' : 'Rummet är fullt.',
           });
-          if (this.state) link.send({ t: 'view', view: viewFor(this.state, SPECTATOR) });
+          if (this.state) link.send({ t: 'view', view: this.def.view(this.state, SPECTATOR), seq: this.seq });
         }
         return;
       }
+      if (!bound) return;
       if (msg.t === 'act') {
-        if (!bound) return;
         const error = this.act(bound, msg.action);
         if (error) link.send({ t: 'error', message: error });
+      } else if (msg.t === 'takeBack') {
+        this.takeBack(bound);
       }
     });
 
     link.onClose(() => {
       if (bound) this.links.get(bound)?.delete(link);
       this.spectators.delete(link);
+      this.schedule();
       this.broadcast();
     });
 
@@ -236,17 +327,57 @@ export class GameHost {
   }
 
   /** Utför ett drag åt en plats. Returnerar ett felmeddelande om draget inte är tillåtet. */
-  act(seatId: string, action: 'keep' | 'swap'): string | null {
-    if (!this.state) return 'Partiet har inte börjat.';
-    if (!legalActions(this.state, seatId).some((a) => a.type === action)) {
-      return 'Det draget är inte tillåtet nu.';
+  act(seatId: string, action: ActionMsg | string): string | null {
+    const msg: ActionMsg = typeof action === 'string' ? { type: action } : action;
+    const error = this.applyFor(seatId, msg);
+    if (error) return error;
+    const seat = this.seats.find((s) => s.id === seatId);
+    if (seat && seat.kind === 'human') {
+      seat.timeouts = 0;
+      seat.ai = false;
     }
-    this.state = applyAction(this.state, { type: action, player: seatId });
-    this.broadcast();
+    this.changedState();
     return null;
   }
 
+  /** Spelaren tar tillbaka kontrollen från AI:n. */
+  takeBack(seatId: string): void {
+    const seat = this.seats.find((s) => s.id === seatId);
+    if (!seat?.ai) return;
+    seat.ai = false;
+    seat.timeouts = 0;
+    this.schedule();
+    this.broadcast();
+  }
+
+  /** Kontrollerar klockan. Anropas av den inbyggda intervallet, vid visibilitychange, eller av tester. */
+  tick(): void {
+    if (!this.state) return;
+    const now = this.now();
+    if (this.nextRoundAt !== null && now >= this.nextRoundAt) {
+      this.nextRoundAt = null;
+      this.nextRound();
+      return;
+    }
+    const p = this.pending;
+    if (!p || now < p.at) return;
+    this.pending = null;
+    const seat = this.seats.find((s) => s.id === p.seat);
+    if (!seat || this.def.current(this.state) !== seat.id) return this.schedule();
+
+    if (p.kind === 'timer') {
+      seat.timeouts = (seat.timeouts ?? 0) + 1;
+      if (this.settings.takeover && seat.timeouts >= TIMEOUTS_BEFORE_TAKEOVER) seat.ai = true;
+    } else if (p.kind === 'disconnected') {
+      seat.ai = true;
+    }
+    const reason = p.kind === 'timer' ? 'timeout' : p.kind === 'disconnected' ? 'disconnected' : 'ai';
+    this.autoMove(seat.id, reason);
+  }
+
   dispose(): void {
+    clearInterval(this.interval);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisible);
     for (const stop of this.botStops.values()) stop();
     this.botStops.clear();
     for (const set of this.links.values()) for (const l of set) l.close();
@@ -262,21 +393,90 @@ export class GameHost {
 
   // ── Internt ────────────────────────────────────────────────────────
 
+  private isConnected(seatId: string): boolean {
+    return (this.links.get(seatId)?.size ?? 0) > 0;
+  }
+
+  private applyFor(seatId: string, msg: ActionMsg): string | null {
+    if (!this.state) return 'Partiet har inte börjat.';
+    const candidate = { ...msg, player: seatId };
+    const legal = this.def.legal(this.state, seatId) as object[];
+    if (!legal.some((a) => sameAction(a, candidate))) return 'Det draget är inte tillåtet nu.';
+    this.state = this.def.apply(this.state, candidate);
+    this.seq++;
+    return null;
+  }
+
+  private autoMove(seatId: string, reason: 'timeout' | 'ai' | 'disconnected'): void {
+    const view = this.def.view(this.state, seatId);
+    const choice = this.def.bot(view, 'berakande') as ActionMsg;
+    if (this.applyFor(seatId, choice)) return this.schedule();
+    const msg: HostMsg = { t: 'auto', seat: seatId, reason, seq: this.seq };
+    this.forEachLink((l) => l.send(msg));
+    this.changedState();
+  }
+
   private assertLobby(): void {
-    if (this.state) throw new KilleError('Partiet har redan börjat.');
+    if (this.state) throw new Error('Partiet har redan börjat.');
+  }
+
+  private changedState(): void {
+    this.schedule();
+    this.broadcast();
+  }
+
+  /** Bestämmer nästa tidsgräns utifrån vems tur det är. */
+  private schedule(): void {
+    const prev = this.pending;
+    this.pending = null;
+    const phase = this.phase();
+    if (phase !== 'roundOver') this.nextRoundAt = null;
+    if (!this.state || !phase) return;
+
+    if (phase === 'roundOver') {
+      if (this.settings.turnSeconds > 0 && this.nextRoundAt === null) this.nextRoundAt = this.now() + AUTO_NEXT_ROUND_MS;
+      return;
+    }
+    if (phase !== 'playing') return;
+    const current = this.def.current(this.state);
+    const seat = this.seats.find((s) => s.id === current);
+    if (!seat || seat.kind !== 'human') return;
+
+    const now = this.now();
+    // Behåll samma tidsgräns om det fortfarande är samma drag.
+    const keep = (kind: Pending['kind']) => prev && prev.seat === seat.id && prev.kind === kind && prev.at > now && this.seqAtPending === this.seq;
+
+    if (seat.ai) {
+      this.pending = keep('ai') ? prev : { seat: seat.id, at: now + this.botDelay, totalMs: this.botDelay, kind: 'ai' };
+    } else if (this.settings.takeover && !this.isConnected(seat.id)) {
+      this.pending = keep('disconnected') ? prev : { seat: seat.id, at: now + DISCONNECT_GRACE_MS, totalMs: DISCONNECT_GRACE_MS, kind: 'disconnected' };
+    } else if (this.settings.turnSeconds > 0) {
+      const total = this.settings.turnSeconds * 1000;
+      this.pending = keep('timer') ? prev : { seat: seat.id, at: now + total, totalMs: total, kind: 'timer' };
+    }
+    this.seqAtPending = this.seq;
+  }
+  private seqAtPending = -1;
+
+  private forEachLink(fn: (l: HostLink) => void): void {
+    for (const set of this.links.values()) for (const l of set) fn(l);
+    for (const l of this.spectators) fn(l);
   }
 
   private broadcast(): void {
     const lobby = this.lobby();
+    const clock = this.clock();
     for (const [seatId, set] of this.links) {
       for (const link of set) {
         link.send({ t: 'lobby', lobby });
-        if (this.state) link.send({ t: 'view', view: viewFor(this.state, seatId) });
+        if (this.state) link.send({ t: 'view', view: this.def.view(this.state, seatId), seq: this.seq });
+        link.send({ t: 'clock', clock });
       }
     }
     for (const link of this.spectators) {
       link.send({ t: 'lobby', lobby });
-      if (this.state) link.send({ t: 'view', view: viewFor(this.state, SPECTATOR) });
+      if (this.state) link.send({ t: 'view', view: this.def.view(this.state, SPECTATOR), seq: this.seq });
+      link.send({ t: 'clock', clock });
     }
     this.save();
     this.changed.emit();
@@ -285,9 +485,11 @@ export class GameHost {
   private save(): void {
     if (!this.opts.storageKey || !this.storage) return;
     const snap: Snapshot = {
-      version: 1,
+      version: 2,
+      game: this.game,
       seats: this.seats,
       rules: this.rules,
+      settings: this.settings,
       state: this.state,
       nextSeat: this.nextSeat,
     };
@@ -300,25 +502,32 @@ export class GameHost {
 
   private spawnBot(seat: Seat): void {
     const { host, client } = createLocalLink();
-    this.botStops.set(seat.id, runBot(client, seat.personality ?? 'berakande', this.botDelay));
+    const personality = seat.personality ?? 'berakande';
+    this.botStops.set(seat.id, runBot(client, (v) => this.def.bot(v, personality) as ActionMsg, this.botDelay));
     this.attach(host, seat.id);
   }
 }
 
+function sameAction(a: object, b: object): boolean {
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  if (ka.length !== kb.length || ka.some((k, i) => k !== kb[i])) return false;
+  return ka.every((k) => JSON.stringify((a as never)[k]) === JSON.stringify((b as never)[k]));
+}
+
 /** En bot är en vanlig klient som svarar på sina vyer. */
-export function runBot(link: ClientLink, personality: Personality, delay: number): () => void {
+export function runBot(link: ClientLink, choose: (view: never) => ActionMsg, delay: number): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let lastTurnKey = '';
+  let lastSeq = -1;
   const unsub = link.onMessage((msg) => {
     if (msg.t !== 'view') return;
-    const view = msg.view;
-    if (view.currentPlayer !== view.you || view.legalActions.length === 0) return;
-    const key = `${view.roundNumber}:${view.log.length}:${JSON.stringify(view.log.at(-1))}`;
-    if (key === lastTurnKey) return;
-    lastTurnKey = key;
+    const view = msg.view as BaseView & { legalActions: unknown[] };
+    if (view.currentPlayer !== view.you || !view.legalActions?.length) return;
+    if (msg.seq === lastSeq) return;
+    lastSeq = msg.seq;
     clearTimeout(timer);
     const wait = delay === 0 ? 0 : delay * (0.6 + Math.random() * 0.8);
-    timer = setTimeout(() => link.send({ t: 'act', action: chooseAction(view, personality) }), wait);
+    timer = setTimeout(() => link.send({ t: 'act', action: choose(view as never) }), wait);
   });
   return () => {
     clearTimeout(timer);

@@ -19,6 +19,12 @@ export function describeEvent(e: GameEvent, view: PlayerView): string {
       return `${n(e.player)} bytte med ${n(e.target, 'obj')}.`;
     case 'swappedWithDeck':
       return `${n(e.player)} bytte med leken.`;
+    case 'dealerRedrew':
+      return `${n(e.player)} drog ${cardName(e.card)} – drar igen.`;
+    case 'revealedOnDeal':
+      return `${n(e.player)} knackar i bordet – ${cardName(e.card)}!`;
+    case 'swapsUndone':
+      return e.count ? 'Alla byten går tillbaka.' : 'Inga byten att ta tillbaka.';
     case 'reaction': {
       const shown = `${n(e.target)} visade ${cardName(e.card)}`;
       switch (e.reaction) {
@@ -30,6 +36,8 @@ export function describeEvent(e: GameEvent, view: PlayerView): string {
           return `${shown} – förbi! Bytet går vidare.`;
         case 'penalty':
           return `${shown} – hugg! ${n(e.player)} förlorar ett liv.`;
+        case 'undo':
+          return `${shown} – mjau! Bytena går tillbaka och ${n(e.player, 'subj').toLowerCase() === 'du' ? 'du' : n(e.player)} förlorar ett liv.`;
       }
       return shown;
     }
@@ -50,11 +58,20 @@ export function describeResult(r: RoundResult, view: PlayerView): string {
   if (r.losers.length === 0) {
     return 'Delat lägsta kort – ingen förlorar ett liv.';
   }
-  const card = cardName(r.cards[r.losers[0]]);
-  const who = joinNames(r.losers.map((id) => n(id)));
-  const verb = r.losers.length > 1 ? 'förlorar var sitt liv' : 'förlorar ett liv';
   const out = r.eliminated.length ? ` ${joinNames(r.eliminated.map((id) => n(id)))} är ute.` : '';
-  return `${who} hade lägst (${card}) och ${verb}.${out}`;
+  // Gruppera förlorarna per kort (Narr-regeln i Gnav ger förlorare med olika kort).
+  const groups = new Map<string, string[]>();
+  for (const id of r.losers) {
+    const c = cardName(r.cards[id]);
+    groups.set(c, [...(groups.get(c) ?? []), n(id)]);
+  }
+  const verb = r.losers.length > 1 ? 'förlorar var sitt liv' : 'förlorar ett liv';
+  if (groups.size === 1) {
+    const [[card, names]] = [...groups];
+    return `${joinNames(names)} hade lägst (${card}) och ${verb}.${out}`;
+  }
+  const parts = [...groups].map(([card, names]) => `${joinNames(names)} (${card})`);
+  return `Narren drar med sig näst lägsta: ${joinNames(parts)} ${verb}.${out}`;
 }
 
 export function joinNames(names: string[]): string {

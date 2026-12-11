@@ -1,43 +1,66 @@
 import { useState } from 'preact/hooks';
 import { PERSONALITIES, PERSONALITY_KEYS, type Personality } from '../bots/bot';
-import { MAX_PLAYERS } from '../engine/game';
-import { withDefaults, type Rules } from '../engine/rules';
-import { RulesEditor } from './RulesEditor';
+import { GAMES, getGame, type GameId } from '../games';
+import { TimerSelect } from './Extras';
+import { GamePicker } from './GamePicker';
+import { RulesFor } from './RulesFor';
 import { go } from './router';
 import { startLocalGame } from './session';
-import { loadName, saveName } from './storage';
+import { load, loadName, save, saveName } from './storage';
 
-const RULES_KEY = 'kille.regler';
+const rulesKey = (game: GameId) => `kille.regler.${game}`;
+const GAME_KEY = 'kille.spel';
 
-export function loadRules(): Rules {
+export function loadGameChoice(): GameId {
+  return getGame(load(GAME_KEY) ?? 'enkortskille').id;
+}
+export function saveGameChoice(game: GameId): void {
+  save(GAME_KEY, game);
+}
+
+export function loadRules(game: GameId): Record<string, unknown> {
   try {
-    return withDefaults(JSON.parse(localStorage.getItem(RULES_KEY) ?? 'null') ?? undefined);
+    return getGame(game).withDefaults(JSON.parse(load(rulesKey(game)) ?? 'null') ?? undefined);
   } catch {
-    return withDefaults();
+    return getGame(game).withDefaults();
   }
 }
-export function saveRules(rules: Rules): void {
-  try {
-    localStorage.setItem(RULES_KEY, JSON.stringify(rules));
-  } catch {
-    /* ignoreras */
-  }
+export function saveRules(game: GameId, rules: unknown): void {
+  save(rulesKey(game), JSON.stringify(rules));
 }
 
 /** Inställningar för spel mot botar ("botar") eller på samma enhet ("samma-enhet"). */
 export function Setup({ mode }: { mode: 'botar' | 'samma-enhet' }) {
   const solo = mode === 'botar';
+  const [game, setGame] = useState<GameId>(loadGameChoice);
+  const def = getGame(game);
   const [names, setNames] = useState<string[]>(() => (solo ? [loadName()] : [loadName() || 'Spelare 1', 'Spelare 2']));
   const [bots, setBots] = useState<Personality[]>(solo ? ['forsiktig', 'slumpartad', 'berakande'] : []);
-  const [rules, setRules] = useState<Rules>(loadRules);
+  const [rules, setRules] = useState<Record<string, unknown>>(() => loadRules(game));
+  const [turnSeconds, setTurnSeconds] = useState(0);
 
   const total = names.length + bots.length;
-  const canStart = total >= 2 && total <= MAX_PLAYERS && (solo || names.every((n) => n.trim()));
+  const canStart = total >= def.minPlayers && total <= def.maxPlayers && (solo || names.every((n) => n.trim()));
+
+  const pickGame = (g: GameId) => {
+    setGame(g);
+    setRules(loadRules(g));
+    // Fyll på med botar om spelet kräver fler spelare.
+    const need = getGame(g).minPlayers - names.length;
+    if (bots.length < need) setBots([...bots, ...PERSONALITY_KEYS.slice(0, need - bots.length)]);
+  };
 
   const start = () => {
     if (names[0].trim()) saveName(names[0]);
-    saveRules(rules);
-    startLocalGame({ humans: names.map((n) => n.trim() || 'Du'), bots, rules });
+    saveRules(game, rules);
+    saveGameChoice(game);
+    startLocalGame({
+      game,
+      humans: names.map((n) => n.trim() || 'Du'),
+      bots,
+      rules,
+      settings: { turnSeconds: solo ? turnSeconds : 0 },
+    });
     go('spel');
   };
 
@@ -47,6 +70,8 @@ export function Setup({ mode }: { mode: 'botar' | 'samma-enhet' }) {
         <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
         <h2>{solo ? 'Spela mot botar' : 'Spela på samma enhet'}</h2>
       </div>
+
+      <GamePicker value={game} onChange={pickGame} />
 
       <section class="kort-ruta">
         <h3>{solo ? 'Ditt namn' : 'Spelare'}</h3>
@@ -67,7 +92,7 @@ export function Setup({ mode }: { mode: 'botar' | 'samma-enhet' }) {
           </div>
         ))}
         {!solo && (
-          <button class="btn btn-diskret" disabled={total >= MAX_PLAYERS} onClick={() => setNames([...names, `Spelare ${names.length + 1}`])}>
+          <button class="btn btn-diskret" disabled={total >= def.maxPlayers} onClick={() => setNames([...names, `Spelare ${names.length + 1}`])}>
             + Lägg till spelare
           </button>
         )}
@@ -87,16 +112,25 @@ export function Setup({ mode }: { mode: 'botar' | 'samma-enhet' }) {
             <button class="btn btn-ikon" aria-label={`Ta bort bot ${i + 1}`} onClick={() => setBots(bots.filter((_, j) => j !== i))}>✕</button>
           </div>
         ))}
-        <button class="btn btn-diskret" disabled={total >= MAX_PLAYERS} onClick={() => setBots([...bots, PERSONALITY_KEYS[bots.length % 3]])}>
+        <button class="btn btn-diskret" disabled={total >= def.maxPlayers} onClick={() => setBots([...bots, PERSONALITY_KEYS[bots.length % 3]])}>
           + Lägg till bot
         </button>
+        <p class="dampad liten">{def.name} spelas av {def.minPlayers}–{def.maxPlayers} spelare.</p>
       </section>
 
-      <RulesEditor rules={rules} onChange={(r) => setRules(withDefaults({ ...rules, ...r }))} />
+      {solo && (
+        <section class="kort-ruta">
+          <TimerSelect value={turnSeconds} onChange={setTurnSeconds} />
+        </section>
+      )}
+
+      <RulesFor game={game} rules={rules} onChange={(r) => setRules(def.withDefaults({ ...rules, ...r }))} />
 
       <button class="btn btn-primar btn-bred" disabled={!canStart} onClick={start}>
-        Starta ({total} spelare)
+        Starta {def.name} ({total} spelare)
       </button>
     </div>
   );
 }
+
+export { GAMES };

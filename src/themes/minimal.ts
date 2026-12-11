@@ -3,6 +3,7 @@ import { isNumberKind, type Theme } from './types';
 
 /** Prickar i ett rutnät i stället för en stor siffra. */
 function pips(n: number): string {
+  if (n === 0) return `<svg class="kort-svg" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="9" fill="none" stroke="#111" stroke-width="2"/></svg>`;
   const cols = n <= 3 ? 1 : n <= 8 ? 2 : 3;
   const rows = Math.ceil(n / cols);
   const dots: string[] = [];

@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { Personality } from '../bots/bot';
-import type { Rules } from '../engine/rules';
+import type { GameId } from '../games';
+import type { HostSettings } from '../net/protocol';
 import { GameClient } from '../net/client';
 import { GameHost } from '../net/host';
 import { createLocalLink } from '../net/local';
@@ -25,13 +26,22 @@ function connectHumans(host: GameHost): LocalSession {
   return { host, clients, humans: [...clients.keys()] };
 }
 
-export function startLocalGame(opts: { humans: string[]; bots: Personality[]; rules: Partial<Rules> }): LocalSession {
+export function startLocalGame(opts: {
+  game: GameId;
+  humans: string[];
+  bots: Personality[];
+  rules: Record<string, unknown>;
+  settings: Partial<HostSettings>;
+}): LocalSession {
   endLocalGame();
   const host = new GameHost({ storageKey: LOCAL_KEY });
   host.clearSaved();
+  host.setGame(opts.game);
   opts.humans.forEach((n, i) => host.addHuman(n, i === 0));
   opts.bots.forEach((p) => host.addBot(p));
   host.setRules(opts.rules);
+  // På samma enhet finns ingen att ta över åt.
+  host.setSettings({ ...opts.settings, takeover: false });
   const session = connectHumans(host);
   host.start();
   localSession.value = session;
@@ -42,7 +52,7 @@ export function startLocalGame(opts: { humans: string[]; bots: Personality[]; ru
 export function resumeLocalGame(): LocalSession | null {
   if (localSession.value) return localSession.value;
   const host = GameHost.restore({ storageKey: LOCAL_KEY });
-  if (!host?.state || host.state.phase === 'gameOver') {
+  if (!host?.state || host.phase() === 'gameOver') {
     host?.dispose();
     return null;
   }
@@ -52,14 +62,11 @@ export function resumeLocalGame(): LocalSession | null {
 }
 
 export function hasSavedLocalGame(): boolean {
-  try {
-    const raw = localStorage.getItem(LOCAL_KEY);
-    if (!raw) return false;
-    const snap = JSON.parse(raw);
-    return !!snap.state && snap.state.phase !== 'gameOver';
-  } catch {
-    return false;
-  }
+  const host = GameHost.restore({ storageKey: LOCAL_KEY, manualClock: true });
+  if (!host) return false;
+  const ongoing = host.state !== null && host.phase() !== 'gameOver';
+  host.dispose();
+  return ongoing;
 }
 
 export function endLocalGame(clear = false): void {

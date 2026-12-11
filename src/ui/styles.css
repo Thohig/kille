@@ -337,3 +337,23 @@ input[type='text']::placeholder { color: var(--dampad); }
 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Timer ───────────────────────────────────────────────── */
+.timer { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.timer-spar { width: 100%; max-width: 280px; height: 6px; border-radius: 999px; background: var(--natt-2); overflow: hidden; }
+.timer-fyllning { height: 100%; background: var(--papper); transform-origin: left center; transition: transform 0.25s linear; }
+.timer-bradskande .timer-fyllning { background: var(--ockra); }
+.timer-bradskande span { color: var(--ockra); font-weight: 600; }
+.etikett-ai { background: #6b4fa0; color: #fff; }
+
+/* ── Stickspel ───────────────────────────────────────────── */
+.stick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 130px; align-items: center; }
+.stick-forra { opacity: 0.55; }
+.stick-kort { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.stick-vinnare { color: var(--ockra); font-weight: 700; }
+.hand { display: flex; flex-wrap: wrap; gap: 14px 6px; padding: 14px 4px 6px; justify-content: center; }
+.hand-kort { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; flex: none; border-radius: 8px; transition: transform 0.15s ease, opacity 0.15s ease; }
+.hand-kort:disabled { cursor: default; opacity: 0.45; }
+.hand-kort.spelbart { opacity: 1; }
+.hand-kort.vald { transform: translateY(-12px); }
+.hand-kort.vald .kort { box-shadow: 0 0 0 3px var(--ockra), 0 6px 14px rgba(0, 0, 0, 0.4); }
