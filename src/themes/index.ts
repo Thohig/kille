@@ -15,7 +15,7 @@ export function getTheme(id: string | null | undefined): Theme {
   return THEMES.find((t) => t.id === id) ?? original;
 }
 
-// BEKRÄFTA: vad som står i hörnet. Sifferkort visar sin siffra.
+// Hörnet: sifferkort visar sin siffra (bekräftat 2026-12-11).
 // Klädda kort visar en förkortning; de tre lägsta räknas som 0-kort.
 const CORNER: Partial<Record<CardKind, string>> = {
   kille: 'K',
