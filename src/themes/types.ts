@@ -1,6 +1,6 @@
 import type { CardKind } from '../engine/cards';
 
-export type ThemeId = 'original' | 'kurbits' | 'minimal' | 'natt' | 'deco';
+export type ThemeId = 'original' | 'kurbits' | 'minimal' | 'natt' | 'deco' | 'gravyr-medeltid' | 'gravyr-1700';
 
 export interface ThemeTokens {
   cardBg: string;

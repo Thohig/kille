@@ -105,7 +105,8 @@ variant, så det får vänta tills det finns en säker regelbeskrivning.
 - **Spela på samma enhet:** pass-and-play. En "Lämna över till …"-skärm visas mellan turerna.
 - **Skapa rum / Gå med i rum:** värden får en länk `…/#rum=KOD`. Lobbyn visar vilka som är
   anslutna, och värden kan fylla tomma platser med botar.
-- **Välj kortlek:** fem lekar (Original, Kurbits, Minimal, Natt, Deco). Valet gäller bara på din
+- **Välj kortlek:** sju lekar (Original, Kurbits, Minimal, Natt, Deco och gravyrlekarna
+  Medeltiden och Svenskt 1700-tal). Valet gäller bara på din
   egen skärm och skickas aldrig över nätverket.
 
 Ett pågående parti sparas i `localStorage`. En spelare som tappar anslutningen kommer tillbaka
@@ -155,6 +156,7 @@ src/
   net/      GameHost (håller statet och validerar), protokoll,
             LocalTransport (botar, pass-and-play) och WebRTCTransport (Trystero).
   themes/   Kortlekarna. Importeras aldrig av engine/ eller net/.
+            gravyr/art-*.ts genereras från design/gravyr/ med `node scripts/gravyr.mjs`.
   ui/       Preact-komponenter.
 ```
 

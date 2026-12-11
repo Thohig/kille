@@ -1,5 +1,6 @@
 import { kindName as engineKindName, type CardKind } from '../engine/cards';
 import { deco } from './deco';
+import { gravyr1700, gravyrMedeltid } from './gravyr';
 import { kurbits } from './kurbits';
 import { minimal } from './minimal';
 import { natt } from './natt';
@@ -8,7 +9,9 @@ import { isNumberKind, type Theme, type ThemeId } from './types';
 
 export type { Theme, ThemeId } from './types';
 
-export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco];
+export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco, gravyrMedeltid, gravyr1700];
+
+export { installGravyrDefs } from './gravyr/defs';
 export const DEFAULT_THEME: ThemeId = 'original';
 
 export function getTheme(id: string | null | undefined): Theme {

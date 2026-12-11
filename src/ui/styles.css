@@ -419,3 +419,20 @@ input[type='text']::placeholder { color: var(--dampad); }
 .lek-post-text h3 { font-size: 1.2rem; }
 .etikett-plats { text-transform: none; letter-spacing: 0; white-space: nowrap; }
 .ljud-knapp[aria-pressed="false"] { color: var(--dampad); }
+
+/* Gravyr (Medeltiden, 1700-tal): dubbel ramlinje i sepia och inramad gravyr */
+.kort[data-theme^='gravyr']:not(.kort-baksida) {
+  outline: max(1px, calc(1px * var(--s))) solid var(--card-outline);
+  outline-offset: calc(var(--card-outline-offset) * var(--s));
+  padding: calc(9px * var(--s)) calc(9px * var(--s)) calc(8px * var(--s));
+}
+.kort-gravyr {
+  width: calc(92px * var(--s));
+  height: calc(92px * var(--s));
+  display: block;
+  border: max(1px, calc(1px * var(--s))) solid var(--card-ink);
+  background: var(--card-bg);
+}
+.kort-xs .kort-gravyr, .kort-sm .kort-gravyr { width: calc(100px * var(--s)); height: calc(100px * var(--s)); }
+.kort[data-theme^='gravyr'] .kort-value { font-size: calc(15px * var(--s)); font-weight: 400; }
+.kort[data-theme^='gravyr'] .kort-name { font-size: calc(15px * var(--s)); margin-top: calc(3px * var(--s)); }

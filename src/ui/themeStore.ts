@@ -1,5 +1,5 @@
 import { computed, effect, signal } from '@preact/signals';
-import { DEFAULT_THEME, getTheme, themeCss, THEMES, type Theme, type ThemeId } from '../themes';
+import { DEFAULT_THEME, getTheme, themeCss, THEMES, type Theme, type ThemeId, installGravyrDefs } from '../themes';
 import { load, save } from './storage';
 
 const KEY = 'kille.theme';
@@ -51,6 +51,7 @@ export function installThemes(): void {
   style.id = 'kille-teman';
   style.textContent = themeCss();
   document.head.appendChild(style);
+  installGravyrDefs();
   effect(() => {
     const t = getTheme(activeTheme.value);
     document.body.dataset.theme = t.id;
