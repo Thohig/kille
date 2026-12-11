@@ -12,7 +12,7 @@ export function setSoundOn(on: boolean): void {
   if (on) play('swap');
 }
 
-export type SoundName = 'swap' | 'deck' | 'knock' | 'play' | 'trick' | 'pass' | 'deal' | 'reveal' | 'out';
+export type SoundName = 'swap' | 'deck' | 'knock' | 'play' | 'trick' | 'pass' | 'deal' | 'reveal' | 'out' | 'win';
 
 /** Ungefärlig längd i sekunder, för att spela flera ljud efter varandra. */
 export const SOUND_LENGTH: Record<SoundName, number> = {
@@ -25,6 +25,7 @@ export const SOUND_LENGTH: Record<SoundName, number> = {
   deal: 0.3,
   reveal: 0.5,
   out: 0.75,
+  win: 1.1,
 };
 
 let ctx: AudioContext | null = null;
@@ -147,6 +148,14 @@ export function play(name: SoundName, delay = 0): void {
       tone(c, t, 392, 370, 0.18);
       tone(c, t + 0.2, 330, 311, 0.18);
       tone(c, t + 0.4, 262, 196, 0.35);
+      break;
+    case 'win':
+      // Någon vinner partiet: stigande treklang och en hållen slutton.
+      tone(c, t, 523, 523, 0.14, 0.16);
+      tone(c, t + 0.14, 659, 659, 0.14, 0.16);
+      tone(c, t + 0.28, 784, 784, 0.14, 0.16);
+      tone(c, t + 0.42, 1047, 1047, 0.6, 0.18);
+      tone(c, t + 0.42, 784, 784, 0.6, 0.1);
       break;
     case 'deal':
       // Ny giv: några kort delas ut.

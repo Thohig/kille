@@ -41,7 +41,7 @@ function lastTrickOf(view: View): { plays: Play[]; winner: string | null } | nul
 
 /** Spelbord för stickspelen Femkortskille och Krypkille. */
 export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, footer }: Props) {
-  useTrickSounds(game, view.log, view.roundNumber);
+  useTrickSounds(view.log);
   const names = new Map(view.players.map((p) => [p.id, p.name]));
   const name = (id: string) => (id === view.you ? 'Du' : (names.get(id) ?? 'Okänd'));
   const me = view.players.find((p) => p.id === view.you);

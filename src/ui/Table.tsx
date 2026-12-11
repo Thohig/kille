@@ -49,7 +49,7 @@ function involved(view: PlayerView): Set<string> {
 
 export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, footer, hideOwn }: Props) {
   const name = nameFn(view);
-  useSwapSounds(view.log, view.roundNumber);
+  useSwapSounds(view.log);
   const me = view.players.find((p) => p.id === view.you);
   const opponents = view.players.filter((p) => p.id !== view.you);
   const max = Math.max(view.rules.startingLives, ...view.players.map((p) => p.lives));
