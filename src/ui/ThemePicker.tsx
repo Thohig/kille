@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks';
-import { THEMES, getTheme } from '../themes';
+import { AVAILABLE_THEMES, getTheme } from '../themes';
 import { Card } from './Card';
-import { activeTheme, hasChosenTheme, loadAllFonts, prefersDark, previewTheme, saveTheme, theme } from './themeStore';
+import { activeTheme, loadAllFonts, previewTheme, saveTheme, theme } from './themeStore';
 
 /** "Välj kortlek". Valet förhandsvisas direkt; tillbaka utan att spara återställer. */
 export function ThemePicker({ onClose }: { onClose: () => void }) {
@@ -25,7 +25,6 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
-  const suggestNatt = !hasChosenTheme() && prefersDark();
   const selected = getTheme(activeTheme.value);
 
   return (
@@ -36,12 +35,8 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
           <h2 id="lek-rubrik">Välj kortlek</h2>
         </div>
 
-        {suggestNatt && (
-          <p class="info">Din enhet använder mörkt läge. Leken <strong>Natt</strong> passar bra då.</p>
-        )}
-
         <div class="lek-lista">
-          {THEMES.map((t) => (
+          {AVAILABLE_THEMES.map((t) => (
             <button
               key={t.id}
               class="lek-rad"

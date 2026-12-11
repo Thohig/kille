@@ -1,11 +1,13 @@
 import { computed, effect, signal } from '@preact/signals';
-import { DEFAULT_THEME, getTheme, themeCss, THEMES, type Theme, type ThemeId, installGravyrDefs } from '../themes';
+import { AVAILABLE_THEMES, DEFAULT_THEME, getTheme, isAvailableTheme, themeCss, type Theme, type ThemeId, installGravyrDefs } from '../themes';
 import { load, save } from './storage';
 
 const KEY = 'kille.theme';
 
+/** Ett sparat val av en parkerad lek ger standardleken. */
 function initial(): ThemeId {
-  return getTheme(load(KEY) ?? DEFAULT_THEME).id;
+  const saved = load(KEY);
+  return isAvailableTheme(saved) ? saved : DEFAULT_THEME;
 }
 
 /** Sparat val. */
@@ -13,14 +15,6 @@ export const theme = signal<ThemeId>(initial());
 /** Tillfälligt val medan "Välj kortlek" är öppen. */
 export const previewTheme = signal<ThemeId | null>(null);
 export const activeTheme = computed(() => previewTheme.value ?? theme.value);
-
-export function hasChosenTheme(): boolean {
-  return load(KEY) !== null;
-}
-
-export function prefersDark(): boolean {
-  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
-}
 
 export function saveTheme(id: ThemeId): void {
   theme.value = id;
@@ -43,7 +37,7 @@ export function loadFonts(t: Theme): void {
 }
 
 export function loadAllFonts(): void {
-  THEMES.forEach(loadFonts);
+  AVAILABLE_THEMES.forEach(loadFonts);
 }
 
 export function installThemes(): void {

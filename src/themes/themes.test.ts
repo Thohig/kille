@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDeck, createFrenchDeck, GNAV_KINDS, KINDS, kindOf } from '../engine/cards';
 import { SUIT_COLORS } from './french';
 import { contrast } from './contrast';
-import { cardFaceHtml, THEMES } from './index';
+import { AVAILABLE_THEMES, cardFaceHtml, DEFAULT_THEME, getTheme, PARKED_THEMES, THEMES } from './index';
 
 describe('kortlekar', () => {
   it('varje sort har en figur eller siffra i varje tema', () => {
@@ -45,6 +45,14 @@ describe('kortlekar', () => {
     for (const t of THEMES) {
       expect(contrast(SUIT_COLORS[t.id].cornerRed, t.tokens.cardBg), t.id).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('bara Medeltiden och Svenskt 1700-tal går att välja; standard är Medeltiden', () => {
+    expect(AVAILABLE_THEMES.map((t) => t.id)).toEqual(['gravyr-medeltid', 'gravyr-1700']);
+    expect(DEFAULT_THEME).toBe('gravyr-medeltid');
+    expect(getTheme('finns-inte').id).toBe('gravyr-medeltid');
+    // Parkerade lekar finns kvar och kan fortfarande ritas.
+    for (const id of PARKED_THEMES) expect(getTheme(id).id).toBe(id);
   });
 
   it('värde och namn har minst 4.5:1 i kontrast', () => {

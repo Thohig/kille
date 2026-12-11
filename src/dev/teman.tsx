@@ -1,7 +1,7 @@
 // Bara i utveckling: hela leken i alla teman sida vid sida (/teman/).
 import { render } from 'preact';
 import { GNAV_KINDS, KINDS } from '../engine/cards';
-import { THEMES } from '../themes';
+import { PARKED_THEMES, THEMES } from '../themes';
 import { Card } from '../ui/Card';
 import { installThemes } from '../ui/themeStore';
 import '../ui/styles.css';
@@ -14,7 +14,7 @@ function Teman() {
       <h1>Alla kortlekar</h1>
       {THEMES.map((t) => (
         <section key={t.id}>
-          <h2 style="margin-bottom:8px">{t.name} <span class="dampad liten">{t.description}</span></h2>
+          <h2 style="margin-bottom:8px">{t.name}{PARKED_THEMES.includes(t.id) && ' (parkerad)'} <span class="dampad liten">{t.description}</span></h2>
           <div style="display:flex;flex-wrap:wrap;gap:8px">
             {[...KINDS].reverse().map((k) => (
               <Card key={k.key} kind={k.key} theme={t.id} size="md" />

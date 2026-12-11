@@ -13,10 +13,22 @@ export type { Theme, ThemeId } from './types';
 export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco, gravyrMedeltid, gravyr1700];
 
 export { installGravyrDefs } from './gravyr/defs';
-export const DEFAULT_THEME: ThemeId = 'original';
+
+/**
+ * Parkerade lekar (2026-12-11): koden, testerna och dev-galleriet finns kvar, men de
+ * går inte att välja. Ta bort en lek ur listan för att ta tillbaka den.
+ */
+export const PARKED_THEMES: readonly ThemeId[] = ['original', 'kurbits', 'minimal', 'natt', 'deco'];
+/** Lekarna som går att välja. */
+export const AVAILABLE_THEMES: Theme[] = THEMES.filter((t) => !PARKED_THEMES.includes(t.id));
+export const DEFAULT_THEME: ThemeId = 'gravyr-medeltid';
+
+export function isAvailableTheme(id: string | null | undefined): id is ThemeId {
+  return AVAILABLE_THEMES.some((t) => t.id === id);
+}
 
 export function getTheme(id: string | null | undefined): Theme {
-  return THEMES.find((t) => t.id === id) ?? original;
+  return THEMES.find((t) => t.id === id) ?? THEMES.find((t) => t.id === DEFAULT_THEME) ?? original;
 }
 
 // Hörnet: sifferkort visar sin siffra (bekräftat 2026-12-11).

@@ -122,8 +122,9 @@ variant, så det får vänta tills det finns en säker regelbeskrivning.
 - **Spela på samma enhet:** pass-and-play. En "Lämna över till …"-skärm visas mellan turerna.
 - **Skapa rum / Gå med i rum:** värden får en länk `…/#rum=KOD`. Lobbyn visar vilka som är
   anslutna, och värden kan fylla tomma platser med botar.
-- **Välj kortlek:** sju lekar (Original, Kurbits, Minimal, Natt, Deco och gravyrlekarna
-  Medeltiden och Svenskt 1700-tal). Valet gäller bara på din
+- **Välj kortlek:** gravyrlekarna Medeltiden (standard) och Svenskt 1700-tal. Lekarna
+  Original, Kurbits, Minimal, Natt och Deco är parkerade: koden finns kvar men de går inte
+  att välja (se `PARKED_THEMES` i [`src/themes/index.ts`](src/themes/index.ts)). Valet gäller bara på din
   egen skärm och skickas aldrig över nätverket.
 
 Ett pågående parti sparas i `localStorage`. En spelare som tappar anslutningen kommer tillbaka
