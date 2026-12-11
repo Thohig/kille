@@ -17,7 +17,7 @@ export interface RulesDoc {
   ranking: string[];
 }
 
-const REACTION_TEXT: Record<SwapReaction, string> = {
+export const REACTION_TEXT: Record<SwapReaction, string> = {
   refuse: 'visas och vägrar bytet. Frågaren behåller sitt kort.',
   stop: 'visas och stoppar rundan direkt. Alla visar sina kort.',
   skip: 'säger "förbi". Frågaren byter i stället med nästa spelare.',

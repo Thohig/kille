@@ -7,6 +7,7 @@ export type Route =
   | { name: 'spel' }
   | { name: 'skapa-rum' }
   | { name: 'ga-med' }
+  | { name: 'kortleken' }
   | { name: 'rum'; code: string };
 
 export function parseHash(hash: string): Route {
@@ -19,6 +20,7 @@ export function parseHash(hash: string): Route {
     case 'spel':
     case 'skapa-rum':
     case 'ga-med':
+    case 'kortleken':
       return { name: h };
     default:
       return { name: 'start' };

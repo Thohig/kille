@@ -1,5 +1,6 @@
 import { LocalGame } from './LocalGame';
 import { useEffect, useState } from 'preact/hooks';
+import { Deck } from './Deck';
 import { route, showThemePicker } from './router';
 import { Setup } from './Setup';
 import { Start } from './Start';
@@ -33,6 +34,9 @@ export function App() {
       break;
     case 'ga-med':
       screen = <Rooms render={(m) => <m.JoinRoom />} />;
+      break;
+    case 'kortleken':
+      screen = <Deck />;
       break;
     case 'rum':
       screen = <Rooms key={r.code} render={(m) => <m.RoomScreen code={r.code} />} />;

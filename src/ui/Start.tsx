@@ -23,6 +23,7 @@ export function Start() {
         <button class="btn btn-kontur" onClick={() => go('samma-enhet')}>Spela på samma enhet</button>
         <button class="btn btn-kontur" onClick={() => go('skapa-rum')}>Skapa rum</button>
         <button class="btn btn-kontur" onClick={() => go('ga-med')}>Gå med i rum</button>
+        <button class="btn btn-diskret" onClick={() => go('kortleken')}>Korten förklarade</button>
         <button class="btn btn-diskret" onClick={() => (showThemePicker.value = true)}>Välj kortlek</button>
       </nav>
     </div>

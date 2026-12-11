@@ -1,0 +1,67 @@
+import { useState } from 'preact/hooks';
+import type { DeckId } from '../engine/cards';
+import { Card } from './Card';
+import { deckEntries, TRICK_NOTE } from './deckText';
+import { go, showThemePicker } from './router';
+
+/** Sidan Kortleken: alla kort från högst till lägst, med förklaringar. */
+export function Deck() {
+  const [deck, setDeck] = useState<DeckId>('kille');
+  const entries = deckEntries(deck);
+  return (
+    <div class="sida">
+      <div class="topprad">
+        <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
+        <h2>Kortleken</h2>
+        <button class="btn btn-ikon" onClick={() => (showThemePicker.value = true)} aria-label="Välj kortlek">⚙︎</button>
+      </div>
+
+      <p class="dampad">
+        Leken har 42 kort: 21 sorter, två av varje. Här står de från högst till lägst, med vad varje kort gör i
+        spelen.
+      </p>
+
+      <div class="flikar" role="group" aria-label="Vilken lek">
+        <button class="flik" aria-pressed={deck === 'kille'} onClick={() => setDeck('kille')}>
+          Killeleken
+          <span class="liten dampad">Enkortskille, Femkortskille, Krypkille</span>
+        </button>
+        <button class="flik" aria-pressed={deck === 'gnav'} onClick={() => setDeck('gnav')}>
+          Gnavleken
+          <span class="liten dampad">Gnav</span>
+        </button>
+      </div>
+
+      {deck === 'kille' && <p class="info liten">{TRICK_NOTE}</p>}
+
+      <ol class="lek-forklaring" key={deck}>
+        {entries.map((e) => (
+          <li class="kort-ruta lek-post tona-in" key={e.title}>
+            <div class={`lek-post-kort ${e.kinds.length > 1 ? 'flera' : ''}`}>
+              {e.kinds.map((k) => (
+                <Card key={k} kind={k} size={e.kinds.length > 1 ? 'sm' : 'md'} />
+              ))}
+            </div>
+            <div class="lek-post-text">
+              <div class="rad" style="min-height:auto;align-items:baseline">
+                <h3 class="vaxer">{e.title}</h3>
+                <span class="etikett etikett-bot etikett-plats">{e.place}</span>
+              </div>
+              <p>{e.about}</p>
+              <ul>
+                {e.effects.map((t) => {
+                  const i = t.indexOf(': ');
+                  return (
+                    <li key={t}>
+                      <strong>{t.slice(0, i)}:</strong> {t.slice(i + 2)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
