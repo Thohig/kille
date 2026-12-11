@@ -1,0 +1,60 @@
+import { KINDS, type CardKind } from '../engine/cards';
+import { deco } from './deco';
+import { kurbits } from './kurbits';
+import { minimal } from './minimal';
+import { natt } from './natt';
+import { original } from './original';
+import { isNumberKind, type Theme, type ThemeId } from './types';
+
+export type { Theme, ThemeId } from './types';
+
+export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco];
+export const DEFAULT_THEME: ThemeId = 'original';
+
+export function getTheme(id: string | null | undefined): Theme {
+  return THEMES.find((t) => t.id === id) ?? original;
+}
+
+// BEKRÄFTA: vad som står i hörnet. Sifferkort visar sin siffra.
+// Klädda kort visar en förkortning; de tre lägsta räknas som 0-kort.
+const CORNER: Partial<Record<CardKind, string>> = {
+  kille: 'K',
+  gok: 'G',
+  husar: 'H',
+  gris: 'Gr',
+  kavall: 'Kv',
+  vardshus: 'V',
+  krans: '0',
+  potta: '0',
+  blare: '0',
+};
+
+export function cornerValue(kind: CardKind): string {
+  return CORNER[kind] ?? kind;
+}
+
+export function isZeroCard(kind: CardKind): boolean {
+  return cornerValue(kind) === '0';
+}
+
+export function kindName(kind: CardKind): string {
+  return KINDS.find((k) => k.key === kind)!.name;
+}
+
+/** Hela kortets framsida som HTML. Används av kortkomponenten och testerna. */
+export function cardFaceHtml(theme: Theme, kind: CardKind): string {
+  const figure = !isNumberKind(kind);
+  return (
+    `<span class="kort-value${isZeroCard(kind) ? ' kort-zero' : ''}">${cornerValue(kind)}</span>` +
+    `<div class="kort-art">${theme.renderFace(kind)}</div>` +
+    `<span class="kort-name${figure ? ' kort-name-figur' : ''}">${kindName(kind)}</span>`
+  );
+}
+
+/** CSS-variabler för alla teman, genererade från tokens (en källa). */
+export function themeCss(): string {
+  return THEMES.map((t) => {
+    const k = t.tokens;
+    return `[data-theme="${t.id}"]{--card-bg:${k.cardBg};--card-text:${k.cardText};--card-ink:${k.ink};--card-accent:${k.accent};--card-border:${k.border};--card-outline:${k.outline ?? 'transparent'};--card-outline-offset:${k.outlineOffset ?? '0px'};--card-radius:${k.radius};--card-font-display:${k.fontDisplay};--card-font-value:${k.fontValue};--card-name:${k.nameColor ?? k.cardText};}`;
+  }).join('\n');
+}
