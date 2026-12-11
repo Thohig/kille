@@ -526,3 +526,26 @@ input[type='text']::placeholder { color: var(--dampad); }
 /* Längre namn ("Hjärter dam") i teman med stora eller spärrade namn. */
 .kort[data-theme='deco'] .kort-name-fransk { font-size: calc(11px * var(--s)); letter-spacing: 0.04em; }
 .kort[data-theme='minimal'] .kort-name-fransk { letter-spacing: 0.02em; }
+
+/* ── Korten förklarade: hela bredden på stora skärmar ─────────
+   Enstaka kort i ett rutnät med flera kolumner; grupper (sifferkort, färger)
+   får en hel rad så att alla kort syns bredvid varandra. --k gör korten större. */
+.flikar { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+@media (min-width: 1024px) {
+  .sida-bred { max-width: none; padding-left: 32px; padding-right: 32px; --k: 1.25; }
+  .sida-bred > .dampad, .sida-bred > .info { max-width: 72ch; }
+  .sida-bred .flikar { max-width: 720px; }
+  .sida-bred .lek-forklaring {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 16px;
+  }
+  .sida-bred .lek-post:has(.flera) { grid-column: 1 / -1; }
+  /* 12–13 kort på en rad när bredden räcker (från cirka 1150 px), annars radbryts de. */
+  .sida-bred .lek-post-kort.flera { gap: 8px; }
+  .sida-bred .lek-post-kort.flera .kort-sm { --s: calc(0.5 * var(--k, 1)); }
+}
+@media (min-width: 1500px) {
+  .sida-bred { --k: 1.5; padding-left: 48px; padding-right: 48px; }
+  .sida-bred .lek-forklaring { grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); }
+}

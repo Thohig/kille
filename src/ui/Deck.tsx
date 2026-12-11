@@ -1,15 +1,16 @@
 import { useState } from 'preact/hooks';
-import type { DeckId } from '../engine/cards';
 import { Card } from './Card';
-import { deckEntries, TRICK_NOTE } from './deckText';
+import { deckEntries, FRENCH_INTRO, frenchDeckEntries, TRICK_NOTE } from './deckText';
 import { go, showThemePicker } from './router';
 
 /** Sidan Kortleken: alla kort från högst till lägst, med förklaringar. */
+type Tab = 'kille' | 'gnav' | 'fransk';
+
 export function Deck() {
-  const [deck, setDeck] = useState<DeckId>('kille');
-  const entries = deckEntries(deck);
+  const [deck, setDeck] = useState<Tab>('kille');
+  const entries = deck === 'fransk' ? frenchDeckEntries() : deckEntries(deck);
   return (
-    <div class="sida">
+    <div class="sida sida-bred">
       <div class="topprad">
         <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
         <h2>Kortleken</h2>
@@ -17,8 +18,9 @@ export function Deck() {
       </div>
 
       <p class="dampad">
-        Leken har 42 kort: 21 sorter, två av varje. Här står de från högst till lägst, med vad varje kort gör i
-        spelen.
+        {deck === 'fransk'
+          ? FRENCH_INTRO
+          : 'Leken har 42 kort: 21 sorter, två av varje. Här står de från högst till lägst, med vad varje kort gör i spelen.'}
       </p>
 
       <div class="flikar" role="group" aria-label="Vilken lek">
@@ -29,6 +31,10 @@ export function Deck() {
         <button class="flik" aria-pressed={deck === 'gnav'} onClick={() => setDeck('gnav')}>
           Gnavleken
           <span class="liten dampad">Gnav</span>
+        </button>
+        <button class="flik" aria-pressed={deck === 'fransk'} onClick={() => setDeck('fransk')}>
+          Vanlig kortlek
+          <span class="liten dampad">Hjärter</span>
         </button>
       </div>
 

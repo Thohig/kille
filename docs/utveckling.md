@@ -76,7 +76,6 @@ I GitHub Actions läggs värdena in som secrets och skickas som `env` till byggs
   Flytt av värdskap finns inte.
 - **Hjärter** spelas bara av fyra. Varianterna för tre och fem spelare, ruter knekt (−10) och
   "ta hem allt" som minuspoäng finns inte. Hjärter i ett rum med två flikar är inte provat.
-- **Korten förklarade** visar inte den vanliga kortleken.
 - **Femkortskille** har ingen variant med auktion eller poker.
 - **Cucù** är inte med (se [regler.md](regler.md#cucù-är-inte-med)).
 - **Ljuden** är syntetiska och har bara kontrollerats tekniskt, inte lyssnats på av en människa i

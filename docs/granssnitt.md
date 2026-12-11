@@ -63,9 +63,17 @@ samma enhet, Skapa rum, Gå med i rum, Korten förklarade och Välj kortlek.
 
 ## Korten förklarade
 
-[`Deck.tsx`](../src/ui/Deck.tsx) och [`deckText.ts`](../src/ui/deckText.ts) visar Killeleken och
-Gnavleken, högst först, med en beskrivning per klätt kort och vad det gör i spelet. Texten om vad
-kortet gör hämtas från reglerna. Den vanliga kortleken (Hjärter) finns inte på sidan.
+[`Deck.tsx`](../src/ui/Deck.tsx) och [`deckText.ts`](../src/ui/deckText.ts) har tre flikar:
+
+- **Killeleken** och **Gnavleken:** högst först, med en beskrivning per klätt kort och vad det gör
+  i spelet. Texten om vad kortet gör hämtas från reglerna. Sifferkorten visas i en grupp.
+- **Vanlig kortlek** (Hjärter): spader dam och klöver 2 för sig, sedan en rad per färg (13 kort)
+  med vad färgen betyder i Hjärter.
+
+**Från 1024 px bredd** använder sidan hela fönstrets bredd: enstaka kort i ett rutnät med flera
+kolumner, och grupperna (sifferkorten, färgerna) på en egen rad där alla kort ligger bredvid
+varandra. Korten är större (`--k` 1,25, och 1,5 från 1500 px). En hel färg ryms på en rad från
+ungefär 1150 px; på smalare skärmar radbryts den.
 
 ## Välj kortlek
 

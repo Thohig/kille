@@ -1,4 +1,4 @@
-import { DECKS, type CardKind, type DeckId } from '../engine/cards';
+import { DECKS, SUIT_NAME, type CardKind, type DeckId, type FrenchKind, type Suit } from '../engine/cards';
 import { DEFAULT_RULES, GNAV_RULES, type Rules } from '../engine/rules';
 import { REACTION_TEXT } from './rulesText';
 
@@ -15,7 +15,7 @@ export interface DeckEntry {
 
 const ABOUT: Partial<Record<CardKind, string>> = {
   // Killeleken
-  kille: 'Harlekinen. Lekens högsta kort, och spelet har fått sitt namn efter det. I originalleken har kortet en ockra inre ram.',
+  kille: 'Harlekinen. Lekens högsta kort, och spelet har fått sitt namn efter det.',
   gok: 'Göken. Lekens näst högsta kort.',
   husar: 'En ryttare i uniform. Tredje högst.',
   gris: 'Grisen. Fjärde högst.',
@@ -83,7 +83,7 @@ export function deckEntries(deck: DeckId): DeckEntry[] {
         kinds: nums,
         title: `Sifferkort ${hi}–${lo}`,
         place: `${ord(start + 1)}–${ord(i)} högst`,
-        about: `Sifferkorten rangordnas efter värdet: ${hi} är högst och ${lo} lägst. Kortet visar en stor siffra${deck === 'gnav' ? '' : ' (i Minimal-leken prickar)'}.`,
+        about: `Sifferkorten rangordnas efter värdet: ${hi} är högst och ${lo} lägst. Hur många symboler kortet har visar värdet.`,
         effects: [
           `${deck === 'gnav' ? 'Gnav' : 'Enkortskille'}: ingen särskild verkan – bara rangen räknas.`,
         ],
@@ -101,4 +101,70 @@ export function deckEntries(deck: DeckId): DeckEntry[] {
     i++;
   }
   return entries;
+}
+
+// ── Vanliga kortleken (Hjärter) ──────────────────────────────────────
+
+export const FRENCH_INTRO =
+  'Leken har 52 kort i fyra färger med 13 valörer i varje. Ess är högst, sedan kung, dam, knekt och 10 ned till 2. Hörnet visar valören (Kn, D, K och E för knekt, dam, kung och ess) och färgen.';
+
+const values = (suit: Suit): FrenchKind[] =>
+  Array.from({ length: 13 }, (_, i) => `${suit}-${14 - i}` as FrenchKind);
+
+const SUIT_TEXT: Record<Suit, { place: string; about: string; effects: string[] }> = {
+  hj: {
+    place: '1 poäng var',
+    about: 'Hjärter ger poäng, och poäng vill man undvika. Färgen har gett spelet dess namn.',
+    effects: [
+      'Hjärter: varje hjärter i dina stick ger 1 poäng.',
+      'Hjärter brutet: hjärter får inte spelas ut förrän någon har lagt hjärter på ett annat stick, om du inte bara har hjärter kvar.',
+      'Första sticket: där får man inte lägga hjärter om man har något annat.',
+    ],
+  },
+  sp: {
+    place: 'Damen 13 poäng',
+    about: 'Spader är farlig på grund av damen. Kung och ess i spader kan tvinga dig att ta henne.',
+    effects: ['Hjärter: bara spader dam ger poäng. Höga spader ges gärna bort vid kortbytet.'],
+  },
+  ru: {
+    place: '0 poäng',
+    about: 'Ruter ger inga poäng. En kort färg är bra att bli av med, så att du kan kasta poängkort när den spelas ut.',
+    effects: ['Hjärter: ingen särskild verkan – högst ruter tar sticket när ruter spelas ut.'],
+  },
+  kl: {
+    place: 'Klöver 2 börjar',
+    about: 'Klöver ger inga poäng. Den som har klöver 2 spelar ut i första sticket.',
+    effects: ['Hjärter: klöver 2 spelar ut i första sticket, och ingen får lägga poängkort där om de kan undvika det.'],
+  },
+};
+
+/** Sidan Kortleken för vanliga kortleken: spader dam och klöver 2 först, sedan färgerna. */
+export function frenchDeckEntries(): DeckEntry[] {
+  const order: Suit[] = ['hj', 'sp', 'ru', 'kl'];
+  return [
+    {
+      kinds: ['sp-12'],
+      title: 'Spader dam',
+      place: '13 poäng',
+      about: 'Lekens farligaste kort. Den som tar henne i ett stick får 13 poäng, lika mycket som alla hjärter tillsammans.',
+      effects: [
+        'Hjärter: 13 poäng. Får inte läggas i första sticket om man har något annat.',
+        'Ta hem allt: den som tar spader dam och alla hjärter får 0, och de andra 26 var.',
+      ],
+    },
+    {
+      kinds: ['kl-2'],
+      title: 'Klöver 2',
+      place: 'Första utspel',
+      about: 'Lekens lägsta klöver.',
+      effects: ['Hjärter: den som har klöver 2 efter kortbytet spelar ut den i första sticket.'],
+    },
+    ...order.map((suit) => ({
+      kinds: values(suit) as CardKind[],
+      title: SUIT_NAME[suit],
+      place: SUIT_TEXT[suit].place,
+      about: SUIT_TEXT[suit].about,
+      effects: SUIT_TEXT[suit].effects,
+    })),
+  ];
 }
