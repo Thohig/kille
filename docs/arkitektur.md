@@ -1,0 +1,166 @@
+# Arkitektur
+
+Kille är en statisk webbapp (Vite, TypeScript, Preact) utan egen server. All spellogik körs i
+webbläsaren hos den som är **värd** för partiet. Den här sidan beskriver lagren, hur ett drag
+går från knapp till vy, och var saker finns.
+
+## Lager
+
+```
+src/
+  engine/   Regelmotor för Enkortskille och Gnav. Kortlekarna (cards.ts) och seedad slump (rng.ts).
+  games/    Ett GameDef per spel: kille.ts (Enkortskille, Gnav), femkortskille/, krypkille/, hjarter/.
+  bots/     Botarna för Enkortskille och Gnav. Stickspelen har sina botar i games/<spel>/bot.ts.
+  net/      GameHost, GameClient, protokollet och transporterna (lokal och WebRTC).
+  themes/   Kortlekarnas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
+  ui/       Preact-komponenter, ljud, lagring och navigering.
+  dev/      Utvecklingssidan /teman/ (byggs inte med).
+scripts/    gravyr.mjs, som gör om design/gravyr/*.svg till kod.
+design/     Originalfilerna till gravyrlekarna.
+```
+
+Beroenden går bara nedåt: `ui → net → games → engine`. `themes` används bara av `ui`. Ett test i
+[`src/themes/themes.test.ts`](../src/themes/themes.test.ts) kontrollerar att regelmotor, botar
+och nätverk aldrig importerar något från `themes/`.
+
+## Regelmotorn
+
+Varje spel är **rena funktioner** utan DOM, nätverk eller klocka:
+
+| Funktion | Gör |
+|---|---|
+| `createGame(players, rules, seed)` | Nytt parti. Samma seed ger samma giv, så partier kan spelas upp igen. |
+| `applyAction(state, action)` | Returnerar ett nytt state (det gamla ändras aldrig). Kastar ett fel med svensk text vid otillåtna drag. |
+| `legalActions(state, player)` | Alla tillåtna drag för spelaren just nu. |
+| `viewFor(state, player)` | Det spelaren får se. Aldrig andras dolda kort. Okänt id ger en åskådarvy. |
+| `currentPlayer(state)` | Vems drag värden väntar på (för timer, botar och AI). |
+
+Slumpen är mulberry32 ([`src/engine/rng.ts`](../src/engine/rng.ts)). Slumptillståndet ligger i
+statet, så hela partiet kan sparas som JSON och fortsätta efter en omladdning.
+
+Varje spel för en **händelselogg** (`log`) med till exempel `swapped`, `played`, `trickWon`,
+`eliminated` och `gameOver`. Vyn får de senaste 50 händelserna. Loggen används för texterna
+om vad som hänt och för ljuden.
+
+## GameDef: ett gränssnitt för alla spel
+
+[`src/games/types.ts`](../src/games/types.ts) definierar `GameDef`:
+
+```ts
+interface GameDef<S, A, V, R> {
+  id: GameId;               // 'enkortskille' | 'gnav' | 'femkortskille' | 'krypkille' | 'hjarter'
+  name: string;
+  description: string;
+  minPlayers: number;
+  maxPlayers: number;
+  withDefaults(partial?): R;           // husregler med standardvärden
+  create(players, rules, seed): S;
+  apply(state, action | { type: 'nextRound' }): S;
+  legal(state, player): A[];
+  view(state, player): V;
+  phase(state): 'playing' | 'roundOver' | 'gameOver';
+  current(state): string | null;
+  bot(view, personality, random?): Omit<A, 'player'>;
+}
+```
+
+Spelen registreras i [`src/games/index.ts`](../src/games/index.ts) (`GAMES`, `getGame`).
+Värden, timern, AI:n, rummen och spelväljaren känner bara till `GameDef`.
+
+| Spel | Mapp | Spelare | Bord i UI:t |
+|---|---|---|---|
+| Enkortskille | `engine/` + `games/kille.ts` | 2–10 | `Table.tsx` |
+| Gnav | `engine/` + `games/kille.ts` | 2–10 | `Table.tsx` |
+| Femkortskille | `games/femkortskille/` | 3–8 | `TrickTable.tsx` |
+| Krypkille | `games/krypkille/` | 3–7 | `TrickTable.tsx` |
+| Hjärter | `games/hjarter/` | 4 | `TrickTable.tsx` |
+
+### Särskilt för Hjärter
+
+- **Kortbytet sker samtidigt.** Alla får välja sina tre kort när som helst under bytet.
+  `current()` pekar ändå ut den första (från förhand) som inte har gett, så att timern och
+  botarna har någon att vänta på.
+- **`legal()`** listar alla 286 sätt att välja tre kort, så att värden kan kontrollera draget som
+  vanligt. Vyn skickar i stället bara `{ type: 'pass', cards: [] }` som tecken på att det är dags
+  att välja, för att inte skicka 286 drag över nätet.
+- **Vad andra ger syns aldrig.** Vyn innehåller bara dina egna valda kort (`yourPass`) och de
+  kort du fick (`received`).
+
+## Värden styr
+
+[`GameHost`](../src/net/host.ts) håller det fullständiga statet och är den enda som anropar
+`apply`. Ett drag går till så här:
+
+1. Spelaren trycker på en knapp. UI:t skickar `{ t: 'act', action }` via sin `GameClient`.
+2. Värden lägger till vem som skickade (`player`) och jämför med `legal()`. Ett otillåtet drag
+   ger `{ t: 'error' }` och ändrar ingenting.
+3. Värden anropar `apply`, räknar upp `seq` och sparar partiet i `localStorage`.
+4. Varje ansluten spelare får sin egen `view(state, spelare)`. Åskådare får åskådarvyn.
+5. Botar är vanliga klienter (`runBot`) som svarar på sina vyer när det är deras tur.
+
+Värden sköter också platserna (människor, botar, åskådare), lobbyn, inställningarna och
+återanslutning med token. Se [natverk.md](natverk.md).
+
+## Timer och AI
+
+Inställningar (`HostSettings`): `turnSeconds` (0, 15, 30 eller 60) och `takeover` (på/av).
+
+| Konstant i `host.ts` | Värde | Betydelse |
+|---|---|---|
+| `TIMEOUTS_BEFORE_TAKEOVER` | 2 | Timeouts i rad innan AI:n tar över platsen. |
+| `DISCONNECT_GRACE_MS` | 10 000 | Frist för en frånkopplad spelare vars tur det är. |
+| `AUTO_NEXT_ROUND_MS` | 8 000 | Paus innan nästa runda startar av sig själv (när timern är på). |
+
+- När tiden går ut gör värden draget med den **beräknande** botens logik och skickar
+  `{ t: 'auto', reason }`, så att alla ser vad som hände.
+- Platser där AI:n spelar märks `ai: true` och visas som "AI". Spelaren kan ta tillbaka
+  kontrollen (`{ t: 'takeBack' }`), och ett eget drag gör det också.
+- Värden räknar med **tidsstämplar** och kontrollerar dem var 500:e millisekund och vid
+  `visibilitychange`. En bakgrundsflik som webbläsaren bromsat kommer därför ikapp när den vaknar.
+  Värdfliken måste ändå vara öppen.
+- Klienterna får `{ t: 'clock' }` med kvarvarande millisekunder, inte en klockslag, så att olika
+  klockor på olika enheter inte spelar någon roll.
+- **Mot botar** kan man välja tid per drag (standard: ingen). När tiden går ut görs draget
+  automatiskt, men AI:n tar aldrig över platsen (`takeover: false`). **På samma enhet** med flera
+  människor finns ingen timer. **I rum** är 30 sekunder och AI-övertagande standard.
+
+Testerna styr klockan själva (`now` och `manualClock` i `HostOptions`).
+
+## Botar
+
+Tre personligheter för alla spel: **försiktig**, **slumpartad** och **beräknande**. Botar ser bara
+sin egen vy, aldrig dolda kort.
+
+| Spel | Fil | Strategi i korthet |
+|---|---|---|
+| Enkortskille, Gnav | [`bots/bot.ts`](../src/bots/bot.ts) | Räknar sannolikheten att inte ha lägst kort, med och utan byte, utifrån kända kort och husreglernas reaktioner. |
+| Femkortskille | [`games/femkortskille/bot.ts`](../src/games/femkortskille/bot.ts) | Knackar efter handens styrka och antalet motståndare; sparar sitt bästa kort till sista sticket. |
+| Krypkille | [`games/krypkille/bot.ts`](../src/games/krypkille/bot.ts) | Gör sig av med höga kort i tid. Den beräknande väljer draget som minst riskerar att lämna det högsta kortet till sista sticket. |
+| Hjärter | [`games/hjarter/bot.ts`](../src/games/hjarter/bot.ts) | Ger bort spader dam, höga spader och hjärter; duckar; kastar spader dam och höga hjärter när den är renons. |
+
+Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
+
+## Sparade partier
+
+- **Värden** sparar ett snapshot (version 2: spel, platser, regler, inställningar, state) i
+  `localStorage` efter varje ändring: `kille.parti.lokalt` för partier på den här enheten och
+  `kille.rum.<KOD>` för rum. `GameHost.restore` läser in det igen.
+- **Klienter** i ett rum sparar sin token i `kille.token.<KOD>` och får tillbaka sin plats med den.
+
+Alla nycklar finns i [granssnitt.md](granssnitt.md#lagring).
+
+## Tester
+
+`npm test` kör Vitest (119 tester i 9 filer). De viktigaste:
+
+| Fil | Täcker |
+|---|---|
+| `engine/game.test.ts`, `engine/gnav.test.ts` | Giv, byte, givens byte med leken, reaktioner, utslagning, partiets slut. 200 slumpade partier där `viewFor` aldrig får läcka. |
+| `games/*/engine.test.ts` | Stickspelens regler, poäng och läckage, och att botarnas drag alltid är tillåtna. |
+| `bots/bot.test.ts` | Botarnas beslut i Enkortskille. |
+| `net/host.test.ts` | Värden: validering, återanslutning, timer, AI-övertagande, sparning. |
+| `themes/themes.test.ts` | Alla kort i alla lekar (snapshot), kontrast minst 4.5:1, parkerade lekar, importskydd. |
+| `ui/newEvents.test.ts` | Att ljuden hittar nya händelser även när vyns logg är kapad. |
+
+Snapshot-testet uppdateras med `npx vitest run src/themes -u`. Kontrollera alltid diffen: en ny
+lek eller ett nytt kort ska bara ge tillägg.

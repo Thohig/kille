@@ -2,7 +2,10 @@
 
 Underlag för två nya kortteman, **Medeltiden** och **Svenskt 1700-tal**, i stilen "detaljrik
 gravyr": en enda färg (sepia `#2B1D14`) på krämvitt papper (`#F4EBD8`), där ytorna byggs upp av
-linjer och korsskraffering. Allt här är ritat material. Inget är inkopplat i koden än.
+linjer och korsskraffering. Allt här är ritat material.
+
+**Status:** inkopplat som lekarna `gravyr-medeltid` och `gravyr-1700`. Figurerna görs om till kod
+med `node scripts/gravyr.mjs`. Se [docs/kortlekar.md](../../docs/kortlekar.md#gravyrlekarna).
 
 Skisserna (med fler stilar) finns på designytan:
 https://claude.ai/artifact/2nTp3YJyQfckRVm8A7EDBi

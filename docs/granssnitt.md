@@ -1,0 +1,156 @@
+# Gränssnitt
+
+Allt UI är Preact med signaler, och all text är på svenska. Mobilen kommer först (390 px bred,
+knappar minst 48 px hög), och större skärmar får större kort och en bredare spelyta.
+
+## Skärmar och adresser
+
+Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
+
+| Adress | Skärm | Komponent |
+|---|---|---|
+| `#` (tom) | Startsidan | `Start.tsx` |
+| `#botar` | Spela mot botar: välj spel, namn, botar, tid per drag, husregler | `Setup.tsx` |
+| `#samma-enhet` | Spela på samma enhet: flera namn, botar, husregler | `Setup.tsx` |
+| `#spel` | Pågående parti på den här enheten | `LocalGame.tsx` |
+| `#skapa-rum` | Skapar ett rum och går till lobbyn | `Room.tsx` |
+| `#ga-med` | Skriv in en rumskod | `Room.tsx` |
+| `#rum=KOD` | Lobby och parti i ett rum | `Room.tsx` |
+| `#kortleken` | Korten förklarade | `Deck.tsx` |
+
+**Startsidan** har knapparna Fortsätt pågående parti (om det finns ett), Spela mot botar, Spela på
+samma enhet, Skapa rum, Gå med i rum, Korten förklarade och Välj kortlek.
+
+## Spelborden
+
+[`GameTable.tsx`](../src/ui/GameTable.tsx) väljer bord efter spel och lägger regelpanelen bredvid.
+
+**Enkortskille och Gnav** ([`Table.tsx`](../src/ui/Table.tsx))
+
+- Motspelarna överst med namn, liv och kort. Märken: Giv, Granne (ockra ram), Ute, Bot, AI och
+  "känt" när du vet vilket kort någon har.
+- Ditt kort i mitten, de senaste händelserna i rundan, och knapparna **Behåll** (kontur) och
+  **Byt med <namn>** (fylld ockra). Given får **Byt med leken**.
+- Diskreta animationer för kortvändning och byte. `prefers-reduced-motion` stänger av dem.
+
+**Femkortskille, Krypkille och Hjärter** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
+
+- Motspelarna med marker, liv eller poäng, antal kort och stick.
+- Sticket i mitten (eller förra sticket, nedtonat, tills nästa kort spelas).
+- Handen: tryck en gång för att välja ett kort och en gång till (eller på knappen) för att spela.
+  Kort som inte får spelas är nedtonade.
+- Femkortskille: Knacka, Avvakta och Passa.
+- Hjärter: välj tre kort och tryck **Ge tre kort till <namn>**. Korten du fick är markerade "ny"
+  under första sticket. Efter given visas poängen och ställningen.
+
+**Pass-and-play** visar "Lämna över till <namn>" mellan turerna, så att ingen ser någon annans kort.
+
+**Gemensamt:** knappen ← lämnar partiet, högtalarknappen slår av och på ljudet, **?** visar reglerna och ⚙︎
+öppnar Välj kortlek (partiet pausas inte). Timern visas som en stapel som blir ockra de sista
+10 sekunderna.
+
+## Regelpanelen
+
+[`RulesPanel.tsx`](../src/ui/RulesPanel.tsx) visar reglerna för spelet som spelas, med texter från
+[`rulesText.ts`](../src/ui/rulesText.ts) som följer partiets husregler.
+
+- **Från 960 px bredd** ligger panelen till höger om spelet. På mindre skärmar fälls den ut över
+  spelet och stängs med ✕, Esc eller ett tryck bredvid.
+- Avsnitt: Så går en runda/giv till, Särskilda kort eller Att spela ett stick, Husregler i det här
+  partiet (eller Poäng för Hjärter), Kortens rang och Ord i spelet.
+- Valet visa/dölj sparas (`kille.regelpanel`). Första gången visas panelen på bred skärm men inte
+  på mobil.
+
+## Korten förklarade
+
+[`Deck.tsx`](../src/ui/Deck.tsx) och [`deckText.ts`](../src/ui/deckText.ts) visar Killeleken och
+Gnavleken, högst först, med en beskrivning per klätt kort och vad det gör i spelet. Texten om vad
+kortet gör hämtas från reglerna. Den vanliga kortleken (Hjärter) finns inte på sidan.
+
+## Välj kortlek
+
+[`ThemePicker.tsx`](../src/ui/ThemePicker.tsx): en rad per lek med tre minikort, namn och
+beskrivning, och en stor förhandsvisning av Kille. Byte förhandsvisas direkt; **Spara** bekräftar
+och **Avbryt** återställer. Se [kortlekar.md](kortlekar.md).
+
+## Kortstorlek
+
+Kortens grundstorlek är 120×180 px. Storleksklasserna skalar den med `--s`, och i spelet skalas
+allt dessutom med `--k` efter skärmen ([`styles.css`](../src/ui/styles.css)):
+
+| Klass | `--s` | Används till |
+|---|---|---|
+| `kort-xs` | 0,34 | Minikort i väljaren |
+| `kort-sm` | 0,42 | Motspelarnas kort, handen på mobil |
+| `kort-md` | 0,6 | Sticket |
+| `kort-lg` | 1 | Ditt kort i Enkortskille, förhandsvisningen i Välj kortlek |
+| `kort-xl` | 1,3 | Finns men används inte just nu |
+
+| Skärm (minst bredd × höjd) | `--k` | Spelytans bredd |
+|---|---|---|
+| Mindre | 1 | 480 px |
+| 768 × 760 | 1,25 | 480 px |
+| 1024 bred | (som ovan) | 760 px |
+| 1100 × 900 | 1,5 | 760 px |
+| 1500 bred | (som ovan) | 900 px |
+| 1500 × 1050 | 1,75 | 900 px |
+
+**Från 1024 px bredd** dessutom:
+
+- Motspelarna sitter i en båge runt bordet (upp till 8 motspelare; fler visas i en rad).
+- Handen i stickspelen ligger som en solfjäder på en rad. Överlappet och vridningen anpassas efter
+  antalet kort, så 13 kort ryms.
+- Korten i sticket blir större (`--s` 0,75).
+
+**Förstoring vid muspekaren** ([`cardZoom.ts`](../src/ui/cardZoom.ts)): på enheter med mus visas
+en förstorad kopia (210 px bred) bredvid ett kort efter 250 ms. Bara framsidor som är mindre än
+förstoringen; den försvinner vid klick, scroll och när fönstret tappar fokus.
+
+## Ljud
+
+Alla ljud skapas med Web Audio i [`sound.ts`](../src/ui/sound.ts); det finns inga ljudfiler.
+[`useSwapSounds.ts`](../src/ui/useSwapSounds.ts) väljer ljud utifrån nya händelser i vyns logg.
+
+| Ljud | När |
+|---|---|
+| `swap` | Byte med grannen (och när ett kort säger "förbi") |
+| `deck` | Given byter med leken eller drar om (Gnav) |
+| `knock` | Ett kort vägrar, stoppar, hugger eller tar tillbaka bytena; knackning i Femkortskille |
+| `reveal` | Korten visas i slutet av rundan (Enkortskille, Gnav) |
+| `play` | Ett kort spelas i sticket |
+| `trick` | Någon tar ett stick |
+| `pass` | Passa eller avvakta (Femkortskille) |
+| `deal` | Extrakort i Femkortskille, korten byts i Hjärter |
+| `out` | Någon åker ut |
+| `win` | Någon vinner partiet |
+
+- Flera händelser samtidigt spelas efter varandra. I stickspelen spelas högst de tre senaste dragen.
+- Händelser som redan hade hänt när bordet visades spelas inte upp.
+- Vyns logg är kapad till 50 händelser, så [`newEvents.ts`](../src/ui/newEvents.ts) hittar nya
+  händelser genom att matcha slutet av den förra loggen.
+- Ljudknappen sparar valet (`kille.ljud`: `pa` eller `av`). Ljudet är på från början.
+
+## Lagring
+
+Allt sparas i `localStorage` med prefixet `kille.` ([`storage.ts`](../src/ui/storage.ts) fångar
+fel, till exempel i privat läge).
+
+| Nyckel | Innehåll |
+|---|---|
+| `kille.theme` | Vald kortlek |
+| `kille.ljud` | `pa` eller `av` |
+| `kille.regelpanel` | `visa` eller `dolj` |
+| `kille.namn` | Ditt namn |
+| `kille.spel` | Senast valda spel |
+| `kille.regler.<spel>` | Senaste husreglerna per spel |
+| `kille.parti.lokalt` | Pågående parti på den här enheten (värdens snapshot) |
+| `kille.rum.<KOD>` | Värdens snapshot för ett rum |
+| `kille.token.<KOD>` | Din token i ett rum, för att få tillbaka din plats |
+
+## Tillgänglighet
+
+- Knappar och kortrader är riktiga `<button>` med `aria-pressed` där det passar. Kort har
+  `role="img"` och namnet som `aria-label`.
+- Status och händelser läses upp med `aria-live`.
+- Kontrast minst 4.5:1 för värde och namn på korten (testas).
+- `prefers-reduced-motion` stänger av animationer, även i förstoringen.
