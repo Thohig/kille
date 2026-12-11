@@ -459,3 +459,10 @@ input[type='text']::placeholder { color: var(--dampad); }
 @media (min-width: 1500px) and (min-height: 1050px) {
   .spel-yta { --k: 1.75; }
 }
+
+/* ── Förstoring vid muspekaren ───────────────────────────── */
+.kort-zoom-lager { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; }
+.kort-zoom-lager[hidden] { display: none; }
+.kort-zoom { box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55); animation: zoom-in 0.12s ease-out; }
+@keyframes zoom-in { from { opacity: 0; transform: scale(0.94); } }
+@media (prefers-reduced-motion: reduce) { .kort-zoom { animation: none; } }
