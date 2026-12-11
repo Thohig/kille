@@ -19,8 +19,8 @@ const LOG_LIMIT = 100;
 const VIEW_LOG_LIMIT = 50;
 
 export const DEFAULT_RULES: Rules = {
-  startingLives: 1, // BEKRÄFTA
-  mustHead: false, // BEKRÄFTA
+  startingLives: 1,
+  mustHead: false,
 };
 
 export class KrypkilleError extends Error {
@@ -261,7 +261,7 @@ function startRound(s: State, dealer: PlayerId, number: number): void {
     tricksTotal: cardsEach,
     trickNumber: 1,
     trick: [],
-    leader: eldest, // BEKRÄFTA: förhand spelar ut i första sticket
+    leader: eldest, // förhand spelar ut i första sticket
     turn: eldest,
     tricksWon,
     lastTrick: null,

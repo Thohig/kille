@@ -4,9 +4,9 @@ import type { BaseView, Phase } from '../types';
 
 export interface Rules {
   /** Antal liv vid start. 1 = ut vid första förlusten. */
-  startingLives: number; // BEKRÄFTA: standard 1
+  startingLives: number; // standard 1
   /** Om sant måste den som kan gå över (lägga lika högt eller högre) göra det. */
-  mustHead: boolean; // BEKRÄFTA: standard false
+  mustHead: boolean; // standard false
 }
 
 export interface PlayerState {

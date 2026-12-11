@@ -36,8 +36,8 @@ länk. Allt körs statiskt på GitHub Pages, utan egen server.
 
 ## Fler spel
 
-Värden, botarna, rummen, timern och AI-övertagandet fungerar likadant för alla spel. Regler
-markerade **BEKRÄFTA** i koden är tolkningar där källorna är tunna eller går isär.
+Värden, botarna, rummen, timern och AI-övertagandet fungerar likadant för alla spel.
+Standardvärdena nedan är bekräftade och kan ändras under Husregler före partiet.
 
 ### Gnav (Norge och Danmark)
 
@@ -61,7 +61,7 @@ att **knacka**, **avvakta** eller **passa**. De som knackar får två kort till 
 man måste ta över sticket om man kan, och lika högt tar över. Den som tar sista sticket vinner
 potten. Regler i [`src/games/femkortskille/`](src/games/femkortskille/):
 
-| Regel (BEKRÄFTA) | Standard |
+| Regel | Standard |
 |---|---|
 | Ingen knackar | Given är ogiltig, potten står kvar |
 | En enda knackar | Vinner potten direkt |
@@ -74,7 +74,7 @@ potten. Regler i [`src/games/femkortskille/`](src/games/femkortskille/):
 högre kort, eller så "kryper" man med sitt lägsta. Den som har högst kort i **sista sticket**
 förlorar ett liv. Regler i [`src/games/krypkille/`](src/games/krypkille/):
 
-| Regel (BEKRÄFTA) | Standard |
+| Regel | Standard |
 |---|---|
 | Liv | 1 |
 | Måste ta över om man kan | Nej |

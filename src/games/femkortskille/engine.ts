@@ -31,10 +31,10 @@ const VIEW_LOG_LIMIT = 50;
 export const DEFAULT_RULES: Rules = {
   startingChips: 20,
   ante: 1,
-  noKnockers: 'potStays', // BEKRÄFTA
-  singleKnocker: 'winsPot', // BEKRÄFTA
-  loserPays: 'potAmount', // BEKRÄFTA
-  loserPaymentsTo: 'winner', // BEKRÄFTA
+  noKnockers: 'potStays',
+  singleKnocker: 'winsPot',
+  loserPays: 'potAmount',
+  loserPaymentsTo: 'winner',
 };
 
 export class FemkortError extends Error {

@@ -56,7 +56,7 @@ export const DEFAULT_RULES: Rules = {
   dealerRedraw: [],
 };
 
-// Gnav enligt Wikipedia och Pagat (se README). BEKRÄFTA:
+// Gnav enligt Wikipedia och Pagat (se README). Standardvärdena är bekräftade 2026-12-11.
 // - Katten: alla byten fram till dess går tillbaka (Pagat; Wikipedia: alla får tillbaka sitt första kort – samma sak här).
 // - Dragonen: frågaren förlorar ett liv och behåller sitt kort.
 // - Ett liv motsvarar en pollett.

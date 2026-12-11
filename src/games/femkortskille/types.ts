@@ -10,13 +10,13 @@ export interface Rules {
   startingChips: number;
   /** Insats per spelare och giv. */
   ante: number;
-  /** BEKRÄFTA: om ingen knackar blir given ogiltig och potten står kvar till nästa giv. */
+  /** om ingen knackar blir given ogiltig och potten står kvar till nästa giv. */
   noKnockers: 'potStays';
-  /** BEKRÄFTA: om bara en spelare knackar vinner den potten direkt, utan stickspel. */
+  /** om bara en spelare knackar vinner den potten direkt, utan stickspel. */
   singleKnocker: 'winsPot';
-  /** BEKRÄFTA: varje förlorande knackare betalar lika mycket som potten innehöll (högst sina marker). */
+  /** varje förlorande knackare betalar lika mycket som potten innehöll (högst sina marker). */
   loserPays: 'potAmount';
-  /** BEKRÄFTA: förlorarnas betalning går till vinnaren eller till nästa pott. */
+  /** förlorarnas betalning går till vinnaren eller till nästa pott. */
   loserPaymentsTo: 'winner' | 'nextPot';
 }
 
