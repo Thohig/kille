@@ -4,6 +4,7 @@ import { cardName, type Card as CardT } from '../engine/cards';
 import type { View as FemkortView } from '../games/femkortskille';
 import type { View as KrypView } from '../games/krypkille';
 import type { ActionMsg } from '../net/protocol';
+import { arcStyle } from './arc';
 import { Card } from './Card';
 import { RulesToggle } from './RulesPanel';
 import { SoundToggle } from './SoundToggle';
@@ -102,11 +103,11 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
         <button class="btn btn-ikon" onClick={onTheme} aria-label="Välj kortlek">⚙︎</button>
       </div>
 
-      <section class="motspelare" aria-label="Motspelare">
-        {opponents.map((p) => {
+      <section class={`motspelare ${opponents.length <= 8 ? 'motspelare-bage' : ''}`} aria-label="Motspelare">
+        {opponents.map((p, i) => {
           const pp = p as View['players'][number] & { chips?: number; lives?: number; decision?: string | null };
           return (
-            <div class={`chip ${view.currentPlayer === p.id ? 'chip-tur' : ''} ${p.out ? 'chip-ute' : ''}`} key={p.id} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
+            <div class={`chip ${view.currentPlayer === p.id ? 'chip-tur' : ''} ${p.out ? 'chip-ute' : ''}`} key={p.id} style={arcStyle(i, opponents.length)} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
               <span class="chip-namn">{p.name}</span>
               {pp.chips !== undefined && <span class="liten" aria-label={`${pp.chips} marker`}>● {pp.chips}</span>}
               {pp.lives !== undefined && <Lives lives={pp.lives} max={Math.max(1, (view.rules as { startingLives?: number }).startingLives ?? 1)} />}
@@ -145,12 +146,13 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
 
       {me && view.hand.length > 0 && (
         <section class="hand" aria-label="Din hand">
-          {view.hand.map((c) => {
+          {view.hand.map((c, i) => {
             const can = myTurn && playable.has(c.id);
             return (
               <button
                 key={c.id}
                 class={`hand-kort ${can ? 'spelbart' : ''} ${selected === c.id ? 'vald' : ''}`}
+                style={arcStyle(i, view.hand.length)}
                 disabled={!can}
                 aria-pressed={selected === c.id}
                 aria-label={`${cardName(c)}${can ? '' : ' (kan inte spelas nu)'}`}

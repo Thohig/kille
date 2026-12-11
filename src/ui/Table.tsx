@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import type { Card as CardT } from '../engine/cards';
 import type { PlayerSummary, PlayerView } from '../engine/types';
+import { arcStyle } from './arc';
 import { Card } from './Card';
 import { RulesToggle } from './RulesPanel';
 import { SoundToggle } from './SoundToggle';
@@ -92,8 +93,8 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
         <button class="btn btn-ikon" onClick={onTheme} aria-label="Välj kortlek">⚙︎</button>
       </div>
 
-      <section class="motspelare" aria-label="Motspelare">
-        {opponents.map((p) => {
+      <section class={`motspelare ${opponents.length <= 8 ? 'motspelare-bage' : ''}`} aria-label="Motspelare">
+        {opponents.map((p, i) => {
           const { card, known } = cardFor(p);
           const isTarget = view.phase === 'playing' && view.swapTarget === p.id;
           const cls = [
@@ -105,13 +106,13 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
             flash.has(p.id) ? 'chip-flash' : '',
           ].join(' ');
           return (
-            <div class={cls} key={p.id} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
+            <div class={cls} key={p.id} style={arcStyle(i, opponents.length)} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
               <span class="chip-namn">{p.name}</span>
               <Lives lives={p.lives} max={max} />
               {p.hasCard ? (
                 <Card card={card} faceDown={!card} size="sm" class={card ? 'vand' : ''} key={card ? card.id : 'dold'} />
               ) : (
-                <div style="height:75.6px" />
+                <div class="chip-tomt-kort" />
               )}
               {known && <span class="kand" title="Du vet vilket kort">känt</span>}
               <span class="etiketter">

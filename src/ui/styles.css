@@ -466,3 +466,48 @@ input[type='text']::placeholder { color: var(--dampad); }
 .kort-zoom { box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55); animation: zoom-in 0.12s ease-out; }
 @keyframes zoom-in { from { opacity: 0; transform: scale(0.94); } }
 @media (prefers-reduced-motion: reduce) { .kort-zoom { animation: none; } }
+
+/* ── Bred skärm: motspelarna i en båge, handen som solfjäder ── */
+.chip-tomt-kort { height: calc(75.6px * var(--k, 1)); }
+@media (min-width: 1024px) {
+  /* Motspelarna sitter runt bordet: mitten högst upp, kanterna längre ner. */
+  .spel-yta .motspelare-bage {
+    justify-content: center;
+    overflow: visible;
+    gap: calc(10px * var(--k, 1));
+    padding: 6px 0 calc(28px * var(--k, 1));
+  }
+  .spel-yta .motspelare-bage .chip {
+    flex: 0 1 calc(130px * var(--k, 1));
+    min-width: 0;
+    max-width: calc(130px * var(--k, 1));
+    padding: calc(10px * var(--k, 1)) 8px;
+    transform: translateY(calc(var(--d, 0) * var(--d, 0) * 5px)) rotate(calc(var(--d, 0) * 2deg));
+  }
+  .spel-yta .motspelare-bage .chip-namn { font-size: 1rem; }
+
+  /* Sticket i mitten blir större. */
+  .spel-yta .stick .kort-md { --s: calc(0.75 * var(--k, 1)); }
+  .spel-yta .stick { min-height: calc(160px * var(--k, 1)); gap: calc(12px * var(--k, 1)); }
+
+  /* Handen som en solfjäder på en rad: korten överlappar och vrids ut från mitten. */
+  .spel-yta .hand {
+    flex-wrap: nowrap;
+    gap: 0;
+    padding: calc(30px * var(--k, 1)) 0 calc(12px * var(--k, 1));
+  }
+  .spel-yta .hand .kort-sm { --s: calc(0.6 * var(--k, 1)); }
+  .spel-yta .hand-kort {
+    --lyft: 0px;
+    margin-left: calc(-28px * var(--k, 1));
+    transform-origin: 50% 120%;
+    transform: translateY(calc(var(--d, 0) * var(--d, 0) * 1.6px + var(--lyft))) rotate(calc(var(--d, 0) * 3.5deg));
+    position: relative;
+  }
+  .spel-yta .hand-kort:first-child { margin-left: 0; }
+  .spel-yta .hand-kort.spelbart:hover, .spel-yta .hand-kort:focus-visible { --lyft: -14px; z-index: 2; }
+  .spel-yta .hand-kort.vald { --lyft: calc(-26px * var(--k, 1)); z-index: 3; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .spel-yta .hand-kort { transition: none; }
+}
