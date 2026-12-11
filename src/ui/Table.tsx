@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { Card as CardT } from '../engine/cards';
 import type { PlayerSummary, PlayerView } from '../engine/types';
 import { Card } from './Card';
+import { RulesToggle } from './RulesPanel';
 import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import { describeResult, nameFn, roundEventTexts } from './texts';
 
@@ -83,6 +84,7 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
       <div class="topprad">
         <button class="btn btn-ikon" onClick={onLeave} aria-label="Lämna partiet">←</button>
         <h2 class="liten dampad" style="font-family:var(--font-text);font-size:0.9rem">Runda {view.roundNumber}</h2>
+        <RulesToggle />
         <button class="btn btn-ikon" onClick={onTheme} aria-label="Välj kortlek">⚙︎</button>
       </div>
 

@@ -5,6 +5,7 @@ import type { View as FemkortView } from '../games/femkortskille';
 import type { View as KrypView } from '../games/krypkille';
 import type { ActionMsg } from '../net/protocol';
 import { Card } from './Card';
+import { RulesToggle } from './RulesPanel';
 import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import type { HostControls } from './Table';
 import { joinNames } from './texts';
@@ -93,6 +94,7 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
           Giv {view.roundNumber}
           {fem && ` · Potten ${fem.pot}`}
         </h2>
+        <RulesToggle />
         <button class="btn btn-ikon" onClick={onTheme} aria-label="Välj kortlek">⚙︎</button>
       </div>
 
