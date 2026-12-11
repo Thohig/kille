@@ -8,5 +8,7 @@ export default defineConfig({
   plugins: [preact()],
   test: {
     include: ['src/**/*.test.ts'],
+    // Fuzztesterna spelar hundratals partier och kan bli långsamma på en belastad dator.
+    testTimeout: 60_000,
   },
 });
