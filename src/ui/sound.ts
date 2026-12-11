@@ -12,7 +12,7 @@ export function setSoundOn(on: boolean): void {
   if (on) play('swap');
 }
 
-export type SoundName = 'swap' | 'deck' | 'knock';
+export type SoundName = 'swap' | 'deck' | 'knock' | 'play' | 'trick' | 'pass' | 'deal';
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -66,11 +66,12 @@ function tap(c: AudioContext, at: number, freq = 180, gain = 0.4): void {
   o.stop(at + 0.12);
 }
 
-export function play(name: SoundName): void {
+/** Spelar ett ljud, ev. efter `delay` sekunder. */
+export function play(name: SoundName, delay = 0): void {
   if (!soundOn.value) return;
   const c = audio();
   if (!c || !noise) return;
-  const t = c.currentTime + 0.01;
+  const t = c.currentTime + 0.01 + delay;
   switch (name) {
     case 'swap':
       // Två kort byter plats: ett glider bort, ett kommer tillbaka.
@@ -84,9 +85,29 @@ export function play(name: SoundName): void {
       tap(c, t + 0.16, 220, 0.25);
       break;
     case 'knock':
-      // Kortet vägrar, stoppar eller hugger: två knackningar i bordet.
+      // Kortet vägrar, stoppar eller hugger – eller någon knackar i Femkortskille.
       tap(c, t, 120, 0.5);
       tap(c, t + 0.13, 120, 0.5);
+      break;
+    case 'play':
+      // Ett kort spelas ut i sticket.
+      slide(c, t, 0.22, false);
+      tap(c, t + 0.1, 240, 0.3);
+      break;
+    case 'trick':
+      // Sticket samlas ihop: kort som skjuts samman.
+      slide(c, t, 0.18, false);
+      slide(c, t + 0.06, 0.18, false);
+      slide(c, t + 0.12, 0.22, false);
+      tap(c, t + 0.24, 160, 0.3);
+      break;
+    case 'pass':
+      // Passa eller avvakta: ett lätt slag med handen.
+      tap(c, t, 300, 0.18);
+      break;
+    case 'deal':
+      // Ny giv: några kort delas ut.
+      for (let i = 0; i < 4; i++) slide(c, t + i * 0.07, 0.14, true);
       break;
   }
 }

@@ -6,6 +6,8 @@ import type { View as KrypView } from '../games/krypkille';
 import type { ActionMsg } from '../net/protocol';
 import { Card } from './Card';
 import { RulesToggle } from './RulesPanel';
+import { SoundToggle } from './SoundToggle';
+import { useTrickSounds } from './useSwapSounds';
 import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import type { HostControls } from './Table';
 import { joinNames } from './texts';
@@ -39,6 +41,7 @@ function lastTrickOf(view: View): { plays: Play[]; winner: string | null } | nul
 
 /** Spelbord för stickspelen Femkortskille och Krypkille. */
 export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, footer }: Props) {
+  useTrickSounds(game, view.log, view.roundNumber);
   const names = new Map(view.players.map((p) => [p.id, p.name]));
   const name = (id: string) => (id === view.you ? 'Du' : (names.get(id) ?? 'Okänd'));
   const me = view.players.find((p) => p.id === view.you);
@@ -94,6 +97,7 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
           Giv {view.roundNumber}
           {fem && ` · Potten ${fem.pot}`}
         </h2>
+        <SoundToggle />
         <RulesToggle />
         <button class="btn btn-ikon" onClick={onTheme} aria-label="Välj kortlek">⚙︎</button>
       </div>
