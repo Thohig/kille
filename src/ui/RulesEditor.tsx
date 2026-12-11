@@ -32,7 +32,6 @@ export function RulesEditor({ rules, onChange }: Props) {
     <details class="kort-ruta">
       <summary class="rad" style="cursor:pointer">
         <h3 class="vaxer">Husregler</h3>
-        <span class="bekrafta">stäm av</span>
       </summary>
 
       <div class="rad">

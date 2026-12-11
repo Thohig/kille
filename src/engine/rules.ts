@@ -29,18 +29,15 @@ export interface Rules {
   swapWithEliminated: boolean;
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// BEKRÄFTA: Standardvärdena nedan är förslag och ska stämmas av mot era
-// husregler innan de låses. Alla går att ändra i lobbyn.
-// ─────────────────────────────────────────────────────────────────────
+// Husreglernas standardvärden (bekräftade 2026-12-11). Alla går att ändra i lobbyn.
 export const DEFAULT_RULES: Rules = {
   startingLives: 3,
   swapReactions: {
-    kille: 'refuse', // BEKRÄFTA
-    gok: 'stop', // BEKRÄFTA
+    kille: 'refuse',
+    gok: 'stop',
   },
-  tieRule: 'allLose', // BEKRÄFTA
-  swapWithEliminated: false, // BEKRÄFTA
+  tieRule: 'allLose',
+  swapWithEliminated: false,
 };
 
 export function withDefaults(partial?: Partial<Rules>): Rules {

@@ -20,8 +20,8 @@ enhet eller med vänner via en länk. Allt körs statiskt på GitHub Pages, utan
 4. Sedan visas korten. Den som har lägst kort förlorar ett liv, och den som når 0 liv åker ut.
 5. Given flyttas ett steg åt vänster. Den som är kvar sist vinner.
 
-**Husregler** ställs in före partiet. Standardvärdena är förslag som ska stämmas av och är
-markerade `BEKRÄFTA` i [`src/engine/rules.ts`](src/engine/rules.ts):
+**Husregler** ställs in före partiet. Standardvärdena finns i
+[`src/engine/rules.ts`](src/engine/rules.ts):
 
 | Regel | Standard |
 |---|---|
