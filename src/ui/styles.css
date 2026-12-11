@@ -499,9 +499,10 @@ input[type='text']::placeholder { color: var(--dampad); }
   .spel-yta .hand .kort-sm { --s: calc(0.6 * var(--k, 1)); }
   .spel-yta .hand-kort {
     --lyft: 0px;
-    margin-left: calc(-28px * var(--k, 1));
+    /* Fler kort: mer överlapp, så att 13 kort ryms på en rad. */
+    margin-left: calc(-1 * (28px + max(0px, (var(--n, 10) - 10) * 3.4px)) * var(--k, 1));
     transform-origin: 50% 120%;
-    transform: translateY(calc(var(--d, 0) * var(--d, 0) * 1.6px + var(--lyft))) rotate(calc(var(--d, 0) * 3.5deg));
+    transform: translateY(calc(var(--d, 0) * var(--d, 0) * 14px / var(--n, 10) + var(--lyft))) rotate(calc(var(--d, 0) * 38deg / var(--n, 10)));
     position: relative;
   }
   .spel-yta .hand-kort:first-child { margin-left: 0; }
@@ -511,3 +512,17 @@ input[type='text']::placeholder { color: var(--dampad); }
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
   .spel-yta .hand-kort { transition: none; }
 }
+
+/* Vanlig kortlek (Hjärter): färgsymbolen i hörnet syns även när korten överlappar. */
+.kort-value-farg { display: flex; flex-direction: column; align-items: center; line-height: 0.95; }
+.kort-symbol { font-size: 1.05em; font-family: 'Segoe UI Symbol', 'Apple Symbols', system-ui, sans-serif; }
+.kort-sm .kort-value-farg, .kort-xs .kort-value-farg { display: flex; font-size: calc(20px * var(--s)); }
+.kort[data-theme='minimal'] .kort-value-farg { font-size: calc(22px * var(--s)); }
+
+/* Hjärter: kort man fick vid bytet. */
+.hand-kort-ny .kort { box-shadow: 0 0 0 2px var(--ockra); }
+.hand-kort-ny::after { content: 'ny'; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); background: var(--ockra); color: var(--natt); font-size: 0.65rem; font-weight: 700; border-radius: 999px; padding: 0 6px; }
+.hand-kort { position: relative; }
+/* Längre namn ("Hjärter dam") i teman med stora eller spärrade namn. */
+.kort[data-theme='deco'] .kort-name-fransk { font-size: calc(11px * var(--s)); letter-spacing: 0.04em; }
+.kort[data-theme='minimal'] .kort-name-fransk { letter-spacing: 0.02em; }

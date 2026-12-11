@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { GameEvent } from '../engine/types';
 import type { GameEvent as FemkortEvent } from '../games/femkortskille';
 import type { GameEvent as KrypEvent } from '../games/krypkille';
+import type { GameEvent as HjEvent } from '../games/hjarter';
 import { newEvents } from './newEvents';
 import { play, SOUND_LENGTH, type SoundName } from './sound';
 
@@ -43,19 +44,19 @@ export function useSwapSounds(log: GameEvent[]): void {
 }
 
 /** Stickspelen: utspel, vunna stick och (i Femkortskille) knacka, avvakta och passa. */
-export function useTrickSounds(log: (FemkortEvent | KrypEvent)[]): void {
+export function useTrickSounds(log: (FemkortEvent | KrypEvent | HjEvent)[]): void {
   useLogSounds(log as AnyEvent[], (fresh) => {
     const out: SoundName[] = [];
-    for (const e of fresh as (FemkortEvent | KrypEvent)[]) {
+    for (const e of fresh as (FemkortEvent | KrypEvent | HjEvent)[]) {
       if (e.type === 'decision') out.push(e.decision === 'knock' ? 'knock' : 'pass');
-      else if (e.type === 'extraCards') out.push('deal');
+      else if (e.type === 'extraCards' || e.type === 'cardsPassed') out.push('deal');
       else if (e.type === 'played') out.push('play');
       else if (e.type === 'trickWon') out.push('trick');
     }
     // Hinner man inte se dem ändå: spela högst de tre senaste dragen.
     const moves = out.slice(-3);
     if (fresh.some((e) => e.type === 'eliminated')) moves.push('out');
-    if ((fresh as (FemkortEvent | KrypEvent)[]).some((e) => e.type === 'gameOver' && e.winner)) moves.push('win');
+    if ((fresh as (FemkortEvent | KrypEvent | HjEvent)[]).some((e) => e.type === 'gameOver' && e.winner)) moves.push('win');
     return moves;
   });
 }

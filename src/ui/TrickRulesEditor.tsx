@@ -5,9 +5,11 @@ const NUMBER_FIELDS: Record<string, { label: string; min: number; max: number; s
   startingLives: { label: 'Liv per spelare', min: 1, max: 9 },
   startingChips: { label: 'Marker per spelare', min: 5, max: 200, step: 5 },
   ante: { label: 'Insats per giv', min: 1, max: 10 },
+  endScore: { label: 'Partiet slutar vid poäng', min: 25, max: 200, step: 25 },
 };
 const BOOL_FIELDS: Record<string, string> = {
   mustHead: 'Måste ta över sticket om man kan (annars får man krypa)',
+  passing: 'Ge tre kort före varje giv (vänster, höger, mitt emot, ingen)',
 };
 const SELECT_FIELDS: Record<string, { label: string; options: { value: string; label: string }[] }> = {
   loserPaymentsTo: {

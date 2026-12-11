@@ -42,7 +42,49 @@ export const DECKS: Record<DeckId, readonly { key: string; name: string; figure:
 
 export type KilleKind = (typeof KINDS)[number]['key'];
 export type GnavKind = (typeof GNAV_KINDS)[number]['key'];
-export type CardKind = KilleKind | GnavKind;
+export type CardKind = KilleKind | GnavKind | FrenchKind;
+
+// ── Vanlig kortlek (52 kort, fyra färger) för Hjärter ────────────────
+// Varje kort finns en gång. Rang = valören, 2 (lägst) … 14 (ess, högst).
+
+export const SUITS = ['kl', 'ru', 'sp', 'hj'] as const;
+export type Suit = (typeof SUITS)[number];
+export type FrenchValue = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+export type FrenchKind = `${Suit}-${FrenchValue}`;
+
+export const SUIT_NAME: Record<Suit, string> = { kl: 'Klöver', ru: 'Ruter', sp: 'Spader', hj: 'Hjärter' };
+export const SUIT_SYMBOL: Record<Suit, string> = { kl: '♣', ru: '♦', sp: '♠', hj: '♥' };
+export const RED_SUITS: readonly Suit[] = ['ru', 'hj'];
+const VALUE_NAME: Record<number, string> = { 11: 'knekt', 12: 'dam', 13: 'kung', 14: 'ess' };
+const VALUE_SHORT: Record<number, string> = { 11: 'Kn', 12: 'D', 13: 'K', 14: 'E' };
+
+export function isFrenchKind(kind: string): kind is FrenchKind {
+  return /^(kl|ru|sp|hj)-\d{1,2}$/.test(kind);
+}
+export function suitOf(kind: FrenchKind): Suit {
+  return kind.slice(0, 2) as Suit;
+}
+export function valueOf(kind: FrenchKind): FrenchValue {
+  return Number(kind.slice(3)) as FrenchValue;
+}
+/** Kort text för hörnet, t.ex. "D" eller "7". */
+export function frenchShort(kind: FrenchKind): string {
+  const v = valueOf(kind);
+  return VALUE_SHORT[v] ?? String(v);
+}
+/** "Hjärter dam", "Spader 7". */
+export function frenchName(kind: FrenchKind): string {
+  const v = valueOf(kind);
+  return `${SUIT_NAME[suitOf(kind)]} ${VALUE_NAME[v] ?? v}`;
+}
+
+export function createFrenchDeck(): Card[] {
+  const out: Card[] = [];
+  SUITS.forEach((suit, si) => {
+    for (let v = 2; v <= 14; v++) out.push({ id: si * 13 + (v - 2), rank: v, kind: `${suit}-${v}` as FrenchKind });
+  });
+  return out;
+}
 export type Rank = number;
 
 export interface Card {
@@ -76,10 +118,12 @@ export function kindOf(card: Card): CardKind {
 }
 
 export function kindName(kind: CardKind): string {
+  if (isFrenchKind(kind)) return frenchName(kind);
   return NAMES.get(kind)?.name ?? kind;
 }
 
 export function isFigure(kind: CardKind): boolean {
+  if (isFrenchKind(kind)) return valueOf(kind) >= 11 && valueOf(kind) <= 13;
   return NAMES.get(kind)?.figure ?? false;
 }
 

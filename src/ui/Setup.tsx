@@ -1,3 +1,4 @@
+import { playerRange } from './texts';
 import { useState } from 'preact/hooks';
 import { PERSONALITIES, PERSONALITY_KEYS, type Personality } from '../bots/bot';
 import { GAMES, getGame, type GameId } from '../games';
@@ -115,7 +116,7 @@ export function Setup({ mode }: { mode: 'botar' | 'samma-enhet' }) {
         <button class="btn btn-diskret" disabled={total >= def.maxPlayers} onClick={() => setBots([...bots, PERSONALITY_KEYS[bots.length % 3]])}>
           + Lägg till bot
         </button>
-        <p class="dampad liten">{def.name} spelas av {def.minPlayers}–{def.maxPlayers} spelare.</p>
+        <p class="dampad liten">{def.name} spelas av {playerRange(def)}.</p>
       </section>
 
       {solo && (

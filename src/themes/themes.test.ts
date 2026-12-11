@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createDeck, GNAV_KINDS, KINDS, kindOf } from '../engine/cards';
+import { createDeck, createFrenchDeck, GNAV_KINDS, KINDS, kindOf } from '../engine/cards';
+import { SUIT_COLORS } from './french';
 import { contrast } from './contrast';
 import { cardFaceHtml, THEMES } from './index';
 
@@ -24,6 +25,26 @@ describe('kortlekar', () => {
       expect(out[`${theme.id}-gnav`]).toHaveLength(42);
     }
     expect(out).toMatchSnapshot();
+  });
+
+  it('renderar vanliga kortleken (Hjärter) i alla teman', () => {
+    const out: Record<string, string[]> = {};
+    for (const theme of THEMES) {
+      const faces = createFrenchDeck().map((c) => cardFaceHtml(theme, kindOf(c)));
+      expect(faces).toHaveLength(52);
+      for (const f of faces) {
+        expect(f).toContain('<svg');
+        expect(f).not.toContain('undefined');
+      }
+      out[theme.id] = faces.filter((_, i) => i % 13 === 0 || i % 13 === 10);
+    }
+    expect(out).toMatchSnapshot();
+  });
+
+  it('röda färger i hörnet har minst 4.5:1 i kontrast', () => {
+    for (const t of THEMES) {
+      expect(contrast(SUIT_COLORS[t.id].cornerRed, t.tokens.cardBg), t.id).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('värde och namn har minst 4.5:1 i kontrast', () => {

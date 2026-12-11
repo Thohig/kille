@@ -1,6 +1,7 @@
 import { DECKS, kindName, type CardKind, type DeckId } from '../engine/cards';
 import type { Rules as KilleRules, SwapReaction } from '../engine/rules';
 import type { GameId } from '../games';
+import type { Rules as HjarterRules } from '../games/hjarter';
 
 /** Ett avsnitt i regelpanelen. */
 export interface RuleSection {
@@ -194,12 +195,54 @@ function krypDoc(r: KrypRules): RulesDoc {
   };
 }
 
+function hjarterDoc(r: HjarterRules): RulesDoc {
+  return {
+    intro: 'Ett stickspel med vanlig kortlek där man vill undvika poäng. Varje hjärter ger 1 poäng och spader dam 13. Lägst poäng vinner.',
+    sections: [
+      {
+        title: 'Så går en giv till',
+        ordered: true,
+        items: [
+          'Utdelning: fyra spelare får 13 kort var.',
+          r.passing
+            ? 'Kortbyte: alla väljer tre kort att ge bort, samtidigt. Första given till vänster, sedan till höger, sedan till den mitt emot, och var fjärde giv byter ingen.'
+            : 'Kortbyte: inget byte (husregel).',
+          'Första sticket: den som har klöver 2 spelar ut den.',
+          'Stick: var och en lägger ett kort. Högst kort i den utspelade färgen tar sticket och spelar ut i nästa.',
+          'Poäng: när alla 13 stick är spelade får var och en poäng för hjärter och spader dam i sina stick.',
+        ],
+      },
+      {
+        title: 'Att spela ett stick',
+        items: [
+          'Bekänna färg: du måste lägga samma färg som spelades ut om du kan. Annars får du lägga vad du vill.',
+          'Hjärter är brutet: hjärter får inte spelas ut förrän någon har lagt hjärter på ett annat stick, om du inte bara har hjärter kvar.',
+          'Första sticket: där får du inte lägga hjärter eller spader dam, om du har något annat att lägga.',
+          'I handen: kort du inte får spela är nedtonade. Kort du fick vid bytet är markerade.',
+        ],
+      },
+      {
+        title: 'Poäng',
+        items: [
+          'Hjärter: 1 poäng per kort, 13 totalt.',
+          'Spader dam: 13 poäng.',
+          'Ta hem allt: den som tar alla 26 poäng får 0, och alla andra får 26.',
+          `Slut: när någon når ${r.endScore} poäng slutar partiet. Den med lägst poäng vinner.`,
+        ],
+      },
+    ],
+    ranking: ['Ess', 'Kung', 'Dam', 'Knekt', '10', '9', '8', '7', '6', '5', '4', '3', '2'],
+  };
+}
+
 export function rulesDoc(game: GameId, rules: unknown): RulesDoc {
   switch (game) {
     case 'femkortskille':
       return femkortDoc(rules as FemkortRules);
     case 'krypkille':
       return krypDoc(rules as KrypRules);
+    case 'hjarter':
+      return hjarterDoc(rules as HjarterRules);
     default:
       return killeDoc(game, rules as KilleRules);
   }

@@ -104,3 +104,8 @@ export function lastEventText(view: PlayerView): string {
   }
   return '';
 }
+
+/** "4 spelare" eller "3–7 spelare". */
+export function playerRange(g: { minPlayers: number; maxPlayers: number }): string {
+  return g.minPlayers === g.maxPlayers ? `${g.minPlayers} spelare` : `${g.minPlayers}–${g.maxPlayers} spelare`;
+}

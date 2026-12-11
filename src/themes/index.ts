@@ -1,4 +1,5 @@
-import { kindName as engineKindName, type CardKind } from '../engine/cards';
+import { isFrenchKind, kindName as engineKindName, type CardKind } from '../engine/cards';
+import { frenchArt, frenchCorner } from './french';
 import { deco } from './deco';
 import { gravyr1700, gravyrMedeltid } from './gravyr';
 import { kurbits } from './kurbits';
@@ -55,6 +56,13 @@ export function kindName(kind: CardKind): string {
 
 /** Hela kortets framsida som HTML. Används av kortkomponenten och testerna. */
 export function cardFaceHtml(theme: Theme, kind: CardKind): string {
+  if (isFrenchKind(kind)) {
+    return (
+      frenchCorner(theme.id, kind) +
+      `<div class="kort-art">${frenchArt(theme.id, kind)}</div>` +
+      `<span class="kort-name kort-name-fransk">${kindName(kind)}</span>`
+    );
+  }
   const figure = !isNumberKind(kind);
   return (
     `<span class="kort-value${isZeroCard(kind) ? ' kort-zero' : ''}">${cornerValue(kind)}</span>` +

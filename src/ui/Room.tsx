@@ -1,3 +1,4 @@
+import { playerRange } from './texts';
 import { signal, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { personalityLabel } from '../net/host';
@@ -336,7 +337,7 @@ function Lobby({ code, lobby, isHost, you, onAddBot, onRemove, onGame, onRules, 
         {isHost && (
           <button class="btn btn-diskret" disabled={lobby.seats.length >= def.maxPlayers} onClick={onAddBot}>+ Fyll tom plats med bot</button>
         )}
-        <p class="dampad liten">{def.name} spelas av {def.minPlayers}–{def.maxPlayers} spelare.</p>
+        <p class="dampad liten">{def.name} spelas av {playerRange(def)}.</p>
       </section>
 
       <section class="kort-ruta">

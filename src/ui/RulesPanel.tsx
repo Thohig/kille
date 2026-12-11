@@ -57,7 +57,7 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
   const open = rulesOpen.value;
   const closeRef = useRef<HTMLButtonElement>(null);
   const doc = rulesDoc(game, rules);
-  const trick = game === 'femkortskille' || game === 'krypkille';
+  const trick = game === 'femkortskille' || game === 'krypkille' || game === 'hjarter';
   const terms = GENERAL_TERMS.filter((t) => !(trick && t.startsWith('Granne')));
 
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { playerRange } from './texts';
 import { GAMES, type GameId } from '../games';
 
 /** Val av spel, som en lista med radioknappar. */
@@ -16,7 +17,7 @@ export function GamePicker({ value, onChange }: { value: GameId; onChange?: (g: 
           >
             <span class="lek-text">
               <strong>{g.name}</strong>
-              <span class="dampad liten">{g.description} {g.minPlayers}–{g.maxPlayers} spelare.</span>
+              <span class="dampad liten">{g.description} {playerRange(g)}.</span>
             </span>
             <span class="radio" aria-hidden="true" />
           </button>

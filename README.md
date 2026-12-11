@@ -1,7 +1,7 @@
 # Kille
 
 Det svenska kortspelet Kille i webbläsaren, i fyra varianter: Enkortskille, Gnav,
-Femkortskille och Krypkille. Spela mot botar, flera på samma enhet eller med vänner via en
+Femkortskille och Krypkille, och dessutom Hjärter med vanlig kortlek. Spela mot botar, flera på samma enhet eller med vänner via en
 länk. Allt körs statiskt på GitHub Pages, utan egen server.
 
 **Spela:** https://thohig.github.io/kille/
@@ -79,6 +79,23 @@ förlorar ett liv. Regler i [`src/games/krypkille/`](src/games/krypkille/):
 | Liv | 1 |
 | Måste ta över om man kan | Nej |
 | Första utspel | Spelaren efter given |
+
+### Hjärter (vanlig kortlek)
+
+4 spelare, 13 kort var ur en vanlig kortlek med 52 kort. Före varje giv ger alla tre kort,
+samtidigt: till vänster, till höger, till den mitt emot, och var fjärde giv inget byte. Klöver 2
+spelar ut. Man måste bekänna färg, och högst kort i utspelad färg tar sticket. Hjärter får inte
+spelas ut förrän hjärter är brutet, och i första sticket får man inte lägga poängkort om man kan
+undvika det. Varje hjärter ger 1 poäng och spader dam 13. Den som tar alla 26 får 0 och de
+andra 26. Lägst poäng vinner. Regler i [`src/games/hjarter/`](src/games/hjarter/):
+
+| Regel | Standard |
+|---|---|
+| Partiet slutar vid | 100 poäng |
+| Kortbyte före given | Ja |
+
+Den vanliga kortleken finns i alla sju kortlekar: färgsymbol och valör i mitten, valör och
+färgsymbol i hörnet (Kn, D, K och E för knekt, dam, kung och ess).
 
 ### Cucù är inte med
 
