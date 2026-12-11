@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { GameEvent } from '../engine/types';
 import type { GameEvent as FemkortEvent } from '../games/femkortskille';
 import type { GameEvent as KrypEvent } from '../games/krypkille';
-import { play, type SoundName } from './sound';
+import { play, SOUND_LENGTH, type SoundName } from './sound';
 
 type AnyEvent = { type: string };
 
@@ -26,18 +26,27 @@ function useLogSounds<E extends AnyEvent>(log: E[], round: number, startType: st
     if (!prev) return;
     const fresh = prev.round === round ? events.slice(prev.count) : events;
     if (fresh.length === 0) return;
-    pick(fresh).forEach((name, i) => play(name, i * 0.28));
+    // Spela ljuden efter varandra.
+    let at = 0;
+    for (const name of pick(fresh)) {
+      play(name, at);
+      at += SOUND_LENGTH[name] + 0.05;
+    }
   }, [log, round]);
 }
 
 /** Enkortskille och Gnav: byten, drag ur leken och kort som reagerar. */
 export function useSwapSounds(log: GameEvent[], round: number): void {
   useLogSounds(log, round, 'roundStarted', (fresh) => {
-    // Ett ljud per uppdatering räcker: välj det viktigaste.
-    if (fresh.some((e) => (e.type === 'reaction' && e.reaction !== 'skip') || e.type === 'swapsUndone')) return ['knock'];
-    if (fresh.some((e) => e.type === 'swapped')) return ['swap'];
-    if (fresh.some((e) => e.type === 'swappedWithDeck' || e.type === 'dealerRedrew')) return ['deck'];
-    return [];
+    const out: SoundName[] = [];
+    // Ett ljud för draget räcker: välj det viktigaste.
+    if (fresh.some((e) => (e.type === 'reaction' && e.reaction !== 'skip') || e.type === 'swapsUndone')) out.push('knock');
+    else if (fresh.some((e) => e.type === 'swapped')) out.push('swap');
+    else if (fresh.some((e) => e.type === 'swappedWithDeck' || e.type === 'dealerRedrew')) out.push('deck');
+    // Sedan visningen och ev. utslagning.
+    if (fresh.some((e) => e.type === 'showdown')) out.push('reveal');
+    if (fresh.some((e) => e.type === 'eliminated')) out.push('out');
+    return out;
   });
 }
 
@@ -51,7 +60,9 @@ export function useTrickSounds(game: 'femkortskille' | 'krypkille', log: (Femkor
       else if (e.type === 'played') out.push('play');
       else if (e.type === 'trickWon') out.push('trick');
     }
-    // Hinner man inte se dem ändå: spela högst de tre senaste.
-    return out.slice(-3);
+    // Hinner man inte se dem ändå: spela högst de tre senaste dragen.
+    const moves = out.slice(-3);
+    if (fresh.some((e) => e.type === 'eliminated')) moves.push('out');
+    return moves;
   });
 }

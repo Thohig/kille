@@ -12,7 +12,20 @@ export function setSoundOn(on: boolean): void {
   if (on) play('swap');
 }
 
-export type SoundName = 'swap' | 'deck' | 'knock' | 'play' | 'trick' | 'pass' | 'deal';
+export type SoundName = 'swap' | 'deck' | 'knock' | 'play' | 'trick' | 'pass' | 'deal' | 'reveal' | 'out';
+
+/** Ungefärlig längd i sekunder, för att spela flera ljud efter varandra. */
+export const SOUND_LENGTH: Record<SoundName, number> = {
+  swap: 0.34,
+  deck: 0.26,
+  knock: 0.26,
+  play: 0.2,
+  trick: 0.36,
+  pass: 0.12,
+  deal: 0.3,
+  reveal: 0.5,
+  out: 0.75,
+};
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -49,6 +62,22 @@ function slide(c: AudioContext, at: number, gain = 0.35, up = true): void {
   src.connect(bp).connect(g).connect(c.destination);
   src.start(at);
   src.stop(at + 0.2);
+}
+
+/** En ton som glider, för utslagning. */
+function tone(c: AudioContext, at: number, from: number, to: number, len: number, gain = 0.2): void {
+  const o = c.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(from, at);
+  o.frequency.exponentialRampToValueAtTime(to, at + len);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.02);
+  g.gain.setValueAtTime(gain, at + len * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  o.connect(g).connect(c.destination);
+  o.start(at);
+  o.stop(at + len + 0.02);
 }
 
 /** Ett kort som läggs ner: kort, dovt klapp. */
@@ -104,6 +133,20 @@ export function play(name: SoundName, delay = 0): void {
     case 'pass':
       // Passa eller avvakta: ett lätt slag med handen.
       tap(c, t, 300, 0.18);
+      break;
+    case 'reveal':
+      // Korten vänds: snabba vändningar runt bordet och ett avslutande klapp.
+      for (let i = 0; i < 4; i++) {
+        slide(c, t + i * 0.08, 0.16, i % 2 === 0);
+        tap(c, t + i * 0.08 + 0.05, 320 + i * 40, 0.12);
+      }
+      tap(c, t + 0.38, 200, 0.3);
+      break;
+    case 'out':
+      // Någon åker ut: tre sjunkande toner.
+      tone(c, t, 392, 370, 0.18);
+      tone(c, t + 0.2, 330, 311, 0.18);
+      tone(c, t + 0.4, 262, 196, 0.35);
       break;
     case 'deal':
       // Ny giv: några kort delas ut.
