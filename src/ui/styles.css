@@ -418,3 +418,4 @@ input[type='text']::placeholder { color: var(--dampad); }
 .lek-post-text ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; font-size: 0.92rem; }
 .lek-post-text h3 { font-size: 1.2rem; }
 .etikett-plats { text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.ljud-knapp[aria-pressed="false"] { color: var(--dampad); }

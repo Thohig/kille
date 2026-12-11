@@ -1,0 +1,92 @@
+import { signal } from '@preact/signals';
+import { load, save } from './storage';
+
+// Ljudeffekter som syntetiseras med Web Audio – inga ljudfiler att ladda.
+
+const KEY = 'kille.ljud';
+export const soundOn = signal(load(KEY) !== 'av');
+
+export function setSoundOn(on: boolean): void {
+  soundOn.value = on;
+  save(KEY, on ? 'pa' : 'av');
+  if (on) play('swap');
+}
+
+export type SoundName = 'swap' | 'deck' | 'knock';
+
+let ctx: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
+
+function audio(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AC) return null;
+  if (!ctx) {
+    ctx = new AC();
+    // Brus till "kortglid": 0,4 s vitt brus.
+    noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.4), ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  // Webbläsare startar ljudet först efter en användarinteraktion.
+  if (ctx.state === 'suspended') void ctx.resume();
+  return ctx;
+}
+
+/** Ett kort som glider över bordet: filtrerat brus som sveper uppåt. */
+function slide(c: AudioContext, at: number, gain = 0.35, up = true): void {
+  const src = c.createBufferSource();
+  src.buffer = noise;
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 1.2;
+  bp.frequency.setValueAtTime(up ? 1400 : 3800, at);
+  bp.frequency.exponentialRampToValueAtTime(up ? 3800 : 1400, at + 0.16);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+  src.connect(bp).connect(g).connect(c.destination);
+  src.start(at);
+  src.stop(at + 0.2);
+}
+
+/** Ett kort som läggs ner: kort, dovt klapp. */
+function tap(c: AudioContext, at: number, freq = 180, gain = 0.4): void {
+  const o = c.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(freq, at);
+  o.frequency.exponentialRampToValueAtTime(freq * 0.5, at + 0.08);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
+  o.connect(g).connect(c.destination);
+  o.start(at);
+  o.stop(at + 0.12);
+}
+
+export function play(name: SoundName): void {
+  if (!soundOn.value) return;
+  const c = audio();
+  if (!c || !noise) return;
+  const t = c.currentTime + 0.01;
+  switch (name) {
+    case 'swap':
+      // Två kort byter plats: ett glider bort, ett kommer tillbaka.
+      slide(c, t, 0.3, true);
+      slide(c, t + 0.12, 0.3, false);
+      tap(c, t + 0.26, 200, 0.25);
+      break;
+    case 'deck':
+      // Ett kort dras ur leken.
+      slide(c, t, 0.3, true);
+      tap(c, t + 0.16, 220, 0.25);
+      break;
+    case 'knock':
+      // Kortet vägrar, stoppar eller hugger: två knackningar i bordet.
+      tap(c, t, 120, 0.5);
+      tap(c, t + 0.13, 120, 0.5);
+      break;
+  }
+}
