@@ -83,7 +83,7 @@ jobs:
           printf '%s\n' "$KILLE_SSH_KEY" > ~/.ssh/kille
           printf '%s\n' "$KILLE_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/kille ~/.ssh/known_hosts
-          ssh -i ~/.ssh/kille -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
+          ssh -T -i ~/.ssh/kille -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
             "kille-deploy@$KILLE_SSH_HOST" < dist-server/main.mjs
           rm -f ~/.ssh/kille
       - name: Svarar utifrån

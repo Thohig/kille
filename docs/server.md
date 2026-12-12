@@ -1,6 +1,7 @@
 # Bord på servern
 
-Status: **byggt och provat lokalt (steg 1–7). Steg 8 är förberett men inte gjort på servern.** Förslaget
+Status: **steg 1–8 byggda. Tjänsten körs på servern sedan 2026-12-12; sidan på GitHub Pages
+visar bord först när grenen `bord-pa-servern` är inne i `main`.** Förslaget
 skrevs 2026-12-12 och besluten togs samma dag (se [Beslut](#beslut)). Där bygget avvek från
 förslaget står det under [Steg](#steg-i-den-ordning-de-byggs).
 
@@ -508,7 +509,13 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
    *Förberett.* Servern är undersökt och reläet använder sslip.io, så inget IP-certifikat behövs.
    Filerna i `deploy/` och jobbet `bordstjanst` finns. Utläggningsskriptet är provat lokalt (ny
    fil, oförändrad fil, trasig fil, för stor fil och tjänst som inte startar, som läggs tillbaka).
-   Kvar: [första uppsättningen](#första-uppsättningen) på servern och i GitHub.
+   *Uppsatt 2026-12-12.* `installera.sh` kördes (ingen spelade på reläet, så Caddy laddades om
+   direkt; reläet svarade hela tiden). Environment `bordstjanst` är begränsad till `main` och har
+   de tre SSH-hemligheterna; `VITE_BORD_URL` är en repo-hemlighet. Värdnyckeln från `ssh-keyscan`
+   stämde med serverns egen. Den låsta nyckeln provades: ett annat kommando (`id`) körde bara
+   utläggningsskriptet, en utläggning lyckades och en till gav "oförändrad". Utifrån svarar
+   `/kille/halsa`, och `wss` ger `bord-saknas` med rätt origin och 403 med fel. Den lokala privata
+   nyckeln är raderad; den finns bara som hemlighet i GitHub.
 
 Inför nivå 4 håller `Tables` redan reda på alla bord. Öppna bord blir en flagga per bord och en
 lista över bord med lediga platser. Snabbspel blir ett nytt kuvertmeddelande (`{ t: 'snabbspel',
