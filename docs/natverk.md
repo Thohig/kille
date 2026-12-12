@@ -32,7 +32,7 @@ förbindelsen.
 | `{ t: 'hello', name, token? }` | Gå med. Med en token från förut får man tillbaka sin plats. |
 | `{ t: 'act', action }` | Ett drag, till exempel `{ type: 'swap' }` eller `{ type: 'play', card: 17 }`. |
 | `{ t: 'takeBack' }` | Ta tillbaka kontrollen från AI:n. |
-| `{ t: 'cmd', cmd }` | Värdkommando: `setGame`, `addBot`, `removeSeat`, `setRules`, `setSettings`, `start`, `restart`, `backToLobby`, `nextRound`. Bara värdens plats får ge dem (med `anyoneAdvances` får alla spelare ge `nextRound` och `restart`). Varje fält kontrolleras; husregler med [`sanitize.ts`](../src/net/sanitize.ts). Rum i fliken använder dem inte ännu. |
+| `{ t: 'cmd', cmd }` | Värdkommando: `setGame`, `addBot`, `removeSeat`, `setRules`, `setSettings`, `start`, `restart`, `backToLobby`, `nextRound`. Bara värdens plats får ge dem (med `anyoneAdvances` får alla spelare ge `nextRound` och `restart`). Varje fält kontrolleras; husregler med [`sanitize.ts`](../src/net/sanitize.ts). Även värden i ett rum i fliken skickar dem genom sin egen lokala förbindelse ([`ui/hostControls.ts`](../src/ui/hostControls.ts)). |
 
 **Värd → klient (`HostMsg`)**
 

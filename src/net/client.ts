@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { ActionMsg, ClientLink, ClockInfo, LobbyInfo } from './protocol';
+import type { ActionMsg, ClientLink, ClockInfo, HostCommand, LobbyInfo } from './protocol';
 
 export interface AutoNote {
   seat: string;
@@ -65,6 +65,11 @@ export class GameClient<V = unknown> {
 
   takeBack(): void {
     this.link.send({ t: 'takeBack' });
+  }
+
+  /** Värdkommando. Värden avvisar det om platsen inte får ge det. */
+  command(cmd: HostCommand): void {
+    this.link.send({ t: 'cmd', cmd });
   }
 
   close(): void {

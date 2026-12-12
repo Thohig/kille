@@ -17,6 +17,7 @@ import { loadGameChoice, loadRules, saveGameChoice, saveRules } from './Setup';
 import { load, loadName, loadSession, save, saveName, saveSession } from './storage';
 import type { BaseView } from '../games';
 import type { Extras } from './Extras';
+import { commandControls, type HostControls } from './hostControls';
 
 const hostKey = (code: string) => `kille.rum.${code}`;
 const tokenKey = (code: string) => `kille.token.${code}`;
@@ -138,7 +139,9 @@ function HostRoomView({ code }: { code: string }) {
     host.onChange(() => tick.value++);
     const net = openHostRoom(code);
     net.onLink((link) => host.attach(link));
-    return { host, client, net, tick };
+    // Värdens knappar går som kommandon genom värdens egen förbindelse, som på servern.
+    const controls = commandControls(client);
+    return { host, client, net, tick, controls };
   }, [code]);
 
   useEffect(() => () => {
@@ -147,7 +150,7 @@ function HostRoomView({ code }: { code: string }) {
     session.host.dispose();
   }, [session]);
 
-  const { host, client } = session;
+  const { client, controls } = session;
   void session.tick.value;
   const lobby = client.lobby.value;
   const view = client.view.value as BaseView | null;
@@ -160,38 +163,39 @@ function HostRoomView({ code }: { code: string }) {
         game={lobby.game}
         view={view}
         onAct={(a) => client.act(a)}
-        host={{ nextRound: () => host.nextRound(), restart: () => host.restart() }}
+        host={controls}
         extras={extras}
         onLeave={leave}
         onTheme={() => (showThemePicker.value = true)}
         footer={
           view.phase === 'gameOver' && (
-            <button class="btn btn-diskret" onClick={() => host.backToLobby()}>Tillbaka till lobbyn</button>
+            <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>Tillbaka till lobbyn</button>
           )
         }
       />
     );
   }
   if (!lobby) return <div class="sida"><p class="dampad">Öppnar rummet…</p></div>;
+  const banner = client.error.value ? <p class="info" role="status">{client.error.value}</p> : null;
   return (
     <Lobby
       code={code}
       lobby={lobby}
-      isHost
-      onAddBot={() => host.addBot()}
-      onRemove={(id) => host.removeSeat(id)}
-      onGame={(g) => {
-        host.setGame(g);
-        saveGameChoice(g);
-        host.setRules(loadRules(g));
+      you={client.seat.value}
+      controls={{
+        ...controls,
+        setGame: (g) => {
+          controls.setGame(g);
+          saveGameChoice(g);
+          controls.setRules(loadRules(g));
+        },
+        setRules: (r) => {
+          controls.setRules(r);
+          saveRules(lobby.game, { ...(lobby.rules as object), ...r });
+        },
       }}
-      onRules={(r) => {
-        host.setRules(r);
-        saveRules(host.game, host.rules);
-      }}
-      onSettings={(st) => host.setSettings(st)}
-      onStart={host.canStart() ? () => host.start() : undefined}
       onLeave={leave}
+      banner={banner}
     />
   );
 }
@@ -262,26 +266,27 @@ function ClientRoomView({ code, name }: { code: string; name: string }) {
       </div>
     );
   }
-  return <Lobby code={code} lobby={lobby} isHost={false} you={client.seat.value} onLeave={leave} banner={banner} />;
+  return <Lobby code={code} lobby={lobby} you={client.seat.value} onLeave={leave} banner={banner} />;
 }
 
 interface LobbyProps {
   code: string;
   lobby: LobbyInfo;
-  isHost: boolean;
   you?: string | null;
-  onAddBot?: () => void;
-  onRemove?: (id: string) => void;
-  onGame?: (g: GameId) => void;
-  onRules?: (r: Record<string, unknown>) => void;
-  onSettings?: (s: Partial<HostSettings>) => void;
-  onStart?: () => void;
+  /** Värdens kontroller. Knapparna visas bara om din plats är värd. */
+  controls?: HostControls;
   onLeave: () => void;
   banner?: preact.ComponentChildren;
 }
 
-function Lobby({ code, lobby, isHost, you, onAddBot, onRemove, onGame, onRules, onSettings, onStart, onLeave, banner }: LobbyProps) {
+function Lobby({ code, lobby, you, controls, onLeave, banner }: LobbyProps) {
   const def = getGame(lobby.game);
+  // Värd är den vars plats har isHost i lobbyn, så knapparna följer med om värdskapet flyttar.
+  const isHost = !!controls && lobby.seats.some((s) => s.id === you && s.isHost);
+  const canStart = !lobby.started && lobby.seats.length >= def.minPlayers && lobby.seats.length <= def.maxPlayers;
+  const onGame = isHost ? (g: GameId) => controls.setGame(g) : undefined;
+  const onRules = isHost ? (r: Record<string, unknown>) => controls.setRules(r) : undefined;
+  const onSettings = (st: Partial<HostSettings>) => isHost && controls.setSettings(st);
   const link = `${location.origin}${location.pathname}#rum=${code}`;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -329,21 +334,21 @@ function Lobby({ code, lobby, isHost, you, onAddBot, onRemove, onGame, onRules, 
               {s.isHost && <span class="etikett etikett-giv">Värd</span>}
               {s.kind === 'bot' && <span class="etikett etikett-bot">Bot · {personalityLabel(s.personality)}</span>}
               {isHost && !s.isHost && (
-                <button class="btn btn-ikon" aria-label={`Ta bort ${s.name}`} onClick={() => onRemove?.(s.id)}>✕</button>
+                <button class="btn btn-ikon" aria-label={`Ta bort ${s.name}`} onClick={() => controls?.removeSeat(s.id)}>✕</button>
               )}
             </li>
           ))}
         </ul>
         {isHost && (
-          <button class="btn btn-diskret" disabled={lobby.seats.length >= def.maxPlayers} onClick={onAddBot}>+ Fyll tom plats med bot</button>
+          <button class="btn btn-diskret" disabled={lobby.seats.length >= def.maxPlayers} onClick={() => controls?.addBot()}>+ Fyll tom plats med bot</button>
         )}
         <p class="dampad liten">{def.name} spelas av {playerRange(def)}.</p>
       </section>
 
       <section class="kort-ruta">
-        <TimerSelect value={lobby.settings.turnSeconds} onChange={isHost ? (v) => onSettings?.({ turnSeconds: v }) : undefined} />
+        <TimerSelect value={lobby.settings.turnSeconds} onChange={isHost ? (v) => onSettings({ turnSeconds: v }) : undefined} />
         <label class="kryss">
-          <input type="checkbox" disabled={!isHost} checked={lobby.settings.takeover} onChange={(e) => onSettings?.({ takeover: (e.target as HTMLInputElement).checked })} />
+          <input type="checkbox" disabled={!isHost} checked={lobby.settings.takeover} onChange={(e) => onSettings({ takeover: (e.target as HTMLInputElement).checked })} />
           <span>AI tar över för den som är inaktiv eller tappar anslutningen</span>
         </label>
       </section>
@@ -351,7 +356,7 @@ function Lobby({ code, lobby, isHost, you, onAddBot, onRemove, onGame, onRules, 
       <RulesFor game={lobby.game} rules={lobby.rules} onChange={isHost ? onRules : undefined} />
 
       {isHost ? (
-        <button class="btn btn-primar btn-bred" disabled={!onStart} onClick={onStart}>
+        <button class="btn btn-primar btn-bred" disabled={!canStart} onClick={() => controls?.start()}>
           {lobby.seats.length < def.minPlayers
             ? `Väntar på spelare (minst ${def.minPlayers})…`
             : lobby.seats.length > def.maxPlayers

@@ -9,10 +9,8 @@ import { useSwapSounds } from './useSwapSounds';
 import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import { describeResult, nameFn, roundEventTexts } from './texts';
 
-export interface HostControls {
-  nextRound(): void;
-  restart(): void;
-}
+/** Det spelbordet behöver av värden: gå vidare och spela igen. */
+export type HostControls = Pick<import('./hostControls').HostControls, 'nextRound' | 'restart'>;
 
 interface Props {
   view: PlayerView;

@@ -20,10 +20,13 @@ export function saveGameChoice(game: GameId): void {
 }
 
 export function loadRules(game: GameId): Record<string, unknown> {
+  const defaults = getGame(game).withDefaults() as Record<string, unknown>;
   try {
-    return getGame(game).withDefaults(JSON.parse(load(rulesKey(game)) ?? 'null') ?? undefined);
+    const saved = getGame(game).withDefaults(JSON.parse(load(rulesKey(game)) ?? 'null') ?? undefined) as Record<string, unknown>;
+    // Bara nycklar som spelet känner till, så att värden inte avvisar äldre sparade regler.
+    return Object.fromEntries(Object.keys(defaults).map((k) => [k, saved[k]]));
   } catch {
-    return getGame(game).withDefaults();
+    return defaults;
   }
 }
 export function saveRules(game: GameId, rules: unknown): void {

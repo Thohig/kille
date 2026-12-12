@@ -405,7 +405,9 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
 1. **Värdkommandon i protokollet.** `HostCommand`, `cmd` i `attach` med kontroll av rättigheter,
    tester. Rum i fliken fortsätter anropa `GameHost` direkt.
 2. **`HostControls` i gränssnittet.** `Lobby` och `GameTable` går via gränssnittet. Rum i fliken
-   ser likadana ut och fungerar som förut (provspelas).
+   ser likadana ut och fungerar som förut (provspelas). *Byggt:* värden i fliken skickar sina
+   kommandon genom sin egen förbindelse, och `loadRules` släpper nycklar som spelet inte känner
+   till, så att äldre sparade regler inte avvisas.
 3. **Värdskap som flyttar och `leave`.** I `GameHost`, avstängt för rum i fliken, med tester och
    falsk klocka.
 4. **`ws.ts` och bordstjänsten utan lagring.** `hostLinkFromSocket`, `openTable`, `createTable`,
