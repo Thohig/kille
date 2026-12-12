@@ -76,7 +76,7 @@ describe('Tables med lagring', () => {
   it('återställer ett pågående parti efter omstart', async () => {
     const dir = tempDir();
     const a = setup(dir);
-    const { code, token } = a.tables.create({ name: 'Anna', game: 'krypkille', rules: { startingLives: 2 } });
+    const { code, token } = a.tables.create({ name: 'Anna', game: 'chicago', rules: { targetScore: 40 } });
     const host = a.tables.get(code)!.host;
     host.addBot();
     host.addBot();
@@ -88,7 +88,7 @@ describe('Tables med lagring', () => {
     expect(b.tables.restoreAll()).toBe(1);
     const restored = b.tables.get(code)!.host;
     expect(restored.state).toEqual(state);
-    expect(restored.game).toBe('krypkille');
+    expect(restored.game).toBe('chicago');
     expect(restored.seats[0]).toMatchObject({ name: 'Anna', isHost: true, token });
     expect(restored.createdAt).toBe(1_000_000);
     // Den som har token kommer tillbaka till sin plats.
@@ -106,7 +106,7 @@ describe('Tables med lagring', () => {
     const dir = tempDir();
     let t = 1_000_000;
     const a = setup(dir, () => t);
-    const { code } = a.tables.create({ name: 'Anna', game: 'gnav' });
+    const { code } = a.tables.create({ name: 'Anna', game: 'enkortskille' });
     a.storage.flush();
     expect(a.storage.keys()).toEqual([code]);
     t += 10 * MIN;
@@ -118,7 +118,7 @@ describe('Tables med lagring', () => {
   it('tar bort trasiga och för gamla bord vid start', () => {
     const dir = tempDir();
     const a = setup(dir);
-    const { code } = a.tables.create({ name: 'Anna', game: 'gnav' });
+    const { code } = a.tables.create({ name: 'Anna', game: 'enkortskille' });
     a.tables.dispose();
     fs.writeFileSync(path.join(dir, 'TRASIG.json'), '{inte json');
 
@@ -131,10 +131,10 @@ describe('Tables med lagring', () => {
   it('ger inte ett nytt bord en kod som redan finns på disk', () => {
     const dir = tempDir();
     const a = setup(dir);
-    const first = a.tables.create({ name: 'Anna', game: 'gnav' });
+    const first = a.tables.create({ name: 'Anna', game: 'enkortskille' });
     a.tables.dispose();
     const b = setup(dir);
-    for (let i = 0; i < 9; i++) expect(b.tables.create({ name: 'B', game: 'gnav' }).code).not.toBe(first.code);
+    for (let i = 0; i < 9; i++) expect(b.tables.create({ name: 'B', game: 'enkortskille' }).code).not.toBe(first.code);
     b.tables.dispose();
   });
 });

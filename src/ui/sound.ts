@@ -115,7 +115,7 @@ export function play(name: SoundName, delay = 0): void {
       tap(c, t + 0.16, 220, 0.25);
       break;
     case 'knock':
-      // Kortet vägrar, stoppar eller hugger – eller någon knackar i Femkortskille.
+      // Kortet vägrar, stoppar eller hugger.
       tap(c, t, 120, 0.5);
       tap(c, t + 0.13, 120, 0.5);
       break;

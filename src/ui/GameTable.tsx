@@ -6,6 +6,8 @@ import type { Extras } from './Extras';
 import { RulesPanel } from './RulesPanel';
 import { Table, type HostControls } from './Table';
 import { TrickTable } from './TrickTable';
+import { ChicagoTable } from './ChicagoTable';
+import { VandattaTable } from './VandattaTable';
 
 interface Props {
   game: GameId;
@@ -21,9 +23,14 @@ interface Props {
 
 /** Väljer rätt spelbord för spelet. */
 export function GameTable({ game, view, ...rest }: Props) {
+  const act = rest.onAct as ((a: ActionMsg) => void) | undefined;
   const table =
-    game === 'enkortskille' || game === 'gnav' ? (
+    game === 'enkortskille' ? (
       <Table view={view as PlayerView} {...rest} onAct={rest.onAct as ((a: 'keep' | 'swap') => void) | undefined} />
+    ) : game === 'vandatta' ? (
+      <VandattaTable view={view as never} {...rest} onAct={act} />
+    ) : game === 'chicago' ? (
+      <ChicagoTable view={view as never} {...rest} onAct={act} />
     ) : (
       <TrickTable game={game} view={view as never} {...rest} />
     );

@@ -9,10 +9,11 @@ beskriver lagren, hur ett drag går från knapp till vy, och var saker finns.
 
 ```
 src/
-  engine/   Regelmotor för Enkortskille och Gnav. Kortlekarna (cards.ts) och seedad slump (rng.ts).
-  games/    Ett GameDef per spel: kille.ts (Enkortskille, Gnav), femkortskille/, krypkille/, hjarter/, plump/.
+  engine/   Regelmotor för Enkortskille. Kortlekarna (cards.ts) och seedad slump (rng.ts). Motorn klarar
+            också Gnavleken och dess regler, som inte längre är ett spel.
+  games/    Ett GameDef per spel: kille.ts (Enkortskille), vandatta/, chicago/, hjarter/, plump/.
             Patienserna (harpan/, spindel/, pyramiden/) står utanför GAMES.
-  bots/     Botarna för Enkortskille och Gnav. Stickspelen har sina botar i games/<spel>/bot.ts.
+  bots/     Botarna för Enkortskille. De andra spelen har sina botar i games/<spel>/bot.ts.
   net/      GameHost, GameClient, protokollet och transporterna (lokal, WebRTC och WebSocket).
   themes/   Kortlekarnas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
   ui/       Preact-komponenter, ljud, lagring och navigering.
@@ -52,7 +53,7 @@ om vad som hänt och för ljuden.
 
 ```ts
 interface GameDef<S, A, V, R> {
-  id: GameId;               // 'enkortskille' | 'gnav' | 'femkortskille' | 'krypkille' | 'hjarter' | 'plump'
+  id: GameId;               // 'enkortskille' | 'vandatta' | 'chicago' | 'hjarter' | 'plump'
   name: string;
   description: string;
   minPlayers: number;
@@ -74,9 +75,8 @@ Värden, timern, AI:n, rummen och spelväljaren känner bara till `GameDef`.
 | Spel | Mapp | Spelare | Bord i UI:t |
 |---|---|---|---|
 | Enkortskille | `engine/` + `games/kille.ts` | 2–10 | `Table.tsx` |
-| Gnav | `engine/` + `games/kille.ts` | 2–10 | `Table.tsx` |
-| Femkortskille | `games/femkortskille/` | 3–8 | `TrickTable.tsx` |
-| Krypkille | `games/krypkille/` | 3–7 | `TrickTable.tsx` |
+| Vändåtta | `games/vandatta/` | 2–6 | `VandattaTable.tsx` |
+| Chicago | `games/chicago/` | 2–8 | `ChicagoTable.tsx` |
 | Hjärter | `games/hjarter/` | 4 | `TrickTable.tsx` |
 | Plump | `games/plump/` | 3–7 | `TrickTable.tsx` |
 
@@ -151,9 +151,9 @@ sin egen vy, aldrig dolda kort.
 
 | Spel | Fil | Strategi i korthet |
 |---|---|---|
-| Enkortskille, Gnav | [`bots/bot.ts`](../src/bots/bot.ts) | Räknar sannolikheten att inte ha lägst kort, med och utan byte, utifrån kända kort och husreglernas reaktioner. |
-| Femkortskille | [`games/femkortskille/bot.ts`](../src/games/femkortskille/bot.ts) | Knackar efter handens styrka och antalet motståndare; sparar sitt bästa kort till sista sticket. |
-| Krypkille | [`games/krypkille/bot.ts`](../src/games/krypkille/bot.ts) | Gör sig av med höga kort i tid. Den beräknande väljer draget som minst riskerar att lämna det högsta kortet till sista sticket. |
+| Enkortskille | [`bots/bot.ts`](../src/bots/bot.ts) | Räknar sannolikheten att inte ha lägst kort, med och utan byte, utifrån kända kort och husreglernas reaktioner. |
+| Vändåtta | [`games/vandatta/bot.ts`](../src/games/vandatta/bot.ts) | Lägger helst kort som ger mycket straffpoäng i en färg den har många av. Sparar åttan tills inget annat passar eller handen nästan är slut; den beräknande byter färg med åttan när någon har ett kort kvar. Drar bara när inget passar. |
+| Chicago | [`games/chicago/bot.ts`](../src/games/chicago/bot.ts) | Behåller par och bättre, fyra i färg eller fyra i följd, annars sitt högsta kort. Ropar Chicago bara med en nästan säker hand. I sticken sparar den sitt högsta kort till sista sticket. |
 | Hjärter | [`games/hjarter/bot.ts`](../src/games/hjarter/bot.ts) | Ger bort spader dam, höga spader och hjärter; duckar; kastar spader dam och höga hjärter när den är renons. |
 | Plump | [`games/plump/bot.ts`](../src/games/plump/bot.ts) | Bjuder efter ess, kungar, damer och trumf. Tar stick med högsta kortet tills budet är nått, sedan lägger den högsta kortet som ändå förlorar. |
 
@@ -164,7 +164,8 @@ Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
 - **Värden** sparar ett snapshot (version 4: spel, platser, regler, inställningar, state, när
   partiet skapades och om bordet är öppet eller ett snabbbord) efter varje ändring: `kille.parti.lokalt` för partier på den här enheten,
   `kille.rum.<KOD>` för rum, och `<KILLE_DATA>/<KOD>.json` för bord på servern.
-  `GameHost.restore` läser in det igen, även version 1–3 (som privata bord).
+  `GameHost.restore` läser in det igen, även version 1–3 (som privata bord). Ett bord med ett
+  spel som har tagits bort (Gnav, Femkortskille, Krypkille) läses inte in.
 - **Klienter** sparar sin token i `kille.token.<KOD>` (rum) eller `kille.bordtoken.<KOD>` (bord)
   och får tillbaka sin plats med den.
 
@@ -172,12 +173,12 @@ Alla nycklar finns i [granssnitt.md](granssnitt.md#lagring).
 
 ## Tester
 
-`npm test` kör Vitest (171 tester i 12 filer). De viktigaste:
+`npm test` kör Vitest (258 tester i 18 filer). De viktigaste:
 
 | Fil | Täcker |
 |---|---|
 | `engine/game.test.ts`, `engine/gnav.test.ts` | Giv, byte, givens byte med leken, reaktioner, utslagning, partiets slut. 200 slumpade partier där `viewFor` aldrig får läcka. |
-| `games/*/engine.test.ts` | Stickspelens regler, poäng och läckage, och att botarnas drag alltid är tillåtna. |
+| `games/*/engine.test.ts` | Spelens regler, poäng och läckage, och att botarnas drag alltid är tillåtna. |
 | `bots/bot.test.ts` | Botarnas beslut i Enkortskille. |
 | `net/host.test.ts` | Värden: validering, återanslutning, timer, AI-övertagande, sparning, värdkommandon och rättigheter, flytt av värdskap, att lämna. |
 | `server/tables.test.ts` | Skapa bord, kontroller, taket för antalet bord, stängning av tomma och gamla bord. |

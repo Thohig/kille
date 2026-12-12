@@ -132,7 +132,7 @@ Hela förslaget och besluten finns i [oppna-bord.md](oppna-bord.md).
 - **Snabbspel.** `{ t: 'snabbspel', game }` ger en plats vid det äldsta snabbbordet för spelet som
   står i lobbyn och har en ledig plats, eller vid ett nytt. Svaret är `skapat` med kod och token.
   Högst 30 per IP och timme.
-- **Snabbbord** har 5 platser i Enkortskille och Gnav och 4 i de andra spelen, standardregler,
+- **Snabbbord** har 5 platser i Enkortskille och 4 i de andra spelen, standardregler,
   30 sekunder per drag och AI som tar över. De har ingen värd: alla kommandon utom
   `nextRound`, `restart` och `vote` avvisas. Med `{ type: 'vote', ready?, bots? }` röstar
   människorna: partiet startar när över hälften av de anslutna är redo, med medianen av

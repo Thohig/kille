@@ -1,5 +1,5 @@
 import { PERSONALITIES, PERSONALITY_KEYS, type Personality } from '../bots/bot';
-import { GAMES, getGame, type AnyGameDef, type BaseView, type GameId } from '../games';
+import { GAMES, getGame, isGameId, type AnyGameDef, type BaseView, type GameId } from '../games';
 import { Emitter } from './emitter';
 import { createLocalLink } from './local';
 import type { ActionMsg, ClientLink, ClientMsg, ClockInfo, HostCommand, HostLink, HostMsg, HostSettings, LobbyInfo, QuickVote } from './protocol';
@@ -52,7 +52,7 @@ export const AUTO_NEXT_ROUND_MS = 8_000;
 export const HOST_AWAY_MS = 60_000;
 
 /** Platser vid ett snabbbord. Människorna röstar om hur många av de tomma som fylls med botar. */
-export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, gnav: 5, femkortskille: 4, krypkille: 4, hjarter: 4, plump: 4 };
+export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, vandatta: 4, chicago: 4, hjarter: 4, plump: 4 };
 /**
  * Reserv: så länge ett snabbbord väntar på att en majoritet röstar för att börja. Därefter startar
  * partiet ändå, med det antal botar som rösterna ger.
@@ -203,7 +203,9 @@ export class GameHost {
       host.nextSeat = snap.nextSeat;
       host.state = snap.state;
       if (snap.version === 2 || snap.version === 3 || snap.version === 4) {
-        host.game = getGame(snap.game).id;
+        // Ett spel som har tagits bort (Gnav, Femkortskille, Krypkille) går inte att fortsätta.
+        if (!isGameId(snap.game)) throw new Error('Spelet finns inte längre');
+        host.game = snap.game;
         host.settings = { ...DEFAULT_SETTINGS, ...snap.settings };
       }
       if ((snap.version === 3 || snap.version === 4) && Number.isFinite(snap.createdAt)) host.createdAt = snap.createdAt;

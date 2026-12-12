@@ -3,6 +3,7 @@ import { deck } from './deck';
 import { games } from './games';
 import { lobby } from './lobby';
 import { net } from './net';
+import { newgames } from './newgames';
 import { patience } from './patience';
 import { rules } from './rules';
 import { start } from './start';
@@ -20,4 +21,5 @@ export const en: Record<string, string> = {
   ...games,
   ...deck,
   ...patience,
+  ...newgames,
 };

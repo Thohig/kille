@@ -1,10 +1,8 @@
 export const games: Record<string, string> = {
   // Spelnamn och beskrivningar
   Hjärter: 'Hearts',
+  Vändåtta: 'Crazy Eights',
   'Ett kort var. Behåll eller byt – lägst kort förlorar ett liv.': 'One card each. Keep or swap – the lowest card loses a life.',
-  'Norsk-dansk släkting med Gjøk, Dragon, Katt och Narr.': 'Norwegian-Danish relative with Gjøk, Dragon, Katt and Narr.',
-  'Knacka och spela om potten – den som tar sista sticket vinner.': 'Knock and play for the pot – whoever takes the last trick wins.',
-  'Stick för stick – den som har högst kort i sista sticket åker ut.': 'Trick by trick – whoever has the highest card in the last trick is out.',
   'Stickspel med vanlig kortlek – undvik hjärter och spader dam.': 'Trick-taking with a standard deck – avoid hearts and the queen of spades.',
   'Stickspel med vanlig kortlek – bjud på hur många stick du tar och få precis så många.': 'Trick-taking with a standard deck – bid how many tricks you will take and take exactly that many.',
 
@@ -18,8 +16,6 @@ export const games: Record<string, string> = {
 
   // Fel från spelmotorerna (körs även på servern; översätts hos klienten med translateMessage)
   'Kille spelas av {min}–{max} spelare.': 'Kille is played by {min}–{max} players.',
-  'Femkortskille spelas av {min}–{max} spelare.': 'Femkortskille is played by {min}–{max} players.',
-  'Krypkille spelas av {min}–{max} spelare.': 'Krypkille is played by {min}–{max} players.',
   'Hjärter spelas av fyra spelare.': 'Hearts is played by four players.',
   'Plump spelas av 3–7 spelare.': 'Plump is played by 3–7 players.',
   'Spelar-id måste vara unika.': 'Player IDs must be unique.',
@@ -53,4 +49,17 @@ export const games: Record<string, string> = {
   'Budet ska vara 0–{max}.': 'The bid must be 0–{max}.',
   'Budet får inte gå jämnt ut, så du får inte bjuda {bid}.': "The bids can't add up to the number of tricks, so you can't bid {bid}.",
   'Alla har inte bjudit än.': "Not everyone has bid yet.",
+  'Vändåtta spelas av 2–6 spelare.': 'Crazy Eights is played by 2–6 players.',
+  'Chicago spelas av 2–8 spelare.': 'Chicago is played by 2–8 players.',
+  'Kortet måste ha samma färg eller valör som det översta, eller vara en åtta.': 'The card must match the suit or rank of the top card, or be an eight.',
+  'Välj en färg till åttan.': 'Choose a suit for the eight.',
+  'Bara en åtta får byta färg.': 'Only an eight can change the suit.',
+  'Du har dragit så många kort du får. Lägg ett kort eller passa.': 'You have drawn as many cards as you may. Play a card or pass.',
+  'Det finns inga kort att dra.': 'There are no cards to draw.',
+  'Du måste dra innan du passar.': 'You must draw before you pass.',
+  'Det är inte dags att byta.': "It's not time to exchange cards.",
+  'Ogiltiga kort.': 'Invalid cards.',
+  'Du kan inte byta så många kort.': "You can't exchange that many cards.",
+  'Det är inte dags att ropa Chicago.': "It's not time to call Chicago.",
+  'Stickspelet har inte börjat.': "The trick play hasn't started.",
 };

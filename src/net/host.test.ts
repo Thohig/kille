@@ -70,21 +70,22 @@ describe('värden', () => {
     host.dispose();
   });
 
-  it('kan köra Gnav', async () => {
-    const host = new GameHost({ botDelay: 0, manualClock: true });
-    host.setGame('gnav');
-    host.addBot();
-    host.addBot();
-    host.addBot();
-    host.start(3);
-    expect(st(host).rules.deck).toBe('gnav');
-    for (let i = 0; i < 3000 && host.phase() !== 'gameOver'; i++) {
-      await tick();
-      if (host.phase() === 'roundOver') host.nextRound();
-    }
-    expect(host.phase()).toBe('gameOver');
-    host.dispose();
-  });
+  for (const game of ['vandatta', 'chicago'] as const) {
+    it(`kan köra ${game} med botar`, async () => {
+      const host = new GameHost({ botDelay: 0, manualClock: true });
+      host.setGame(game);
+      host.addBot();
+      host.addBot();
+      host.addBot();
+      host.start(3);
+      for (let i = 0; i < 5000 && host.phase() !== 'gameOver'; i++) {
+        await tick();
+        if (host.phase() === 'roundOver') host.nextRound();
+      }
+      expect(host.phase()).toBe('gameOver');
+      host.dispose();
+    });
+  }
 
   it('nya spelare får plats via hello och kan återansluta med token', async () => {
     const host = new GameHost({ botDelay: 0, manualClock: true });
@@ -118,7 +119,7 @@ describe('värden', () => {
   it('sparar och återställer partiet', () => {
     const storage = memoryStorage();
     const host = new GameHost({ storageKey: 'k', storage, botDelay: 0, manualClock: true });
-    host.setGame('gnav');
+    host.setGame('vandatta');
     host.addHuman('Anna', true);
     host.addBot();
     host.setSettings({ turnSeconds: 30 });
@@ -126,7 +127,7 @@ describe('värden', () => {
     const restored = GameHost.restore({ storageKey: 'k', storage, botDelay: 0, manualClock: true })!;
     expect(restored.state).toEqual(host.state);
     expect(restored.seats).toEqual(host.seats);
-    expect(restored.game).toBe('gnav');
+    expect(restored.game).toBe('vandatta');
     expect(restored.settings.turnSeconds).toBe(30);
     host.dispose();
     restored.dispose();
@@ -257,17 +258,17 @@ describe('värdkommandon', () => {
   it('värden styr lobbyn och startar partiet över protokollet', async () => {
     const { host, ca, cmd } = setup();
     const commands: HostCommand[] = [
-      { type: 'setGame', game: 'krypkille' },
+      { type: 'setGame', game: 'chicago' },
       { type: 'addBot', personality: 'forsiktig' },
-      { type: 'setRules', rules: { startingLives: 2, mustHead: true } },
+      { type: 'setRules', rules: { targetScore: 40, chicago: false } },
       { type: 'setSettings', settings: { turnSeconds: 30, takeover: false } },
       { type: 'start' },
     ];
     for (const c of commands) cmd(ca, c);
     await tick();
-    expect(host.game).toBe('krypkille');
+    expect(host.game).toBe('chicago');
     expect(host.seats.map((s) => s.kind)).toEqual(['human', 'human', 'bot']);
-    expect(host.rules).toMatchObject({ startingLives: 2, mustHead: true });
+    expect(host.rules).toMatchObject({ targetScore: 40, chicago: false });
     expect(host.settings).toEqual({ turnSeconds: 30, takeover: false });
     expect(host.phase()).toBe('playing');
     expect(ca.inbox.some((m) => m.t === 'error')).toBe(false);
@@ -277,7 +278,7 @@ describe('värdkommandon', () => {
   it('andra spelare får inte ge värdkommandon', async () => {
     const { host, cb, cmd, lastError } = setup();
     for (const c of [
-      { type: 'setGame', game: 'gnav' },
+      { type: 'setGame', game: 'vandatta' },
       { type: 'addBot' },
       { type: 'setSettings', settings: { turnSeconds: 15 } },
       { type: 'start' },
@@ -620,13 +621,21 @@ describe('sparat format', () => {
     const storage = memoryStorage();
     storage.setItem(
       'k',
-      JSON.stringify({ version: 2, game: 'gnav', seats: [{ id: 's1', name: 'Anna', kind: 'human', isHost: true }], rules: {}, settings: { turnSeconds: 15 }, state: null, nextSeat: 2 }),
+      JSON.stringify({ version: 2, game: 'hjarter', seats: [{ id: 's1', name: 'Anna', kind: 'human', isHost: true }], rules: {}, settings: { turnSeconds: 15 }, state: null, nextSeat: 2 }),
     );
     const restored = GameHost.restore({ storageKey: 'k', storage, botDelay: 0, manualClock: true, now: () => 99 })!;
-    expect(restored.game).toBe('gnav');
+    expect(restored.game).toBe('hjarter');
     expect(restored.settings).toEqual({ turnSeconds: 15, takeover: true });
     expect(restored.createdAt).toBe(99);
     restored.dispose();
+  });
+
+  it('återställer inte bord med spel som har tagits bort', () => {
+    const storage = memoryStorage();
+    for (const game of ['gnav', 'femkortskille', 'krypkille']) {
+      storage.setItem(game, JSON.stringify({ version: 4, createdAt: 5, game, seats: [], rules: {}, settings: {}, state: { round: {} }, nextSeat: 1 }));
+      expect(GameHost.restore({ storageKey: game, storage, manualClock: true })).toBeNull();
+    }
   });
 
   it('avvisar trasiga sparningar', () => {
@@ -677,7 +686,7 @@ describe('öppna bord', () => {
     host.dispose();
     restored.dispose();
 
-    storage.setItem('g', JSON.stringify({ version: 3, createdAt: 5, game: 'gnav', seats: [], rules: {}, settings: {}, state: null, nextSeat: 1 }));
+    storage.setItem('g', JSON.stringify({ version: 3, createdAt: 5, game: 'hjarter', seats: [], rules: {}, settings: {}, state: null, nextSeat: 1 }));
     const old = GameHost.restore({ storageKey: 'g', storage, manualClock: true })!;
     expect([old.open, old.quick]).toEqual([false, false]);
     old.dispose();
@@ -711,7 +720,7 @@ describe('platser utan förbindelse (dropAbsent)', () => {
   function lobby(dropAbsent = true) {
     const clock = fakeClock();
     const host = new GameHost({ storage: undefined, botDelay: 0, manualClock: true, open: true, hostTransfer: true, dropAbsent, now: clock.now });
-    host.setGame('gnav');
+    host.setGame('enkortskille');
     const anna = host.addHuman('Anna', true);
     const annaLink = connect(host, anna.id);
     return { host, clock, anna, annaLink };
@@ -782,7 +791,7 @@ describe('platser utan förbindelse (dropAbsent)', () => {
 });
 
 describe('snabbbord', () => {
-  function quick(game: 'hjarter' | 'gnav' = 'hjarter') {
+  function quick(game: 'hjarter' | 'enkortskille' = 'hjarter') {
     const clock = fakeClock();
     const host = new GameHost({ storage: undefined, botDelay: 0, manualClock: true, quick: true, hostTransfer: true, anyoneAdvances: true, dropAbsent: true, now: clock.now });
     host.setGame(game);
@@ -803,7 +812,7 @@ describe('snabbbord', () => {
   });
 
   it('startar med botar när reservklockan är ute', () => {
-    const { host, clock } = quick('gnav');
+    const { host, clock } = quick('enkortskille');
     expect(host.lobby().startsInMs).toBeNull();
     connect(host, host.addHuman('A', false).id);
     host.tick();
@@ -822,7 +831,7 @@ describe('snabbbord', () => {
   });
 
   it('en ensam spelare startar direkt med sin röst', () => {
-    const { host } = quick('gnav');
+    const { host } = quick('enkortskille');
     const a = host.addHuman('A', false);
     connect(host, a.id);
     host.tick();
@@ -837,7 +846,7 @@ describe('snabbbord', () => {
   });
 
   it('kräver över hälften av de anslutna människorna; botar röstar inte', () => {
-    const { host } = quick('gnav');
+    const { host } = quick('enkortskille');
     const [a, b, c] = ['A', 'B', 'C'].map((n) => host.addHuman(n, false));
     for (const s of [a, b, c]) connect(host, s.id);
     host.tick();
@@ -866,7 +875,7 @@ describe('snabbbord', () => {
   });
 
   it('två av tre räcker, och den som tappar förbindelsen slutar räknas', () => {
-    const { host } = quick('gnav');
+    const { host } = quick('enkortskille');
     const [a, b, c] = ['A', 'B', 'C'].map((n) => host.addHuman(n, false));
     connect(host, a.id);
     connect(host, b.id);
@@ -877,7 +886,7 @@ describe('snabbbord', () => {
     expect(host.state).not.toBeNull();
     host.dispose();
 
-    const q = quick('gnav');
+    const q = quick('enkortskille');
     const [x, y] = ['X', 'Y'].map((n) => q.host.addHuman(n, false));
     connect(q.host, x.id);
     const cy = connect(q.host, y.id);
@@ -891,7 +900,7 @@ describe('snabbbord', () => {
   });
 
   it('antalet botar är medianen av rösterna och rättas så att partiet går att spela', () => {
-    const { host } = quick('gnav');
+    const { host } = quick('enkortskille');
     const [a, b, c] = ['A', 'B', 'C'].map((n) => host.addHuman(n, false));
     for (const s of [a, b, c]) connect(host, s.id);
     // Förvalt fyller alla tomma platser.
@@ -912,7 +921,7 @@ describe('snabbbord', () => {
     host.dispose();
 
     // Plump kräver tre: två människor som vill ha noll botar får en.
-    const p = quick('gnav');
+    const p = quick('enkortskille');
     p.host.setGame('plump');
     const [x, y] = ['X', 'Y'].map((n) => p.host.addHuman(n, false));
     for (const s of [x, y]) connect(p.host, s.id);
@@ -923,7 +932,7 @@ describe('snabbbord', () => {
   });
 
   it('avvisar ogiltiga röster och röster utanför snabbbord', () => {
-    const { host } = quick('gnav');
+    const { host } = quick('enkortskille');
     const a = host.addHuman('A', false);
     expect(host.command(a.id, { type: 'vote', ready: 'ja' })).toBe('Ogiltig röst.');
     expect(host.command(a.id, { type: 'vote', bots: -1 })).toBe('Ogiltig röst.');
@@ -937,7 +946,7 @@ describe('snabbbord', () => {
   });
 
   it('spela igen går tillbaka till lobbyn: botarna och de som lämnat går, och alla röstar på nytt', () => {
-    const { host } = quick('gnav');
+    const { host } = quick('enkortskille');
     const [a, b, c] = ['A', 'B', 'C'].map((n) => host.addHuman(n, false));
     for (const s of [a, b, c]) connect(host, s.id);
     host.command(a.id, { type: 'vote', ready: true, bots: 1 });
@@ -1084,7 +1093,7 @@ describe('botplats mellan partier', () => {
 describe('utskick och namn', () => {
   it('skickar inte ut igen när ett meddelande inte ändrar något', async () => {
     const host = new GameHost({ botDelay: 0, manualClock: true, quick: true });
-    host.setGame('gnav');
+    host.setGame('enkortskille');
     const a = host.addHuman('');
     const b = host.addHuman('');
     const ca = connect(host, a.id);

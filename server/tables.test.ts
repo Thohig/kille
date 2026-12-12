@@ -20,12 +20,12 @@ function setup(maxTables = 3) {
 describe('Tables', () => {
   it('skapar ett bord med värden, spelet, reglerna och inställningarna', () => {
     const { tables } = setup();
-    const { code, token } = tables.create({ name: 'Anna', game: 'krypkille', rules: { startingLives: 2 }, settings: { turnSeconds: 15 } });
+    const { code, token } = tables.create({ name: 'Anna', game: 'chicago', rules: { targetScore: 40 }, settings: { turnSeconds: 15 } });
     expect(code).toMatch(/^[A-HJKMNP-Z2-9]{8}$/);
     const t = tables.get(code.toLowerCase())!;
-    expect(t.host.game).toBe('krypkille');
+    expect(t.host.game).toBe('chicago');
     expect(t.host.seats).toMatchObject([{ name: 'Anna', isHost: true, token }]);
-    expect(t.host.rules).toMatchObject({ startingLives: 2 });
+    expect(t.host.rules).toMatchObject({ targetScore: 40 });
     expect(t.host.settings).toEqual({ turnSeconds: 15, takeover: true });
     tables.dispose();
   });
@@ -39,24 +39,24 @@ describe('Tables', () => {
 
   it('avvisar felaktiga förfrågningar', () => {
     const { tables } = setup();
-    expect(() => tables.create({ name: ' ', game: 'gnav' })).toThrow('Skriv ditt namn.');
+    expect(() => tables.create({ name: ' ', game: 'enkortskille' })).toThrow('Skriv ditt namn.');
     expect(() => tables.create({ name: 'A', game: 'poker' as never })).toThrow('Okänt spel.');
-    expect(() => tables.create({ name: 'A', game: 'gnav', rules: { startingLives: 'många' } })).toThrow('Ogiltiga husregler.');
-    expect(() => tables.create({ name: 'A', game: 'gnav', settings: { turnSeconds: 5 } })).toThrow('Ogiltiga inställningar.');
+    expect(() => tables.create({ name: 'A', game: 'enkortskille', rules: { startingLives: 'många' } })).toThrow('Ogiltiga husregler.');
+    expect(() => tables.create({ name: 'A', game: 'enkortskille', settings: { turnSeconds: 5 } })).toThrow('Ogiltiga inställningar.');
     expect(tables.size).toBe(0);
   });
 
   it('har ett tak för antalet bord', () => {
     const { tables } = setup(2);
-    tables.create({ name: 'A', game: 'gnav' });
-    tables.create({ name: 'B', game: 'gnav' });
-    expect(() => tables.create({ name: 'C', game: 'gnav' })).toThrow(/Servern är full/);
+    tables.create({ name: 'A', game: 'enkortskille' });
+    tables.create({ name: 'B', game: 'enkortskille' });
+    expect(() => tables.create({ name: 'C', game: 'enkortskille' })).toThrow(/Servern är full/);
     tables.dispose();
   });
 
   it('stänger bord utan anslutna spelare efter 10 minuter; botar räknas inte', () => {
     const { tables, clock, closed } = setup();
-    const { code } = tables.create({ name: 'Anna', game: 'gnav' });
+    const { code } = tables.create({ name: 'Anna', game: 'enkortskille' });
     tables.get(code)!.host.addBot();
     clock.advance(10 * MIN - 1);
     tables.sweep();
@@ -69,7 +69,7 @@ describe('Tables', () => {
 
   it('håller bordet öppet så länge en spelare är ansluten, men högst 12 timmar', () => {
     const { tables, clock, closed } = setup();
-    const { code } = tables.create({ name: 'Anna', game: 'gnav' });
+    const { code } = tables.create({ name: 'Anna', game: 'enkortskille' });
     const t = tables.get(code)!;
     t.host.attach(createLocalLink().host, t.host.seats[0].id);
     for (let i = 0; i < 12 * 6 - 1; i++) {
@@ -87,7 +87,7 @@ describe('Tables', () => {
     const tables = new Tables({ maxTables: 3, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, idleMs: 30 * MIN, botDelay: 0, now: clock.now });
     const closed: [string, CloseReason][] = [];
     tables.onClose((t, r) => closed.push([t.code, r]));
-    const { code } = tables.create({ name: 'Anna', game: 'gnav' });
+    const { code } = tables.create({ name: 'Anna', game: 'enkortskille' });
     const t = tables.get(code)!;
     const { host, client } = createLocalLink();
     t.host.attach(host, t.host.seats[0].id);
@@ -107,7 +107,7 @@ describe('Tables', () => {
 
   it('åskådare håller inte bordet öppet', () => {
     const { tables, clock } = setup();
-    const { code } = tables.create({ name: 'Anna', game: 'gnav' });
+    const { code } = tables.create({ name: 'Anna', game: 'enkortskille' });
     const t = tables.get(code)!;
     t.host.addBot();
     t.host.start(1);
@@ -131,8 +131,8 @@ describe('öppna bord i Tables', () => {
 
   it('skapar privata bord som standard och öppna på begäran', () => {
     const { tables } = setup();
-    expect(seated(tables, { name: 'A', game: 'gnav' }).host.open).toBe(false);
-    const open = seated(tables, { name: 'B', game: 'gnav', open: true });
+    expect(seated(tables, { name: 'A', game: 'enkortskille' }).host.open).toBe(false);
+    const open = seated(tables, { name: 'B', game: 'enkortskille', open: true });
     expect(open.host.open).toBe(true);
     // Öppna bord står i listan och behåller den korta koden; privata får 8 tecken.
     expect(open.code).toHaveLength(6);
@@ -143,10 +143,10 @@ describe('öppna bord i Tables', () => {
     const { tables, clock } = setup(10);
     const first = seated(tables, { name: 'Anna', game: 'hjarter', open: true });
     clock.advance(1000);
-    const second = seated(tables, { name: 'Bo', game: 'gnav', open: true, rules: { startingLives: 2 }, settings: { turnSeconds: 60 } });
-    seated(tables, { name: 'Privat', game: 'gnav' });
+    const second = seated(tables, { name: 'Bo', game: 'enkortskille', open: true, rules: { startingLives: 2 }, settings: { turnSeconds: 60 } });
+    seated(tables, { name: 'Privat', game: 'enkortskille' });
     // Öppet men ingen ansluten människa.
-    tables.create({ name: 'Borta', game: 'gnav', open: true });
+    tables.create({ name: 'Borta', game: 'enkortskille', open: true });
     // Öppet men fullt.
     const full = seated(tables, { name: 'Full', game: 'hjarter', open: true });
     for (let i = 0; i < 3; i++) full.host.addBot();
@@ -154,7 +154,7 @@ describe('öppna bord i Tables', () => {
     const { lobby } = tables.listing();
     expect(lobby).toEqual([
       { code: first.code, game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false },
-      { code: second.code, game: 'gnav', players: 1, max: 10, turnSeconds: 60, quick: false, customRules: true },
+      { code: second.code, game: 'enkortskille', players: 1, max: 10, turnSeconds: 60, quick: false, customRules: true },
     ]);
     expect(JSON.stringify(tables.listing())).not.toMatch(/Anna|Bo|Privat|token/);
     tables.dispose();
@@ -162,16 +162,16 @@ describe('öppna bord i Tables', () => {
 
   it('listar pågående öppna partier och räknar alla pågående per spel', () => {
     const { tables } = setup(10);
-    const open = seated(tables, { name: 'A', game: 'gnav', open: true });
+    const open = seated(tables, { name: 'A', game: 'enkortskille', open: true });
     open.host.addBot();
     open.host.start(1);
-    const priv = seated(tables, { name: 'B', game: 'gnav' });
+    const priv = seated(tables, { name: 'B', game: 'enkortskille' });
     priv.host.addBot();
     priv.host.start(2);
     const listing = tables.listing();
     expect(listing.lobby).toEqual([]);
-    expect(listing.pagar).toEqual([{ code: open.code, game: 'gnav', players: 2, humans: 1 }]);
-    expect(listing.antal).toEqual({ gnav: 2 });
+    expect(listing.pagar).toEqual([{ code: open.code, game: 'enkortskille', players: 2, humans: 1 }]);
+    expect(listing.antal).toEqual({ enkortskille: 2 });
     tables.dispose();
   });
 
@@ -187,7 +187,7 @@ describe('öppna bord i Tables', () => {
     const clock = fakeClock();
     const config = { maxTables: 3, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now: clock.now, storage: fake as never };
     const before = new Tables(config);
-    const { code } = before.create({ name: 'A', game: 'gnav', open: true });
+    const { code } = before.create({ name: 'A', game: 'enkortskille', open: true });
     before.dispose();
     const after = new Tables(config);
     expect(after.restoreAll()).toBe(1);
@@ -199,11 +199,11 @@ describe('öppna bord i Tables', () => {
 describe('namn i Tables', () => {
   it('öppna bord behöver inget namn och ger ett slumpat; privata kräver namn', () => {
     const { tables } = setup();
-    const { code } = tables.create({ name: '', game: 'gnav', open: true });
+    const { code } = tables.create({ name: '', game: 'enkortskille', open: true });
     expect(tables.get(code)!.host.seats[0].name).toMatch(/^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u);
-    const other = tables.create({ name: 'Anna', game: 'gnav', open: true });
+    const other = tables.create({ name: 'Anna', game: 'enkortskille', open: true });
     expect(tables.get(other.code)!.host.seats[0].name).not.toBe('Anna');
-    expect(() => tables.create({ name: '', game: 'gnav' })).toThrow('Skriv ditt namn.');
+    expect(() => tables.create({ name: '', game: 'enkortskille' })).toThrow('Skriv ditt namn.');
     tables.dispose();
   });
 });
@@ -213,7 +213,7 @@ describe('snabbspel i Tables', () => {
     const { tables } = setup(10);
     const a = tables.quickPlay('hjarter');
     const b = tables.quickPlay('hjarter');
-    const g = tables.quickPlay('gnav');
+    const g = tables.quickPlay('enkortskille');
     expect(b.code).toBe(a.code);
     expect(b.token).not.toBe(a.token);
     expect(g.code).not.toBe(a.code);
@@ -248,7 +248,7 @@ describe('snabbspel i Tables', () => {
   it('avvisar okända spel och respekterar taket', () => {
     const { tables } = setup(1);
     expect(() => tables.quickPlay('poker' as never)).toThrow('Okänt spel.');
-    tables.quickPlay('gnav');
+    tables.quickPlay('enkortskille');
     expect(() => tables.quickPlay('hjarter')).toThrow(/Servern är full/);
     tables.dispose();
   });

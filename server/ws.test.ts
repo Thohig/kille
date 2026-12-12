@@ -155,7 +155,7 @@ describe('bordstjänsten', () => {
 
   it('återansluter själv efter ett avbrott', async () => {
     const { url, server } = await start();
-    const { code, token } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
     const anna = join(url, code, 'Anna', token);
     await waitFor(() => anna.client.seat.value !== null);
     server.dropConnections();
@@ -169,7 +169,7 @@ describe('bordstjänsten', () => {
   it('varnar 10 minuter innan ett gammalt bord stängs, också den som ansluter sent', async () => {
     const clock = fakeClock();
     const { url } = await start({ now: clock.now, sweepMs: 10 });
-    const { code, token } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
     const anna = join(url, code, 'Anna', token);
     await waitFor(() => anna.client.seat.value !== null);
     await new Promise((r) => setTimeout(r, 30));
@@ -200,7 +200,7 @@ describe('bordstjänsten', () => {
 
   it('säger till när servern inte svarar', async () => {
     const { url, server } = await start();
-    const { code, token } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
     const anna = join(url, code, 'Anna', token);
     await waitFor(() => anna.client.seat.value !== null);
     await server.close();
@@ -210,7 +210,7 @@ describe('bordstjänsten', () => {
 
   it('avvisar andra webbplatser', async () => {
     const { url } = await start();
-    await expect(createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket: socketWith('https://evil.example') })).rejects.toThrow('Servern svarar inte.');
+    await expect(createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket: socketWith('https://evil.example') })).rejects.toThrow('Servern svarar inte.');
     const r = raw(url, 'https://evil.example');
     await expect(r.opened).rejects.toThrow(/403/);
   });
@@ -226,8 +226,8 @@ describe('bordstjänsten', () => {
 
   it('säger till när servern är full', async () => {
     const { url } = await start({ maxTables: 1 });
-    await createTable(url, { name: 'A', game: 'gnav' }, { createSocket });
-    await expect(createTable(url, { name: 'B', game: 'gnav' }, { createSocket })).rejects.toThrow(/Servern är full/);
+    await createTable(url, { name: 'A', game: 'enkortskille' }, { createSocket });
+    await expect(createTable(url, { name: 'B', game: 'enkortskille' }, { createSocket })).rejects.toThrow(/Servern är full/);
   });
 
   it('stänger förbindelser med felaktiga, för stora eller för många meddelanden', async () => {
@@ -242,7 +242,7 @@ describe('bordstjänsten', () => {
     big.ws.send(JSON.stringify({ t: 'bord', code: 'x'.repeat(5000) }));
     expect(await big.closed).toBe(1009);
 
-    const { code } = await createTable(url, { name: 'A', game: 'gnav' }, { createSocket });
+    const { code } = await createTable(url, { name: 'A', game: 'enkortskille' }, { createSocket });
     const spam = raw(url);
     await spam.opened;
     spam.ws.send(JSON.stringify({ t: 'bord', code }));
@@ -261,7 +261,7 @@ describe('bordstjänsten', () => {
 
   it('har en gräns för öppna bord per IP; privata bord påverkas inte', async () => {
     const { url, server } = await start({ limits: { openPerIp: 2 } });
-    const req = { name: 'Anna', game: 'gnav' as const, open: true };
+    const req = { name: 'Anna', game: 'enkortskille' as const, open: true };
     const a = await createTable(url, req, { createSocket });
     await createTable(url, req, { createSocket });
     await expect(createTable(url, req, { createSocket })).rejects.toThrow('Du har redan 2 öppna bord. Skapa ett privat bord i stället.');
@@ -274,7 +274,7 @@ describe('bordstjänsten', () => {
 
   it('har en gräns för bord per IP; tomma egna bord stängs för att ge plats', async () => {
     const { url, server } = await start({ limits: { tablesPerIp: 2 } });
-    const req = { name: 'Anna', game: 'gnav' as const };
+    const req = { name: 'Anna', game: 'enkortskille' as const };
     const a = await createTable(url, req, { createSocket });
     const b = await createTable(url, req, { createSocket });
     // Ingen sitter vid a eller b, så det äldsta stängs och ett nytt får plats.
@@ -285,13 +285,13 @@ describe('bordstjänsten', () => {
     const players = [join(url, b.code, 'Anna', b.token), join(url, c.code, 'Anna', c.token)];
     await waitFor(() => server.tables.all().every((t) => server.tables.hasPlayers(t)));
     await expect(createTable(url, req, { createSocket })).rejects.toThrow('Du har redan många bord igång.');
-    await expect(quickPlay(url, 'gnav', { createSocket })).rejects.toThrow('Du har redan många bord igång.');
+    await expect(quickPlay(url, 'enkortskille', { createSocket })).rejects.toThrow('Du har redan många bord igång.');
     expect(server.tables.size).toBe(2);
 
     // När en spelare går ger det bordet plats för ett nytt.
     players[0].client.close();
     await waitFor(() => server.tables.all().filter((t) => server.tables.hasPlayers(t)).length === 1);
-    await quickPlay(url, 'gnav', { createSocket });
+    await quickPlay(url, 'enkortskille', { createSocket });
     expect(server.tables.get(b.code)).toBeUndefined();
     expect(server.tables.all().filter((t) => t.host.quick)).toHaveLength(1);
   });
@@ -314,7 +314,7 @@ describe('bordstjänsten', () => {
 
   it('gränserna gäller också per /48, med netFactor', async () => {
     const { url } = await start({ limits: { openPerIp: 1, netFactor: 2 } });
-    const req = { name: 'Anna', game: 'gnav' as const, open: true };
+    const req = { name: 'Anna', game: 'enkortskille' as const, open: true };
     await createTable(url, req, { createSocket: from('2001:db8:1:1::1') });
     await expect(createTable(url, req, { createSocket: from('2001:db8:1:1::2') })).rejects.toThrow('Du har redan 1 öppna bord.');
     // Ett annat /64 i samma /48 får ett till, men sedan är nätets gräns (1 × 2) nådd.
@@ -326,11 +326,11 @@ describe('bordstjänsten', () => {
 
   it('har ett tak för nya bord i hela tjänsten', async () => {
     const { url } = await start({ limits: { createsPerMin: 2 } });
-    const req = { name: 'Anna', game: 'gnav' as const };
+    const req = { name: 'Anna', game: 'enkortskille' as const };
     await createTable(url, req, { createSocket: from('192.0.2.1') });
     await createTable(url, req, { createSocket: from('192.0.2.2') });
     await expect(createTable(url, req, { createSocket: from('192.0.2.3') })).rejects.toThrow(BUSY);
-    await expect(quickPlay(url, 'gnav', { createSocket: from('192.0.2.4') })).rejects.toThrow(BUSY);
+    await expect(quickPlay(url, 'enkortskille', { createSocket: from('192.0.2.4') })).rejects.toThrow(BUSY);
   });
 
   it('stänger förbindelser som inte ber om något i tid', async () => {
@@ -339,7 +339,7 @@ describe('bordstjänsten', () => {
     await idle.opened;
     expect(await idle.closed).toBe(1008);
     // Den som har anslutit till ett bord får vara kvar.
-    const { code, token } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
     const anna = join(url, code, 'Anna', token);
     await waitFor(() => anna.client.seat.value !== null);
     await new Promise((r) => setTimeout(r, 100));
@@ -367,7 +367,7 @@ describe('bordstjänsten', () => {
 
   it('vid öppna bord får en IP högst seatsPerIp platser; privata bord påverkas inte', async () => {
     const { url } = await start({ limits: { seatsPerIp: 2 } });
-    const open = await createTable(url, { name: '', game: 'krypkille', open: true }, { createSocket });
+    const open = await createTable(url, { name: '', game: 'vandatta', open: true }, { createSocket });
     const host = join(url, open.code, 'X', open.token);
     const second = join(url, open.code, 'X');
     await waitFor(() => host.client.seat.value !== null && second.client.seat.value !== null);
@@ -382,17 +382,17 @@ describe('bordstjänsten', () => {
     other.onStatus((st) => st === 'ansluten' && otherClient.hello('Y'));
     await waitFor(() => otherClient.seat.value !== null);
 
-    const priv = await createTable(url, { name: 'Anna', game: 'krypkille' }, { createSocket });
+    const priv = await createTable(url, { name: 'Anna', game: 'vandatta' }, { createSocket });
     const players = [join(url, priv.code, 'Anna', priv.token), join(url, priv.code, 'Bo'), join(url, priv.code, 'Cia')];
     await waitFor(() => players.every((p) => p.client.seat.value !== null));
   });
 
   it('snabbspel ger inte en IP fler platser vid samma bord än seatsPerIp', async () => {
     const { url } = await start({ limits: { seatsPerIp: 1 } });
-    const a = await quickPlay(url, 'gnav', { createSocket });
-    const b = await quickPlay(url, 'gnav', { createSocket });
+    const a = await quickPlay(url, 'enkortskille', { createSocket });
+    const b = await quickPlay(url, 'enkortskille', { createSocket });
     expect(b.code).not.toBe(a.code);
-    const c = await quickPlay(url, 'gnav', { createSocket: from('192.0.2.5') });
+    const c = await quickPlay(url, 'enkortskille', { createSocket: from('192.0.2.5') });
     expect(c.code).toBe(a.code);
   });
 
@@ -413,7 +413,7 @@ describe('bordstjänsten', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kille-omstart-'));
     cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
     const first = await start({ storage: new FileStorage(dir, 20) });
-    const { code, token } = await createTable(first.url, { name: 'Anna', game: 'gnav', settings: { turnSeconds: 0, takeover: false } }, { createSocket });
+    const { code, token } = await createTable(first.url, { name: 'Anna', game: 'enkortskille', settings: { turnSeconds: 0, takeover: false } }, { createSocket });
     const anna = join(first.url, code, 'Anna', token);
     await waitFor(() => anna.client.seat.value !== null);
     anna.client.command({ type: 'addBot' });
@@ -436,7 +436,7 @@ describe('bordstjänsten', () => {
 
   it('missar inte ansluten om lyssnaren kopplas in sent', async () => {
     const { url } = await start();
-    const { code } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const { code } = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
     const conn = openTable(url, code, { createSocket });
     cleanups.push(() => conn.close());
     await new Promise((r) => setTimeout(r, 200));
@@ -451,7 +451,7 @@ describe('listan över öppna bord', () => {
     const clock = fakeClock();
     const { url, http } = await start({ now: clock.now });
     const a = await createTable(url, { name: 'Anna', game: 'hjarter', open: true }, { createSocket });
-    await createTable(url, { name: 'Bo', game: 'gnav' }, { createSocket });
+    await createTable(url, { name: 'Bo', game: 'enkortskille' }, { createSocket });
     const anna = join(url, a.code, 'Anna', a.token);
     await waitFor(() => anna.statuses.includes('ansluten') && !!anna.client.lobby.value);
 
@@ -468,7 +468,7 @@ describe('listan över öppna bord', () => {
     expect(JSON.stringify(list)).not.toMatch(/Anna|Bo|token/);
 
     // Ett nytt öppet bord syns först när sekunden har gått.
-    const c = await createTable(url, { name: 'Cia', game: 'gnav', open: true }, { createSocket });
+    const c = await createTable(url, { name: 'Cia', game: 'enkortskille', open: true }, { createSocket });
     const cia = join(url, c.code, 'Cia', c.token);
     await waitFor(() => !!cia.client.lobby.value);
     expect((await (await get()).json()).lobby).toHaveLength(1);
@@ -481,7 +481,7 @@ describe('listan över öppna bord', () => {
 
   it('vid öppna bord får alla ett slumpat namn i stället för sitt eget', async () => {
     const { url } = await start();
-    const t = await createTable(url, { name: 'Anna Andersson', game: 'gnav', open: true }, { createSocket });
+    const t = await createTable(url, { name: 'Anna Andersson', game: 'enkortskille', open: true }, { createSocket });
     const anna = join(url, t.code, 'Anna Andersson', t.token);
     const bo = join(url, t.code, 'Bo med fult namn');
     await waitFor(() => (bo.client.lobby.value?.seats.length ?? 0) === 2 && (anna.client.lobby.value?.seats.length ?? 0) === 2);
@@ -499,15 +499,15 @@ describe('listan över öppna bord', () => {
     expect(
       parseListing({
         lobby: [
-          { code: 'ABC123', game: 'gnav', players: 2, max: 10, turnSeconds: 30, customRules: true, extra: 1 },
-          { code: '<script>', game: 'gnav', players: 1, max: 10, turnSeconds: 30 },
+          { code: 'ABC123', game: 'enkortskille', players: 2, max: 10, turnSeconds: 30, customRules: true, extra: 1 },
+          { code: '<script>', game: 'enkortskille', players: 1, max: 10, turnSeconds: 30 },
           { code: 'ABC124', game: 'poker', players: 1, max: 10, turnSeconds: 30 },
         ],
         pagar: [{ code: 'XYZ789', game: 'hjarter', players: 4, humans: 2 }, { code: 'XYZ780', game: 'hjarter', players: -1, humans: 0 }],
         antal: { hjarter: 1, poker: 3, gnav: 'många' },
       }),
     ).toEqual({
-      lobby: [{ code: 'ABC123', game: 'gnav', players: 2, max: 10, turnSeconds: 30, quick: false, customRules: true }],
+      lobby: [{ code: 'ABC123', game: 'enkortskille', players: 2, max: 10, turnSeconds: 30, quick: false, customRules: true }],
       pagar: [{ code: 'XYZ789', game: 'hjarter', players: 4, humans: 2 }],
       antal: { hjarter: 1 },
     });
@@ -518,7 +518,7 @@ describe('snabbspel', () => {
   it('tre spelare hamnar vid samma bord, ser nedräkningen och spelar med botar', async () => {
     const clock = fakeClock();
     const { url, server } = await start({ now: clock.now });
-    const seats = await Promise.all([0, 1, 2].map(() => quickPlay(url, 'gnav', { createSocket })));
+    const seats = await Promise.all([0, 1, 2].map(() => quickPlay(url, 'enkortskille', { createSocket })));
     expect(new Set(seats.map((s) => s.code)).size).toBe(1);
     const players = seats.map((s, i) => join(url, s.code, `Spelare ${i}`, s.token));
     await waitFor(() => players.every((p) => p.client.lobby.value?.seats.length === 3 && p.client.seat.value !== null));
@@ -535,7 +535,7 @@ describe('snabbspel', () => {
   it('har en gräns per IP och avvisar okända spel', async () => {
     const { url } = await start({ limits: { quickPerHour: 1 } });
     await expect(quickPlay(url, 'poker' as never, { createSocket })).rejects.toThrow('Okänt spel.');
-    await expect(quickPlay(url, 'gnav', { createSocket })).rejects.toThrow('Du har startat många snabbspel. Vänta en stund.');
+    await expect(quickPlay(url, 'enkortskille', { createSocket })).rejects.toThrow('Du har startat många snabbspel. Vänta en stund.');
   });
 });
 

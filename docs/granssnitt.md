@@ -74,7 +74,7 @@ just nu. Vid ett bord finns dessutom:
 
 [`GameTable.tsx`](../src/ui/GameTable.tsx) väljer bord efter spel och lägger regelpanelen bredvid.
 
-**Enkortskille och Gnav** ([`Table.tsx`](../src/ui/Table.tsx))
+**Enkortskille** ([`Table.tsx`](../src/ui/Table.tsx))
 
 - Motspelarna överst med namn, liv och kort. Märken: Giv, Granne (ockra ram), Ute, Bot, AI och
   "känt" när du vet vilket kort någon har.
@@ -82,17 +82,32 @@ just nu. Vid ett bord finns dessutom:
   **Byt med <namn>** (fylld ockra). Given får **Byt med leken**.
 - Diskreta animationer för kortvändning och byte. `prefers-reduced-motion` stänger av dem.
 
-**Femkortskille, Krypkille, Hjärter och Plump** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
+**Hjärter och Plump** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
 
-- Motspelarna med marker, liv eller poäng, antal kort och stick.
+- Motspelarna med poäng, antal kort och stick.
 - Sticket i mitten (eller förra sticket, nedtonat, tills nästa kort spelas).
 - Handen: tryck en gång för att välja ett kort och en gång till (eller på knappen) för att spela.
   Kort som inte får spelas är nedtonade.
-- Femkortskille: Knacka, Avvakta och Passa.
 - Hjärter: välj tre kort och tryck **Ge tre kort till <namn>**. Korten du fick är markerade "ny"
   under första sticket. Efter given visas poängen och ställningen.
 - Plump: buden och poängen vid varje namn. Budgivningen visar knappar 0 till antalet stick, där
   budet som skulle få det att gå jämnt ut är avstängt. Raden under sticket visar summan av buden och trumf.
+
+**Vändåtta** ([`VandattaTable.tsx`](../src/ui/VandattaTable.tsx))
+
+- Motspelarna med straffpoäng och antal kort; märket "Sista kortet" när någon har ett kort kvar.
+- Leken (tryck för att dra) och kasthögen med färgen som gäller.
+- Handen: kort som passar är upplysta. Väljer man en åtta visas fyra färgknappar. Knapparna
+  **Dra ett kort** och **Passa** visas när de går att använda.
+
+**Chicago** ([`ChicagoTable.tsx`](../src/ui/ChicagoTable.tsx))
+
+- Motspelarna med poäng och hur många kort de bytte (under sticken: antal stick). Märket "Byter
+  inte" för den som har 46 poäng eller mer.
+- Byte: tryck på korten som ska bytas och sedan **Byt N kort** (eller **Behåll alla kort**).
+  Under handen står vilken pokerhand man har.
+- Chicago-frågan med **Nej** och **Chicago!**, sedan sticken som i de andra stickspelen.
+- Givens poäng listas under bordet. Efter given visas allas händer.
 
 **Pass-and-play** visar "Lämna över till <namn>" mellan turerna, så att ingen ser någon annans kort.
 
@@ -116,9 +131,9 @@ just nu. Vid ett bord finns dessutom:
 
 [`Deck.tsx`](../src/ui/Deck.tsx) och [`deckText.ts`](../src/ui/deckText.ts) har tre flikar:
 
-- **Killeleken** och **Gnavleken:** högst först, med en beskrivning per klätt kort och vad det gör
+- **Killeleken:** högst först, med en beskrivning per klätt kort och vad det gör
   i spelet. Texten om vad kortet gör hämtas från reglerna. Sifferkorten visas i en grupp.
-- **Vanlig kortlek** (Hjärter): spader dam och klöver 2 för sig, sedan en rad per färg (13 kort)
+- **Vanlig kortlek** (Vändåtta, Chicago, Hjärter och Plump): spader dam och klöver 2 för sig, sedan en rad per färg (13 kort)
   med vad färgen betyder i Hjärter.
 
 **Från 1024 px bredd** använder sidan hela fönstrets bredd: enstaka kort i ett rutnät med flera
@@ -173,13 +188,13 @@ Alla ljud skapas med Web Audio i [`sound.ts`](../src/ui/sound.ts); det finns ing
 | Ljud | När |
 |---|---|
 | `swap` | Byte med grannen (och när ett kort säger "förbi") |
-| `deck` | Given byter med leken eller drar om (Gnav) |
-| `knock` | Ett kort vägrar, stoppar, hugger eller tar tillbaka bytena; knackning i Femkortskille |
-| `reveal` | Korten visas i slutet av rundan (Enkortskille, Gnav) |
+| `deck` | Given byter med leken |
+| `knock` | Ett kort vägrar, stoppar, hugger eller tar tillbaka bytena; någon ropar Chicago |
+| `reveal` | Korten visas i slutet av rundan (Enkortskille); pokerpoäng i Chicago |
 | `play` | Ett kort spelas i sticket |
 | `trick` | Någon tar ett stick |
-| `pass` | Passa eller avvakta (Femkortskille) |
-| `deal` | Extrakort i Femkortskille, korten byts i Hjärter |
+| `pass` | Ett bud i Plump, ett pass i Vändåtta |
+| `deal` | Korten byts i Hjärter och Chicago, ett kort dras i Vändåtta |
 | `out` | Någon åker ut |
 | `win` | Någon vinner partiet |
 

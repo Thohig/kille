@@ -11,7 +11,7 @@ interface Props {
 
 /** Regelinställningar för valt spel. Utan onChange visas de bara. */
 export function RulesFor({ game, rules, onChange }: Props) {
-  if (game === 'enkortskille' || game === 'gnav') {
+  if (game === 'enkortskille') {
     return <RulesEditor rules={rules as Rules} onChange={onChange as never} />;
   }
   return <TrickRulesEditor game={game} rules={rules as Record<string, unknown>} onChange={onChange} />;

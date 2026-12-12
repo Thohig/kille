@@ -3,6 +3,8 @@ import type { Rules as KilleRules, SwapReaction } from '../engine/rules';
 import type { GameId } from '../games';
 import type { Rules as HjarterRules } from '../games/hjarter';
 import type { Rules as PlumpRules } from '../games/plump';
+import type { Rules as VandattaRules } from '../games/vandatta';
+import type { Rules as ChicagoRules } from '../games/chicago';
 import { t } from '../i18n';
 
 /** Ett avsnitt i regelpanelen. */
@@ -36,8 +38,7 @@ function lives(n: number): string {
   return n === 1 ? t('1 liv') : t('{n} liv', { n });
 }
 
-function killeDoc(game: 'enkortskille' | 'gnav', r: KilleRules): RulesDoc {
-  const gnav = game === 'gnav';
+function killeDoc(r: KilleRules): RulesDoc {
   const reactions = (Object.entries(r.swapReactions) as [CardKind, SwapReaction][])
     .filter(([, v]) => v)
     .map(([k, v]) => `${kindName(k)}: ${REACTION_TEXT[v]}`);
@@ -61,9 +62,7 @@ function killeDoc(game: 'enkortskille' | 'gnav', r: KilleRules): RulesDoc {
   }
 
   return {
-    intro: gnav
-      ? t('Gnav är den norsk-danska släktingen till Kille. Alla har ett dolt kort och försöker slippa sitta med det lägsta.')
-      : t('Alla har ett dolt kort. Behåll det eller byt med grannen – den som har lägst kort när korten visas förlorar ett liv.'),
+    intro: t('Alla har ett dolt kort. Behåll det eller byt med grannen – den som har lägst kort när korten visas förlorar ett liv.'),
     sections: [
       {
         title: t('Så går en runda till'),
@@ -102,104 +101,6 @@ function killeDoc(game: 'enkortskille' | 'gnav', r: KilleRules): RulesDoc {
       },
     ],
     ranking: ranking(r.deck),
-  };
-}
-
-interface FemkortRules {
-  startingChips: number;
-  ante: number;
-  loserPaymentsTo: 'winner' | 'nextPot';
-}
-
-function femkortDoc(r: FemkortRules): RulesDoc {
-  return {
-    intro: t('Ett stickspel om marker. Bara den som vågar knacka kan vinna potten – men den som knackar och förlorar får betala.'),
-    sections: [
-      {
-        title: t('Så går en giv till'),
-        ordered: true,
-        items: [
-          t('Insats: alla lägger {ante} marker i potten och får tre kort.', { ante: r.ante }),
-          t('Knacka, avvakta eller passa: med början till vänster om given väljer var och en. Knacka betyder att du vill spela om potten. Passa betyder att du lägger dig för den här given.'),
-          t('Avvakta: du får vänta och se, men bara så länge ingen har knackat. Knackar någon senare får de som avvaktat välja igen: knacka eller passa.'),
-          t('Fler kort: de som knackat får två kort till, så att de har fem.'),
-          t('Stick: de som knackat spelar fem stick. Den som tar ett stick spelar ut i nästa.'),
-          t('Sista sticket: den som tar det femte sticket vinner potten.'),
-        ],
-      },
-      {
-        title: t('Att spela ett stick'),
-        items: [
-          t('Ta över: du måste lägga ett kort som är lika högt eller högre än det som leder sticket, om du har ett.'),
-          t('Kan du inte ta över: då får du lägga vilket kort du vill.'),
-          t('Lika höga kort: det senast spelade vinner sticket.'),
-          t('I handen: kort du inte får spela är nedtonade. Tryck en gång för att välja ett kort och en gång till för att spela det.'),
-        ],
-      },
-      {
-        title: t('Potten och betalning'),
-        items: [
-          t('Ingen knackar: given räknas inte och potten står kvar till nästa giv.'),
-          t('Bara en knackar: hen vinner potten direkt, utan stickspel.'),
-          r.loserPaymentsTo === 'winner'
-            ? t('Förlorare: varje knackare som inte tog sista sticket betalar lika mycket som potten innehöll (högst vad hen har) till vinnaren.')
-            : t('Förlorare: varje knackare som inte tog sista sticket betalar lika mycket som potten innehöll (högst vad hen har) till nästa pott.'),
-        ],
-      },
-      {
-        title: t('Husregler i det här partiet'),
-        items: [
-          t('Marker: alla börjar med {chips}.', { chips: r.startingChips }),
-          t('Insats: {ante} per giv.', { ante: r.ante }),
-          t('Ute: den som har slut på marker är ute. Den som är kvar sist vinner.'),
-        ],
-      },
-    ],
-    ranking: ranking('kille'),
-  };
-}
-
-interface KrypRules {
-  startingLives: number;
-  mustHead: boolean;
-}
-
-function krypDoc(r: KrypRules): RulesDoc {
-  return {
-    intro: t('Ett stickspel där man vill bli av med sina höga kort i tid. Den som sitter med högst kort i sista sticket förlorar.'),
-    sections: [
-      {
-        title: t('Så går en giv till'),
-        ordered: true,
-        items: [
-          t('Utdelning: hela leken delas ut jämnt. Kort som blir över läggs dolda åt sidan.'),
-          t('Första sticket: spelaren till vänster om given spelar ut.'),
-          t('Stick: var och en lägger ett kort. Högst kort tar sticket och spelar ut i nästa.'),
-          t('Sista sticket: när alla har ett kort kvar spelas det sista sticket. Den som lägger högst kort där förlorar ett liv.'),
-        ],
-      },
-      {
-        title: t('Att spela ett stick'),
-        items: [
-          t('Ta över: lägg ett kort som är lika högt eller högre än det som leder sticket.'),
-          r.mustHead
-            ? t('Krypa: bara om du inte kan ta över får du krypa, det vill säga lägga ditt lägsta kort.')
-            : t('Krypa: i stället för att ta över får du alltid krypa, det vill säga lägga ditt lägsta kort.'),
-          t('Lika höga kort: det senast spelade vinner sticket.'),
-          t('I handen: kort du inte får spela är nedtonade. Tryck en gång för att välja ett kort och en gång till för att spela det.'),
-        ],
-      },
-      {
-        title: t('Husregler i det här partiet'),
-        items: [
-          t('Liv: alla börjar med {lives}. Den som når 0 liv är ute.', { lives: lives(r.startingLives) }),
-          t('Lika högst i sista sticket: alla som har det högsta kortet förlorar ett liv.'),
-          t('Alla skulle åka ut: då räknas given inte.'),
-          t('Den som är kvar sist vinner.'),
-        ],
-      },
-    ],
-    ranking: ranking('kille'),
   };
 }
 
@@ -285,18 +186,93 @@ function plumpDoc(r: PlumpRules): RulesDoc {
   };
 }
 
+const FRENCH_RANKING = [t('Ess'), t('Kung'), t('Dam'), t('Knekt'), '10', '9', '8', '7', '6', '5', '4', '3', '2'];
+
+function vandattaDoc(r: VandattaRules): RulesDoc {
+  return {
+    intro: t('Lägg kort i samma färg eller valör som det översta i högen. Åttan får läggas när som helst och byter färg. Den som först blir av med sina kort vinner given.'),
+    sections: [
+      {
+        title: t('Så går en giv till'),
+        ordered: true,
+        items: [
+          t('Utdelning: alla får {n} kort (färre om leken inte räcker). Nästa kort vänds upp och börjar kasthögen. Är det en åtta stoppas den tillbaka i leken.', { n: r.handSize }),
+          t('Din tur: lägg ett kort i samma färg eller valör som det översta i kasthögen. Spelaren till vänster om given börjar.'),
+          t('Åttan: får läggas på vad som helst. Den som lägger den väljer vilken färg som ska gälla.'),
+          t('Dra: kan eller vill du inte lägga drar du ett kort ur leken, högst {n} på samma tur. Passar det dragna kortet får du lägga det.', { n: r.maxDraws }),
+          t('Passa: har du dragit så många kort du får, eller är leken slut, passar du.'),
+          t('Slut på leken: då blandas kasthögen, utom det översta kortet, till en ny lek.'),
+          t('Given är slut: när någon har lagt sitt sista kort. Kan ingen lägga eller dra slutar given ändå.'),
+        ],
+      },
+      {
+        title: t('Straffpoäng'),
+        items: [
+          t('Kort kvar på hand: de andra får straffpoäng för korten de har kvar.'),
+          t('Åtta: 50 poäng.'),
+          t('Kung, dam och knekt: 10 poäng.'),
+          t('Ess: 1 poäng. Övriga kort: valören.'),
+          t('Slut: när någon når {score} straffpoäng slutar partiet. Den med lägst poäng vinner.', { score: r.endScore }),
+        ],
+      },
+    ],
+    ranking: FRENCH_RANKING,
+  };
+}
+
+function chicagoDoc(r: ChicagoRules): RulesDoc {
+  return {
+    intro: t('Poker och stick med vanlig kortlek. Byt kort för att få poänghänder, och spara ett högt kort till sista sticket. Först till {score} poäng vinner.', { score: r.targetScore }),
+    sections: [
+      {
+        title: t('Så går en giv till'),
+        ordered: true,
+        items: [
+          t('Utdelning: alla får fem kort.'),
+          t('Byte: med början till vänster om given lägger var och en bort hur många kort hen vill och får lika många nya. Man får också behålla alla.'),
+          t('Pokerpoäng: efter första och andra bytet får den med bäst pokerhand poäng. Är de bästa händerna exakt lika får ingen poäng.'),
+          t('Tredje bytet: efter det blir det inga pokerpoäng direkt, utan stickspel.'),
+          r.chicago
+            ? t('Chicago: före stickspelet får var och en ropa Chicago. Den som ropar spelar ut och måste ta alla fem stick.')
+            : t('Chicago: får inte ropas (husregel).'),
+          t('Stick: spelaren till vänster om given spelar ut. Man måste bekänna färg om man kan. Högst kort i utspelad färg tar sticket och spelar ut i nästa.'),
+          t('Efter stickspelet: den som tar sista sticket får 5 poäng. Sedan visas alla händer och den med bäst pokerhand får poäng igen.'),
+        ],
+      },
+      {
+        title: t('Pokerpoäng'),
+        items: [
+          t('Par: 1. Två par: 2. Triss: 3.'),
+          t('Stege: 4. Ess kan vara lägst, som i ess–5.'),
+          t('Färg: 5. Kåk: 6. Fyrtal: 7.'),
+          t('Färgstege: 8. Royal straight flush: 52.'),
+        ],
+      },
+      {
+        title: t('Husregler i det här partiet'),
+        items: [
+          t('Slut: när någon når {score} poäng slutar partiet. Den med flest poäng vinner.', { score: r.targetScore }),
+          r.chicago ? t('Chicago: alla fem stick ger 15 poäng, annars −15. Då ges inga poäng för sista sticket.') : t('Chicago: av.'),
+          r.lockAt46 ? t('46 poäng: den som har 46 poäng eller mer får inte byta kort.') : t('46 poäng: alla får byta kort (husregel).'),
+        ],
+      },
+    ],
+    ranking: FRENCH_RANKING,
+  };
+}
+
 export function rulesDoc(game: GameId, rules: unknown): RulesDoc {
   switch (game) {
-    case 'femkortskille':
-      return femkortDoc(rules as FemkortRules);
-    case 'krypkille':
-      return krypDoc(rules as KrypRules);
+    case 'vandatta':
+      return vandattaDoc(rules as VandattaRules);
+    case 'chicago':
+      return chicagoDoc(rules as ChicagoRules);
     case 'hjarter':
       return hjarterDoc(rules as HjarterRules);
     case 'plump':
       return plumpDoc(rules as PlumpRules);
     default:
-      return killeDoc(game, rules as KilleRules);
+      return killeDoc(rules as KilleRules);
   }
 }
 

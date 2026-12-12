@@ -1,6 +1,6 @@
 import { chooseAction } from '../bots/bot';
 import { applyAction, createGame, currentPlayer, legalActions, viewFor } from '../engine/game';
-import { DEFAULT_RULES, GNAV_RULES, withDefaults, type Rules } from '../engine/rules';
+import { DEFAULT_RULES, withDefaults, type Rules } from '../engine/rules';
 import type { GameState, PlayerAction, PlayerView } from '../engine/types';
 import { t } from '../i18n';
 import type { GameDef } from './types';
@@ -27,10 +27,4 @@ export const enkortskille = def(DEFAULT_RULES, {
   id: 'enkortskille',
   name: 'Enkortskille',
   description: t('Ett kort var. Behåll eller byt – lägst kort förlorar ett liv.'),
-});
-
-export const gnav = def(GNAV_RULES, {
-  id: 'gnav',
-  name: 'Gnav',
-  description: t('Norsk-dansk släkting med Gjøk, Dragon, Katt och Narr.'),
 });

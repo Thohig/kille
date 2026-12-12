@@ -36,7 +36,6 @@ const ABOUT: Partial<Record<CardKind, string>> = {
   narr: t('Narren. Gnavlekens lägsta kort – men den drar med sig andra i fallet.'),
 };
 
-export const TRICK_NOTE = t('I Femkortskille och Krypkille räknas bara rangen: högre kort tar sticket, och vid lika vinner det senast spelade.');
 
 function effectsFor(deck: DeckId, kind: CardKind): string[] {
   const rules: Rules = deck === 'gnav' ? GNAV_RULES : DEFAULT_RULES;

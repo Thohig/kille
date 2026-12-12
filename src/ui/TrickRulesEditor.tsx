@@ -8,12 +8,17 @@ const NUMBER_FIELDS: Record<string, { label: string; min: number; max: number; s
   ante: { label: t('Insats per giv'), min: 1, max: 10 },
   endScore: { label: t('Partiet slutar vid poäng'), min: 25, max: 200, step: 25 },
   startCards: { label: t('Kort i första given'), min: 1, max: 13 },
+  handSize: { label: t('Kort per spelare'), min: 3, max: 10 },
+  maxDraws: { label: t('Kort man får dra per tur'), min: 1, max: 10 },
+  targetScore: { label: t('Partiet slutar vid poäng'), min: 12, max: 200, step: 4 },
 };
 const BOOL_FIELDS: Record<string, string> = {
   mustHead: t('Måste ta över sticket om man kan (annars får man krypa)'),
   passing: t('Ge tre kort före varje giv (vänster, höger, mitt emot, ingen)'),
   noEvenBids: t('Det får inte gå jämnt ut (den som bjuder sist får inte göra summan lika med antalet stick)'),
   trump: t('Spela med trumf (kortet efter utdelningen vänds)'),
+  chicago: t('Chicago: den som ropar och tar alla fem stick får 15 poäng (annars −15)'),
+  lockAt46: t('Den som har 46 poäng eller mer får inte byta kort'),
 };
 const SELECT_FIELDS: Record<string, { label: string; options: { value: string; label: string }[] }> = {
   order: {

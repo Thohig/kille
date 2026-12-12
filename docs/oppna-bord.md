@@ -45,7 +45,7 @@ Inget nytt i själva spelet: ett öppet bord är ett vanligt bord med en flagga.
   tid per drag och om husreglerna avviker från standard. Ett klick öppnar `#bord=KOD` och man får
   en plats som vanligt.
 - **Platsgräns per spel.** Ett öppet bord tar emot högst spelets `maxPlayers` (Hjärter 4,
-  Krypkille 7 …), inte 10. Kommer man när det är fullt blir man åskådare. Gränsen följer
+  Vändåtta 6 …), inte 10. Kommer man när det är fullt blir man åskådare. Gränsen följer
   flaggan `open` i `GameHost` (`maxSeats`); privata bord och rum behåller 10 som idag.
 - **Värden** av ett öppet bord kan göra allt som idag, också ta bort en spelare i lobbyn. Byter
   värden spel ändras platsgränsen; platser över gränsen tas inte bort, men bordet listas inte
@@ -74,8 +74,8 @@ Inget nytt i själva spelet: ett öppet bord är ett vanligt bord med en flagga.
 4. **Start.** Partiet startar när **över hälften** av de anslutna människorna är redo. En ensam
    spelare startar alltså direkt, och två måste båda vara redo. Antalet botar är **medianen** av
    rösterna (den lägre vid jämnt antal), rättad så att människor och botar blir minst spelets
-   `minPlayers` och högst spelets **snabbspelsstorlek**: Enkortskille 5, Gnav 5, Femkortskille 4,
-   Krypkille 4, Hjärter 4, Plump 4. Medianen är ett antal som en majoritet kan godta, och en
+   `minPlayers` och högst spelets **snabbspelsstorlek**: Enkortskille 5, Vändåtta 4, Chicago 4,
+   Hjärter 4, Plump 4. Medianen är ett antal som en majoritet kan godta, och en
    enda röst kan inte dra den långt.
 5. **Reservklocka.** När första människan sätter sig startar en klocka på 2 minuter, som alla ser.
    Är den ute startar partiet ändå, med det antal botar som rösterna ger. Så fastnar ingen vid ett
@@ -127,7 +127,7 @@ och fritext i namn är det enda någon kan skriva till andra.
 **Startsidan** får en ny del, **Spela med andra**, som bara visas när servern svarar:
 
 - **Snabbspel**: en knapp och en spelväljare som minns senaste spelet. Under knappen
-  "3 bord pågår i Gnav just nu".
+  "3 bord pågår i Vändåtta just nu".
 - **Öppna bord**: listan med lediga platser, högst 20 rader, uppdateras var 5:e sekund medan
   startsidan är öppen.
 - **Pågår just nu**: partier att titta på, högst 10 rader.
@@ -147,9 +147,9 @@ ingen värdpanel (bara Lämna bordet).
 
 ```json
 {
-  "lobby": [{ "code": "K7PQ2M", "game": "gnav", "players": 2, "max": 10, "turnSeconds": 30, "quick": false, "customRules": true }],
+  "lobby": [{ "code": "K7PQ2M", "game": "vandatta", "players": 2, "max": 10, "turnSeconds": 30, "quick": false, "customRules": true }],
   "pagar": [{ "code": "X2H2TH", "game": "hjarter", "players": 4, "humans": 2 }],
-  "antal": { "gnav": 3, "hjarter": 1 }
+  "antal": { "vandatta": 3, "hjarter": 1 }
 }
 ```
 

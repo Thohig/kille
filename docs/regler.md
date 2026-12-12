@@ -37,46 +37,52 @@ partiets inställningar, visas i regelpanelen under spelet (knappen **?**).
 Värden, botarna, rummen, timern och AI-övertagandet fungerar likadant för alla spel.
 Standardvärdena nedan är bekräftade och kan ändras under Husregler före partiet.
 
-## Gnav (Norge och Danmark)
+## Vändåtta (vanlig kortlek)
 
-Samma spel som Enkortskille, men med Gnavs lek: Gjøk, Dragon, Katt, Hest, Hus, 12 … 0, Potte,
-Ugle och Narr (högst till lägst). Regler i [`src/engine/rules.ts`](../src/engine/rules.ts) (`GNAV_RULES`):
+2–6 spelare. Regler i [`src/games/vandatta/`](../src/games/vandatta/):
 
-| Kort | Vid bytesförsök |
-|---|---|
-| Gjøk | Stopp – rundan avbryts och korten visas |
-| Dragon | Hugg – frågaren förlorar ett liv |
-| Katt | Mjau – alla byten i rundan går tillbaka och frågaren förlorar ett liv |
-| Hest, Hus | Förbi – frågaren byter med nästa spelare i stället |
-
-- **Narr** visas direkt när den delas ut. Har Narren lägst kort förlorar även den/de med näst lägst.
-- Given som drar **Hest** eller **Hus** ur leken drar igen.
-
-## Femkortskille (stickspel om marker)
-
-3–8 spelare, 20 marker var och insats 1 per giv. Alla får tre kort och väljer i tur och ordning
-att **knacka**, **avvakta** eller **passa**. De som knackar får två kort till och spelar fem stick;
-man måste ta över sticket om man kan, och lika högt tar över. Den som tar sista sticket vinner
-potten. Regler i [`src/games/femkortskille/`](../src/games/femkortskille/):
+- **Giv:** alla får 7 kort (färre om det skulle bli mindre än sju kort kvar i leken). Nästa kort
+  vänds upp och börjar kasthögen; är det en åtta stoppas den tillbaka mitt i leken.
+- **Tur:** spelaren till vänster om given börjar. Man lägger ett kort i samma färg eller valör som
+  det översta i kasthögen. En **åtta** får läggas på vad som helst, och den som lägger den väljer
+  färg.
+- **Dra:** kan eller vill man inte lägga drar man ett kort ur leken, högst 3 per tur. Passar
+  kortet får man lägga det. Efter tre dragna kort (eller när inget finns att dra) passar man.
+- **Slut på leken:** kasthögen utom det översta kortet blandas till en ny lek.
+- **Givens slut:** den som först lägger sitt sista kort vinner given. Kan ingen lägga eller dra
+  (alla passar i rad utan att någon drar) slutar given ändå.
+- **Straffpoäng** för korten man har kvar: åtta 50, kung, dam och knekt 10, ess 1, övriga
+  valören. Partiet slutar när någon når 100; lägst poäng vinner.
 
 | Regel | Standard |
 |---|---|
-| Ingen knackar | Given är ogiltig, potten står kvar |
-| En enda knackar | Vinner potten direkt |
-| Förlorande knackare | Betalar pottens storlek (högst vad hen har) |
-| Förlorarnas betalning | Till vinnaren (kan ändras till nästa pott) |
+| Kort per spelare | 7 |
+| Kort man får dra per tur | 3 |
+| Partiet slutar vid | 100 straffpoäng |
 
-## Krypkille (stickspel om liv)
+## Chicago (vanlig kortlek)
 
-3–7 spelare. Hela leken delas ut. Man spelar stick: antingen tar man över med ett lika högt eller
-högre kort, eller så "kryper" man med sitt lägsta. Den som har högst kort i **sista sticket**
-förlorar ett liv. Regler i [`src/games/krypkille/`](../src/games/krypkille/):
+2–8 spelare. Regler i [`src/games/chicago/`](../src/games/chicago/):
+
+- **Giv:** alla får 5 kort. Given har tre **byten**: med början till vänster om given lägger var
+  och en bort 0–5 kort och får lika många nya. Räcker inte leken blandas de bortlagda korten in.
+- **Pokerpoäng** efter första och andra bytet: den med bäst pokerhand får poäng. Par 1, två par
+  2, triss 3, stege 4 (ess kan vara lägst), färg 5, kåk 6, fyrtal 7, färgstege 8 och royal
+  straight flush 52. Exakt lika bästa händer, eller ingen med par eller bättre, ger ingen poäng.
+- **Chicago:** efter tredje bytet får var och en i tur och ordning ropa Chicago. Den som ropar
+  spelar ut och måste ta alla fem stick: +15 om det lyckas, −15 annars.
+- **Stick:** spelaren till vänster om given spelar ut (eller den som ropade Chicago). Man måste
+  bekänna färg; högst kort i utspelad färg tar sticket. Ingen trumf.
+- **Efter sticken:** den som tar sista sticket får 5 poäng (inte när någon har ropat Chicago).
+  Sedan visas alla händer och pokerpoängen delas ut en tredje gång.
+- **46 poäng:** den som har 46 poäng eller mer får inte byta kort.
+- **Slut:** så fort någon når 52 poäng slutar partiet. Flest poäng vinner; lika ger ingen vinnare.
 
 | Regel | Standard |
 |---|---|
-| Liv | 1 |
-| Måste ta över om man kan | Nej |
-| Första utspel | Spelaren efter given |
+| Partiet slutar vid | 52 poäng |
+| Chicago får ropas | Ja |
+| Inga byten från 46 poäng | Ja |
 
 ## Hjärter (vanlig kortlek)
 
@@ -164,9 +170,9 @@ variant, så det får vänta tills det finns en säker regelbeskrivning.
 
 ## Gemensamt för alla spel
 
-- **Kortleken.** Enkortskille, Femkortskille och Krypkille använder killeleken. Gnav har en egen
-  lek med samma uppbyggnad (21 sorter, två av varje). Hjärter använder en vanlig kortlek med 52
-  kort. Rangen är ett index och hålls skild från hur kortet ser ut och från eventuella poäng.
+- **Kortleken.** Enkortskille använder killeleken. Vändåtta, Chicago, Hjärter och Plump använder
+  en vanlig kortlek med 52 kort. Rangen är ett index och hålls skild från hur kortet ser ut och
+  från eventuella poäng.
 - **Hörnet på killekorten** visar en förkortning för klädda kort: K, G, H, Gr, Kv och V, och 0
-  för Krans, Potta och Blare. Gnav: G, D, K, He, Hu, P, U och N. Bekräftat 2026-12-11.
+  för Krans, Potta och Blare. Bekräftat 2026-12-11.
 - **Tid per drag och AI-övertagande** beskrivs i [arkitektur.md](arkitektur.md#timer-och-ai).

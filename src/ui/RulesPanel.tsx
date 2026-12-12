@@ -58,8 +58,8 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
   const open = rulesOpen.value;
   const closeRef = useRef<HTMLButtonElement>(null);
   const doc = rulesDoc(game, rules);
-  const trick = game === 'femkortskille' || game === 'krypkille' || game === 'hjarter' || game === 'plump';
-  const terms = GENERAL_TERMS.filter((term) => !(trick && term === NEIGHBOUR_TERM));
+  const kille = game === 'enkortskille';
+  const terms = GENERAL_TERMS.filter((term) => kille || term !== NEIGHBOUR_TERM);
 
   useEffect(() => {
     if (!open) return;
@@ -97,7 +97,7 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
         })}
         <section>
           <h3>{t('Kortens rang')}</h3>
-          <p class="dampad liten">{t('Högst till vänster, lägst till höger. Det finns två av varje.')}</p>
+          <p class="dampad liten">{kille ? t('Högst till vänster, lägst till höger. Det finns två av varje.') : t('Högst till vänster, lägst till höger.')}</p>
           <ol class="rang-lista">
             {doc.ranking.map((n) => (
               <li key={n}>{n}</li>

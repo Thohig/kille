@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameEvent } from '../engine/types';
-import type { GameEvent as FemkortEvent } from '../games/femkortskille';
-import type { GameEvent as KrypEvent } from '../games/krypkille';
+import type { GameEvent as ChicagoEvent } from '../games/chicago';
 import type { GameEvent as HjEvent } from '../games/hjarter';
 import type { GameEvent as PlumpEvent } from '../games/plump';
+import type { GameEvent as VandattaEvent } from '../games/vandatta';
 import { newEvents } from './newEvents';
 import { play, SOUND_LENGTH, type SoundName } from './sound';
 
@@ -28,7 +28,7 @@ function useLogSounds<E extends AnyEvent>(log: E[], pick: (fresh: E[]) => SoundN
   }, [log]);
 }
 
-/** Enkortskille och Gnav: byten, drag ur leken och kort som reagerar. */
+/** Enkortskille: byten, drag ur leken och kort som reagerar. */
 export function useSwapSounds(log: GameEvent[]): void {
   useLogSounds(log, (fresh) => {
     const out: SoundName[] = [];
@@ -44,21 +44,23 @@ export function useSwapSounds(log: GameEvent[]): void {
   });
 }
 
-/** Stickspelen: utspel, vunna stick och (i Femkortskille) knacka, avvakta och passa. */
-export function useTrickSounds(log: (FemkortEvent | KrypEvent | HjEvent | PlumpEvent)[]): void {
+type CardEvent = HjEvent | PlumpEvent | VandattaEvent | ChicagoEvent;
+
+/** Spelen med vanlig kortlek: utspel, vunna stick, bud, drag ur leken, byten och poäng. */
+export function useTrickSounds(log: CardEvent[]): void {
   useLogSounds(log as AnyEvent[], (fresh) => {
     const out: SoundName[] = [];
-    for (const e of fresh as (FemkortEvent | KrypEvent | HjEvent | PlumpEvent)[]) {
-      if (e.type === 'decision') out.push(e.decision === 'knock' ? 'knock' : 'pass');
-      else if (e.type === 'bid') out.push('pass');
-      else if (e.type === 'extraCards' || e.type === 'cardsPassed') out.push('deal');
+    for (const e of fresh as CardEvent[]) {
+      if (e.type === 'bid' || e.type === 'passed') out.push('pass');
+      else if (e.type === 'cardsPassed' || e.type === 'drew' || (e.type === 'exchanged' && e.count > 0)) out.push('deal');
+      else if (e.type === 'chicago') out.push('knock');
       else if (e.type === 'played') out.push('play');
       else if (e.type === 'trickWon') out.push('trick');
+      else if (e.type === 'scored' && e.scoring.points !== 0) out.push('reveal');
     }
     // Hinner man inte se dem ändå: spela högst de tre senaste dragen.
     const moves = out.slice(-3);
-    if (fresh.some((e) => e.type === 'eliminated')) moves.push('out');
-    if ((fresh as (FemkortEvent | KrypEvent | HjEvent | PlumpEvent)[]).some((e) => e.type === 'gameOver' && e.winner)) moves.push('win');
+    if ((fresh as CardEvent[]).some((e) => e.type === 'gameOver' && e.winner)) moves.push('win');
     return moves;
   });
 }

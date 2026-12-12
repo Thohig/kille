@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Card } from './Card';
-import { deckEntries, FRENCH_INTRO, frenchDeckEntries, TRICK_NOTE } from './deckText';
+import { deckEntries, FRENCH_INTRO, frenchDeckEntries } from './deckText';
 import { go, showThemePicker } from './router';
 
 /** Sidan Kortleken: alla kort från högst till lägst, med förklaringar. */
-type Tab = 'kille' | 'gnav' | 'fransk';
+type Tab = 'kille' | 'fransk';
 
 export function Deck() {
   const [deck, setDeck] = useState<Tab>('kille');
@@ -27,19 +27,13 @@ export function Deck() {
       <div class="flikar" role="group" aria-label={t('Vilken lek')}>
         <button class="flik" aria-pressed={deck === 'kille'} onClick={() => setDeck('kille')}>
           {t('Killeleken')}
-          <span class="liten dampad">Enkortskille, Femkortskille, Krypkille</span>
-        </button>
-        <button class="flik" aria-pressed={deck === 'gnav'} onClick={() => setDeck('gnav')}>
-          {t('Gnavleken')}
-          <span class="liten dampad">Gnav</span>
+          <span class="liten dampad">Enkortskille</span>
         </button>
         <button class="flik" aria-pressed={deck === 'fransk'} onClick={() => setDeck('fransk')}>
           {t('Vanlig kortlek')}
-          <span class="liten dampad">{t('Hjärter')}</span>
+          <span class="liten dampad">{t('Vändåtta, Chicago, Hjärter och Plump')}</span>
         </button>
       </div>
-
-      {deck === 'kille' && <p class="info liten">{TRICK_NOTE}</p>}
 
       <ol class="lek-forklaring" key={deck}>
         {entries.map((e) => (

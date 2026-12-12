@@ -94,7 +94,7 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
     `translateMessage`.
   - Text som används i logik (t.ex. `message.startsWith('Servern är full')`) översätts aldrig.
   - Kortnamnen i Kille- och Gnav-leken, spelarnas slumpade namn och botarnas namn är svenska även
-    på engelska. Spelnamnen också, utom Hjärter (Hearts), Harpan (Klondike), Spindelharpan (Spider)
+    på engelska. Spelnamnen också, utom Vändåtta (Crazy Eights), Hjärter (Hearts), Harpan (Klondike), Spindelharpan (Spider)
     och Pyramiden (Pyramid).
 - **Regelmotorn är ren:** inga DOM-anrop, inget nätverk, ingen `Date.now()` eller `Math.random()`.
   Slumpen kommer från seeden i statet.
@@ -109,10 +109,11 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
 ## Lägga till ett spel
 
 1. Skapa `src/games/<spel>/` med `types.ts`, `engine.ts`, `bot.ts`, `index.ts` och
-   `engine.test.ts` (Krypkille och Hjärter är bra förlagor).
+   `engine.test.ts` (Plump och Chicago är bra förlagor).
 2. Exportera ett `GameDef` från `index.ts` och lägg till det i `GAMES` och id:t i `GameId`.
-3. Välj bord: kille-spel använder `Table.tsx`, stickspel `TrickTable.tsx` (lägg till spelets
-   status, information om sticket och resultattext där).
+3. Välj bord: kille-spel använder `Table.tsx`, enkla stickspel `TrickTable.tsx` (lägg till spelets
+   status, information om sticket och resultattext där). Spel med andra moment får ett eget bord,
+   som `VandattaTable.tsx` och `ChicagoTable.tsx`, och kopplas in i `GameTable.tsx`.
 4. Lägg till regeltexter i `rulesText.ts` och fält för husreglerna i `TrickRulesEditor.tsx`.
 5. Lägg till spelets händelser i `useTrickSounds` om de ska låta.
 6. Testa: regler, poäng, partiets slut, att `viewFor` aldrig läcker och att botarnas drag alltid är
@@ -125,7 +126,10 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
   den stannar partiet tills värden öppnar rummet igen. Vid bord på servern flyttar värdskapet.
 - **Hjärter** spelas bara av fyra. Varianterna för tre och fem spelare, ruter knekt (−10) och
   "ta hem allt" som minuspoäng finns inte. Hjärter i ett rum med två flikar är inte provat.
-- **Femkortskille** har ingen variant med auktion eller poker.
+- **Vändåtta** har inga specialkort utom åttan (inga tvåor som tvingar nästa att dra, inga ess
+  som hoppar över), och man lägger ett kort åt gången.
+- **Chicago** har inte varianten där sista sticket med en tvåa ger dubbla poäng, och pokerhänderna
+  visas inte när någon får poäng efter ett byte (bara vilken sorts hand det var).
 - **Cucù** är inte med (se [regler.md](regler.md#cucù-är-inte-med)).
 - **Ljuden** är syntetiska och har bara kontrollerats tekniskt, inte lyssnats på av en människa i
   projektet.

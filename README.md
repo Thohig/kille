@@ -1,7 +1,7 @@
 # Kille
 
-Svenska Kille och dess släktingar i webbläsaren: **Enkortskille**, **Gnav**, **Femkortskille**
-och **Krypkille** med killeleken, och **Hjärter** och **Plump** med vanlig kortlek. Patienserna
+Kortspel i webbläsaren: svenska **Enkortskille** med killeleken, och **Vändåtta**, **Chicago**,
+**Hjärter** och **Plump** med vanlig kortlek. Patienserna
 **Harpan**, **Spindelharpan** och **Pyramiden** är parkerade. Startsidan har ett enda läge,
 **Snabbspel**: ett bord på servern med andra, och ett parti mot botar när servern inte svarar. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
 dessutom köras i en liten bordstjänst på en egen server.
@@ -14,9 +14,8 @@ Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
 | Spel | Spelare | I korthet |
 |---|---|---|
 | Enkortskille | 2–10 | Ett dolt kort var. Behåll eller byt med grannen; lägst kort förlorar ett liv. |
-| Gnav | 2–10 | Norsk-dansk släkting med Gjøk, Dragon, Katt och Narr. |
-| Femkortskille | 3–8 | Knacka och spela fem stick om potten; sista sticket vinner. |
-| Krypkille | 3–7 | Ta över eller krypa; högst kort i sista sticket förlorar ett liv. |
+| Vändåtta | 2–6 | Lägg samma färg eller valör; åttan byter färg. Först utan kort vinner given. |
+| Chicago | 2–8 | Tre byten med pokerpoäng, sedan fem stick där sista sticket ger 5. Först till 52. |
 | Hjärter | 4 | Undvik hjärter (1 poäng) och spader dam (13); lägst poäng vinner. |
 | Plump | 3–7 | Bjud på hur många stick du tar; precis rätt ger 10 + budet, annars plump. |
 | Harpan (parkerad) | 1 | Patiens: bygg fyra grundhögar från ess till kung. |
@@ -95,9 +94,9 @@ TURN: [docs/utveckling.md](docs/utveckling.md).
 
 ```
 src/
-  engine/   Regelmotor för Enkortskille och Gnav, kortlekarna och seedad slump
-  games/    Ett GameDef per spel: kille.ts, femkortskille/, krypkille/, hjarter/, plump/
-  bots/     Botarna för Enkortskille och Gnav
+  engine/   Regelmotor för Enkortskille, kortlekarna och seedad slump
+  games/    Ett GameDef per spel: kille.ts, vandatta/, chicago/, hjarter/, plump/
+  bots/     Botarna för Enkortskille
   net/      Värden, klienten, protokollet och transporterna: lokal, WebRTC (Trystero) och WebSocket
   themes/   Kortlekarnas utseende (används bara av ui/)
   ui/       Preact-komponenter, ljud, lagring och navigering

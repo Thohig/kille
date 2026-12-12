@@ -1,9 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { cardName, SUIT_NAME, type Card as CardT } from '../engine/cards';
-import type { View as FemkortView } from '../games/femkortskille';
 import type { View as HjView } from '../games/hjarter';
-import type { View as KrypView } from '../games/krypkille';
 import type { View as PlumpView } from '../games/plump';
 import type { ActionMsg } from '../net/protocol';
 import { arcStyle } from './arc';
@@ -13,13 +11,13 @@ import { SoundToggle } from './SoundToggle';
 import { useTrickSounds } from './useSwapSounds';
 import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import type { HostControls } from './Table';
-import { joinNames, outText } from './texts';
-import { pick, t } from '../i18n';
+import { joinNames } from './texts';
+import { t } from '../i18n';
 
-type View = FemkortView | KrypView | HjView | PlumpView;
+type View = HjView | PlumpView;
 
 interface Props {
-  game: 'femkortskille' | 'krypkille' | 'hjarter' | 'plump';
+  game: 'hjarter' | 'plump';
   view: View;
   onAct?: (action: ActionMsg) => void;
   host?: HostControls | null;
@@ -42,23 +40,19 @@ const PASS_LABEL: Record<string, string> = {
   none: t('ingen byter den här given'),
 };
 
-const DECISION_LABEL: Record<string, string> = { knock: t('Knackar'), pass: t('Passar'), check: t('Avvaktar') };
-
 function lastTrickOf(view: View): { plays: Play[]; winner: string | null } | null {
   const lt = view.lastTrick as unknown as { plays?: Play[]; cards?: Play[]; winner: string | null } | null;
   if (!lt) return null;
   return { plays: lt.plays ?? lt.cards ?? [], winner: lt.winner };
 }
 
-/** Spelbord för stickspelen Femkortskille och Krypkille. */
+/** Spelbord för stickspelen Hjärter och Plump. */
 export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, footer }: Props) {
   useTrickSounds(view.log);
   const names = new Map(view.players.map((p) => [p.id, p.name]));
   const name = (id: string) => (id === view.you ? t('Du') : (names.get(id) ?? t('Okänd')));
   const me = view.players.find((p) => p.id === view.you);
   const opponents = view.players.filter((p) => p.id !== view.you);
-  const fem = game === 'femkortskille' ? (view as FemkortView) : null;
-  const kryp = game === 'krypkille' ? (view as KrypView) : null;
   const hj = game === 'hjarter' ? (view as HjView) : null;
   const pl = game === 'plump' ? (view as PlumpView) : null;
   const bids = pl ? (pl.legalActions as { type: string; bid?: number }[]).filter((a) => a.type === 'bid').map((a) => a.bid!) : [];
@@ -71,7 +65,6 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
   const playable = new Set(
     (view.legalActions as { type: string; card?: number }[]).filter((a) => a.type === 'play').map((a) => a.card!),
   );
-  const decisions = hj || pl ? [] : (view.legalActions as { type: string }[]).filter((a) => a.type !== 'play').map((a) => a.type);
   const [selected, setSelected] = useState<number | null>(null);
   useEffect(() => setSelected(null), [view.currentPlayer, view.hand.length]);
 
@@ -86,32 +79,19 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
   else if (canPass) status = hj!.passTo ? t('Välj tre kort att ge till {name}', { name: name(hj!.passTo) }) : t('Välj tre kort');
   else if (hj?.stage === 'pass') status = t('Väntar på att alla ger sina kort…');
   else if (pl?.stage === 'bid' && myTurn) status = t('Hur många stick tar du?');
-  else if (myTurn) {
-    if (fem?.stage === 'decide') status = t('Knacka, avvakta eller passa?');
-    else if (kryp?.isFinalTrick) status = t('Sista sticket – din tur');
-    else status = t('Din tur');
-  } else if (view.currentPlayer) {
+  else if (myTurn) status = t('Din tur');
+  else if (view.currentPlayer) {
     const n = name(view.currentPlayer);
     status = waitingFor ? waitingFor(n) : t('{name} funderar…', { name: n });
   }
 
-  const trickInfo = fem
-    ? fem.stage === 'tricks'
-      ? t('Stick {n} av {total}', { n: fem.trickNumber, total: 5 })
-      : fem.stage === 'decide'
-        ? t('Knackningsrunda')
-        : ''
-    : kryp
-      ? kryp.isFinalTrick
-        ? t('Stick {n} av {total} – sista!', { n: kryp.trickNumber, total: kryp.tricksTotal })
-        : t('Stick {n} av {total}', { n: kryp.trickNumber, total: kryp.tricksTotal })
-      : hj
-        ? hj.stage === 'pass'
-          ? t('Kortbyte: {dir}', { dir: PASS_LABEL[hj.passDirection] })
-          : `${t('Stick {n} av {total}', { n: hj.trickNumber, total: hj.tricksTotal })}${hj.heartsBroken ? ` · ${t('hjärter är brutet')}` : ''}`
-        : pl
-          ? `${pl.stage === 'bid' ? t('Budgivning · {n} stick', { n: pl.tricksTotal }) : t('Stick {n} av {total}', { n: pl.trickNumber, total: pl.tricksTotal })} · ${t('bjudet {n}', { n: bidSum(pl) })} · ${pl.trump ? t('trumf {suit}', { suit: SUIT_NAME[pl.trump].toLowerCase() }) : t('utan trumf')}`
-          : '';
+  const trickInfo = hj
+    ? hj.stage === 'pass'
+      ? t('Kortbyte: {dir}', { dir: PASS_LABEL[hj.passDirection] })
+      : `${t('Stick {n} av {total}', { n: hj.trickNumber, total: hj.tricksTotal })}${hj.heartsBroken ? ` · ${t('hjärter är brutet')}` : ''}`
+    : pl
+      ? `${pl.stage === 'bid' ? t('Budgivning · {n} stick', { n: pl.tricksTotal }) : t('Stick {n} av {total}', { n: pl.trickNumber, total: pl.tricksTotal })} · ${t('bjudet {n}', { n: bidSum(pl) })} · ${pl.trump ? t('trumf {suit}', { suit: SUIT_NAME[pl.trump].toLowerCase() }) : t('utan trumf')}`
+      : '';
 
   const resultText = describeResult(game, view, name);
   const togglePass = (id: number) =>
@@ -131,7 +111,6 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
         <button class="btn btn-ikon" onClick={onLeave} aria-label={t('Lämna partiet')}>←</button>
         <h2 class="liten dampad" style="font-family:var(--font-text);font-size:0.9rem">
           {pl ? t('Giv {n} av {total}', { n: view.roundNumber, total: pl.roundsTotal }) : t('Giv {n}', { n: view.roundNumber })}
-          {fem && ` · ${t('Potten {pot}', { pot: fem.pot })}`}
         </h2>
         <SoundToggle />
         <RulesToggle />
@@ -140,12 +119,10 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
 
       <section class={`motspelare ${opponents.length <= 8 ? 'motspelare-bage' : ''}`} aria-label={t('Motspelare')}>
         {opponents.map((p, i) => {
-          const pp = p as View['players'][number] & { chips?: number; lives?: number; decision?: string | null };
+          const pp = p as View['players'][number];
           return (
             <div class={`chip ${view.currentPlayer === p.id ? 'chip-tur' : ''} ${p.out ? 'chip-ute' : ''}`} key={p.id} style={arcStyle(i, opponents.length)} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
               <span class="chip-namn">{p.name}</span>
-              {pp.chips !== undefined && <span class="liten" aria-label={t('{n} marker', { n: pp.chips })}>● {pp.chips}</span>}
-              {pp.lives !== undefined && <Lives lives={pp.lives} max={Math.max(1, (view.rules as { startingLives?: number }).startingLives ?? 1)} />}
               {pl && <span class="liten" aria-label={t('{n} poäng', { n: (pp as { score?: number }).score ?? 0 })}>{(pp as { score?: number }).score} p</span>}
               {pl && <span class="liten">{(pp as { bid?: number | null }).bid === null ? t('inget bud än') : t('bud {n}', { n: (pp as { bid?: number }).bid ?? 0 })}</span>}
               {hj && <span class="liten" aria-label={t('{n} poäng', { n: (pp as { score?: number }).score ?? 0 })}>{(pp as { score?: number }).score} p{(pp as { roundPoints?: number }).roundPoints ? ` (+${(pp as { roundPoints?: number }).roundPoints})` : ''}</span>}
@@ -154,9 +131,8 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
                 {p.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
                 {p.out && <span class="etikett etikett-ute">{t('Ute')}</span>}
                 {hj?.stage === 'pass' && (pp as { hasPassed?: boolean }).hasPassed && <span class="etikett etikett-bot">{t('Har gett')}</span>}
-                {pp.decision && <span class={`etikett ${pp.decision === 'knock' ? 'etikett-granne' : 'etikett-bot'}`}>{DECISION_LABEL[pp.decision]}</span>}
                 {isAi(extras, p.id) && <span class="etikett etikett-ai">AI</span>}
-                {isBot(extras, p.id) && !p.isDealer && !p.out && !pp.decision && <span class="etikett etikett-bot">Bot</span>}
+                {isBot(extras, p.id) && !p.isDealer && !p.out && <span class="etikett etikett-bot">Bot</span>}
               </span>
             </div>
           );
@@ -170,7 +146,7 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
         {trickInfo && <p class="dampad liten">{trickInfo}</p>}
 
         <div class={`stick ${showingLast ? 'stick-forra' : ''}`} aria-label={showingLast ? t('Förra sticket') : t('Sticket')}>
-          {trickPlays.length === 0 && <p class="dampad liten">{fem?.stage === 'decide' ? t('Ingen spelar ännu.') : t('Sticket är tomt.')}</p>}
+          {trickPlays.length === 0 && <p class="dampad liten">{t('Sticket är tomt.')}</p>}
           {trickPlays.map((tp) => (
             <figure class="stick-kort tona-in" key={tp.card.id}>
               <Card card={tp.card} size="md" class="vand" />
@@ -208,23 +184,12 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
       {me && (
         <div class="rad" style="min-height:auto;justify-content:center">
           <strong>{me.name}</strong>
-          {(me as { chips?: number }).chips !== undefined && <span>● {t('{n} marker', { n: (me as { chips: number }).chips })}</span>}
           {(hj || pl) && <span>{t('{n} poäng', { n: (me as { score: number }).score })}</span>}
           {pl && (me as { bid: number | null }).bid !== null && <span>{t('bud {bid} · {tricks} stick', { bid: (me as { bid: number }).bid, tricks: me.tricksWon })}</span>}
-          {(me as { lives?: number }).lives !== undefined && (
-            <Lives lives={(me as { lives: number }).lives} max={Math.max(1, (view.rules as { startingLives?: number }).startingLives ?? 1)} />
-          )}
           {me.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
         </div>
       )}
 
-      {myTurn && decisions.length > 0 && (
-        <div class="drag tona-in">
-          {decisions.includes('pass') && <button class="btn btn-kontur" onClick={() => onAct?.({ type: 'pass' })}>{t('Passa')}</button>}
-          {decisions.includes('check') && <button class="btn btn-diskret" onClick={() => onAct?.({ type: 'check' })}>{t('Avvakta')}</button>}
-          {decisions.includes('knock') && <button class="btn btn-primar" onClick={() => onAct?.({ type: 'knock' })}>{t('Knacka')}</button>}
-        </div>
-      )}
       {pl && myTurn && bids.length > 0 && (
         <div class="drag drag-bud tona-in" role="group" aria-label={t('Ditt bud')}>
           {Array.from({ length: pl.tricksTotal + 1 }, (_, b) => (
@@ -294,16 +259,6 @@ function bidSum(v: PlumpView): number {
   return v.players.reduce((n, p) => n + (p.bid ?? 0), 0);
 }
 
-function Lives({ lives, max }: { lives: number; max: number }) {
-  return (
-    <span class="liv" role="img" aria-label={lives === 1 ? t('1 liv kvar') : t('{n} liv kvar', { n: lives })}>
-      {Array.from({ length: Math.max(max, lives) }, (_, i) => (
-        <i key={i} class={i < lives ? '' : 'tomt'} />
-      ))}
-    </span>
-  );
-}
-
 function describeResult(game: string, view: View, name: (id: string) => string): string {
   if (!view.result) return '';
   if (game === 'hjarter') {
@@ -326,39 +281,5 @@ function describeResult(game: string, view: View, name: (id: string) => string):
     const parts = [hit.length ? t('Fick sitt bud: {list}.', { list: joinNames(hit) }) : t('Ingen fick sitt bud.'), plumped.length ? `Plump: ${joinNames(plumped)}.` : ''];
     return `${parts.filter(Boolean).join(' ')} ${t('Ställning: {totals}.', { totals })}`;
   }
-  if (game === 'femkortskille') {
-    const r = (view as FemkortView).result!;
-    const out = r.eliminated.length ? ` ${outText(r.eliminated, view.you, name)}` : '';
-    if (r.kind === 'void') return t('Ingen knackade – potten ({pot}) står kvar till nästa giv.', { pot: r.potAfter }) + out;
-    if (r.kind === 'single') {
-      const won =
-        r.winner === view.you
-          ? t('Du knackade ensam och tar potten ({pot}).', { pot: r.potWon })
-          : t('{name} knackade ensam och tar potten ({pot}).', { name: name(r.winner!), pot: r.potWon });
-      return won + out;
-    }
-    const paid = r.payments.filter((p) => p.amount > 0);
-    const pays = paid.length
-      ? ` ${joinNames(paid.map((p) => (p.player === view.you ? t('Du betalar {n}', { n: p.amount }) : t('{name} betalar {n}', { name: name(p.player), n: p.amount }))))}.`
-      : '';
-    const won =
-      r.winner === view.you
-        ? t('Du tog sista sticket och vinner potten ({pot}).', { pot: r.potWon })
-        : t('{name} tog sista sticket och vinner potten ({pot}).', { name: name(r.winner!), pot: r.potWon });
-    return `${won}${pays}${out}`;
-  }
-  const r = (view as KrypView).result!;
-  const top = r.finalTrick.filter((tp) => r.highest.includes(tp.player));
-  const card = top[0] ? cardName(top[0].card) : '';
-  if (r.voided) return t('Alla som var kvar hade högst ({card}) – given räknas inte.', { card });
-  const out = r.eliminated.length ? ` ${outText(r.eliminated, view.you, name)}` : '';
-  const names = joinNames(r.losers.map(name));
-  const lost =
-    r.losers.length > 1 || r.losers[0] === view.you
-      ? pick(
-          `${names} hade högst kort i sista sticket (${card}) och förlorar ett liv.`,
-          `${names} had the highest card in the last trick (${card}) and lose a life.`,
-        )
-      : t('{names} hade högst kort i sista sticket ({card}) och förlorar ett liv.', { names, card });
-  return lost + out;
+  return '';
 }
