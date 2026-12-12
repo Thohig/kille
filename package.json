@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bord": "tsx watch server/main.ts",
-    "bord:build": "vite build --ssr server/main.ts --outDir dist-server"
+    "bord:build": "vite build --ssr server/main.ts --outDir dist-server && mv dist-server/main.js dist-server/main.mjs"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",

@@ -1,0 +1,34 @@
+[Unit]
+Description=Bordstjänsten för Kille
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/kille-bord/main.mjs
+
+[Service]
+ExecStart=/usr/bin/node /opt/kille-bord/main.mjs
+Environment=KILLE_HOST=127.0.0.1
+Environment=KILLE_PORT=8787
+Environment=KILLE_PATH=/kille
+Environment=KILLE_ORIGINS=https://thohig.github.io
+Environment=KILLE_DATA=/var/lib/kille-bord/bord
+Restart=always
+RestartSec=2
+# Tid att spara alla bord vid stopp.
+TimeoutStopSec=15
+DynamicUser=yes
+StateDirectory=kille-bord
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

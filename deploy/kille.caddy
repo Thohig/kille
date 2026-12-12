@@ -1,0 +1,5 @@
+# Bordstjänsten för Kille. Importeras i serverns befintliga webbplatsblock i
+# /etc/caddy/Caddyfile (raden "import /etc/caddy/kille.caddy"). Caddy sköter wss och certifikat.
+handle /kille* {
+	reverse_proxy 127.0.0.1:8787
+}

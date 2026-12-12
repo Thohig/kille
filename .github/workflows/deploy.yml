@@ -28,6 +28,8 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
+          # Bordstjänstens adress (wss://…/kille). Står aldrig i repot. Utan den visas bara rum.
+          VITE_BORD_URL: ${{ secrets.VITE_BORD_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -42,3 +44,51 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Lägger ut bordstjänsten på servern över SSH. Nyckeln får bara köra kille-bord-deploy där
+  # (se deploy/installera.sh och docs/server.md). Hoppas över tills hemligheterna finns.
+  bordstjanst:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: bordstjanst
+    concurrency:
+      group: bordstjanst
+      cancel-in-progress: false
+    env:
+      KILLE_SSH_KEY: ${{ secrets.KILLE_SSH_KEY }}
+      KILLE_SSH_KNOWN_HOSTS: ${{ secrets.KILLE_SSH_KNOWN_HOSTS }}
+      KILLE_SSH_HOST: ${{ secrets.KILLE_SSH_HOST }}
+      VITE_BORD_URL: ${{ secrets.VITE_BORD_URL }}
+    steps:
+      - id: koll
+        run: |
+          if [ -n "$KILLE_SSH_KEY" ] && [ -n "$KILLE_SSH_KNOWN_HOSTS" ] && [ -n "$KILLE_SSH_HOST" ]; then
+            echo "klar=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Hemligheterna för bordstjänsten saknas; ingen utläggning."
+          fi
+      - if: steps.koll.outputs.klar == 'ja'
+        uses: actions/checkout@v4
+      - if: steps.koll.outputs.klar == 'ja'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.koll.outputs.klar == 'ja'
+        run: npm ci && npm run bord:build
+      - name: Lägg ut
+        if: steps.koll.outputs.klar == 'ja'
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KILLE_SSH_KEY" > ~/.ssh/kille
+          printf '%s\n' "$KILLE_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/kille ~/.ssh/known_hosts
+          ssh -i ~/.ssh/kille -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            "kille-deploy@$KILLE_SSH_HOST" < dist-server/main.mjs
+          rm -f ~/.ssh/kille
+      - name: Svarar utifrån
+        if: steps.koll.outputs.klar == 'ja' && env.VITE_BORD_URL != ''
+        run: |
+          URL="$(printf '%s' "$VITE_BORD_URL" | sed 's#^ws#http#')/halsa"
+          curl -fsS -m 10 -H 'Origin: https://thohig.github.io' "$URL" > /dev/null
+          echo "Bordstjänsten svarar."

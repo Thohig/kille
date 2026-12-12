@@ -1,6 +1,6 @@
 # Bord på servern
 
-Status: **byggt och provat lokalt (steg 1–7), inte utlagt på Hetzner ännu (steg 8).** Förslaget
+Status: **byggt och provat lokalt (steg 1–7). Steg 8 är förberett men inte gjort på servern.** Förslaget
 skrevs 2026-12-12 och besluten togs samma dag (se [Beslut](#beslut)). Där bygget avvek från
 förslaget står det under [Steg](#steg-i-den-ordning-de-byggs).
 
@@ -252,13 +252,13 @@ Inget av detta rör regelmotorn eller spelen.
 
 ## Serverns adress
 
-- Servern har ingen domän. Tjänsten nås på Hetzners fasta IP-adress, till exempel
-  `wss://<ip-adress>/kille`, bakom samma Caddy som reläet för Midsommarnattens tjuv.
+- Servern har ingen domän. Reläet för Midsommarnattens tjuv löser det med
+  [sslip.io](https://sslip.io): namnet `<ip-med-bindestreck>.sslip.io` pekar på IP-adressen, och
+  Caddy hämtar ett vanligt Let's Encrypt-certifikat för namnet och förnyar det själv. Kille delar
+  samma namn och samma webbplatsblock: `wss://<ip-med-bindestreck>.sslip.io/kille`. Något
+  IP-certifikat behövs inte. (Undersökt 2026-12-12: certifikatet från Let's Encrypt är giltigt
+  och `/health` svarar.)
 - Sidan på GitHub Pages körs över `https`, och då tillåter webbläsaren bara `wss://`, inte `ws://`.
-  Caddy behöver alltså ett certifikat för IP-adressen. Let's Encrypt utfärdar sådana sedan januari
-  2026, men bara som kortlivade certifikat (ungefär sex dagar) som Caddy måste förnya själv. Hur
-  reläet för Midsommarnattens tjuv redan löser det är inte undersökt; troligen kan Kille dela samma
-  block i Caddyfile och bara lägga till sökvägen `/kille`.
 - Adressen läses vid bygget från `VITE_BORD_URL`.
 - I GitHub Actions kommer den från en hemlighet med samma namn, som skickas till byggsteget i
   `deploy.yml` (`VITE_BORD_URL: ${{ secrets.VITE_BORD_URL }}`), som TURN-variablerna.
@@ -268,33 +268,83 @@ Inget av detta rör regelmotorn eller spelen.
   GitHub Pages, och webbläsaren ansluter till den öppet. Vem som helst som öppnar sidan kan se den.
   Skyddet mot missbruk är gränserna ovan, inte att adressen är hemlig.
 
+## Servern
+
+Undersökt 2026-12-12 (bara läst, inget ändrat): Ubuntu 26.04, x86_64, 4 GB minne, Node 22 och
+Caddy 2.6 från cloud-init för reläet. Brandväggen släpper in 22, 80, 443 och reläets 8661.
+Reläet lyssnar på 127.0.0.1:8660 och nås via `/net`, `/health` och `/mac*`.
+
+Bordstjänsten läggs bredvid utan att röra reläet. Filerna finns i [`deploy/`](../deploy):
+
+| Fil | Hamnar i | Gör |
+|---|---|---|
+| `kille-bord.service` | `/etc/systemd/system/` | Kör `/opt/kille-bord/main.mjs` med `DynamicUser`, på 127.0.0.1:8787, högst 256 MB. Borden sparas i `/var/lib/kille-bord/bord` (`StateDirectory`, mode 700). Startar först när `main.mjs` finns. |
+| `kille.caddy` | `/etc/caddy/` | `handle /kille*` till 127.0.0.1:8787. Importeras med en rad i reläets webbplatsblock. |
+| `kille-bord-deploy` | `/usr/local/bin/` | Det enda utläggningsnyckeln får köra (se nedan). |
+| `installera.sh` | körs en gång | Skapar `kille-deploy`, mappar, sudo-regeln, tjänsten och Caddy-raden. Kontrollerar Caddyfile med `caddy validate` och återställer den om något går fel. Laddar om Caddy först när ingen spelar på reläet (se nedan). Går att köra igen. |
+
+Ingen ny port öppnas: allt går genom Caddy på 443.
+
+**Reläet påverkas inte**, med ett undantag: när Caddy laddas om stängs pågående WebSocket-förbindelser
+genom Caddy, även reläets webbspelare (Macarna går direkt till 8661 och märker inget). Det sker bara
+vid installationen; utläggningar av Kille rör inte Caddy. `installera.sh` gör därför som reläets
+egen uppdatering och väntar tills `/health` visar `"connections":0` (var 30:e sekund, högst
+`KILLE_VANTA_MIN` = 120 minuter). Svarar reläet inte alls laddas Caddy om direkt. Går tiden ut
+avslutas skriptet med kod 2 utan omladdning, och det går att köra igen. Är Kille redan inläst i
+Caddy (kontrolleras via Caddys admin-API) laddas inget om.
+
+Byggs servern om från reläets `cloud-init.yaml` skrivs Caddyfile om och Kille-raden försvinner.
+Kör då `installera.sh` igen.
+
 ## Utläggning med GitHub Actions
 
-Nya versioner av tjänsten läggs ut från GitHub Actions över SSH. Jobbet byggs så att en läckt
-nyckel kan göra så lite som möjligt:
+Nya versioner av tjänsten läggs ut från GitHub Actions över SSH, i jobbet `bordstjanst` i
+[`deploy.yml`](../.github/workflows/deploy.yml). Jobbet byggs så att en läckt nyckel kan göra så
+lite som möjligt:
 
-- **Eget jobb** i `deploy.yml` (eller en egen workflow), som körs efter att testerna gått igenom och
-  bara när något under `server/`, `src/net/`, `src/games/`, `src/engine/` eller `src/bots/` har
-  ändrats.
-- **Bygget görs i Actions** med `npm run bord:build`. Till servern skickas bara den färdiga filen
-  (`dist-server/`) och `package.json` med låsfilen. Servern behöver varken `git` eller källkoden.
-- **Egen användare för utläggningen** (t.ex. `kille-deploy`), skild från användaren som kör
-  tjänsten. Den får bara skriva i tjänstens programmapp och starta om tjänsten.
-- **SSH-nyckeln är låst** i `authorized_keys` med `command="…"` och `restrict`, så att den bara kan
-  köra ett utläggningsskript på servern: packa upp i en ny mapp, `npm ci --omit=dev`, byt en
-  symbolisk länk till den nya mappen och `systemctl restart kille-bord`. Den förra mappen sparas
-  så att man kan gå tillbaka.
-- **Serverns värdnyckel** ligger i en hemlighet (`KILLE_SSH_KNOWN_HOSTS`) så att jobbet vägrar
-  ansluta till fel maskin.
-- **Hemligheterna** (`KILLE_SSH_KEY`, `KILLE_SSH_KNOWN_HOSTS`, `KILLE_SSH_HOST`) ligger i en
-  GitHub-*environment* (t.ex. `bordstjanst`) som bara `main` får använda. IP-adressen står alltså
-  inte i repot här heller.
-- **Kontroll efteråt:** jobbet anropar `/halsa` och misslyckas om tjänsten inte svarar.
-- **Data rörs aldrig:** `data/bord/` ligger utanför programmappen. Tjänsten sparar alla bord vid
-  `SIGTERM`, så pågående partier överlever en utläggning (klienterna återansluter själva).
+- **Körs efter testerna** vid varje push till `main`, men hoppas över (med en notis) så länge
+  hemligheterna saknas. Är filen oförändrad startas tjänsten inte om, så ändringar som bara rör
+  sidan stör inga partier.
+- **Bygget görs i Actions** med `npm run bord:build`. `ws` packas in, så resultatet är en enda fil,
+  `dist-server/main.mjs` (ungefär 220 kB). Servern behöver bara Node: ingen `git`, ingen källkod
+  och ingen `npm install`.
+- **Egen användare för utläggningen**, `kille-deploy`, skild från användaren som kör tjänsten
+  (`DynamicUser`). Den får bara skriva i `/opt/kille-bord` och köra
+  `sudo systemctl restart kille-bord`, inget annat.
+- **SSH-nyckeln är låst** i `authorized_keys` med `restrict,command="/usr/local/bin/kille-bord-deploy"`.
+  Vad klienten än ber om körs bara skriptet, som läser filen från stdin (högst 4 MB), kontrollerar
+  den med `node --check`, sparar den förra versionen och startar om tjänsten. Svarar `/halsa` inte
+  inom 15 sekunder läggs den förra versionen tillbaka och jobbet misslyckas.
+- **Serverns värdnyckel** ligger i en hemlighet (`KILLE_SSH_KNOWN_HOSTS`) och jobbet kör med
+  `StrictHostKeyChecking=yes`, så att det vägrar ansluta till fel maskin.
+- **Hemligheterna** (`KILLE_SSH_KEY`, `KILLE_SSH_KNOWN_HOSTS`, `KILLE_SSH_HOST`) ligger i
+  GitHub-*environment* `bordstjanst`, som bör begränsas till `main`. `VITE_BORD_URL` är en vanlig
+  repo-hemlighet eftersom byggjobbet behöver den. IP-adressen står alltså inte i repot.
+- **Kontroll efteråt:** jobbet anropar `<VITE_BORD_URL>/halsa` utifrån och misslyckas om tjänsten
+  inte svarar.
+- **Data rörs aldrig:** borden ligger i `/var/lib/kille-bord`, utanför programmappen. Tjänsten
+  sparar alla bord vid `SIGTERM`, så pågående partier överlever en utläggning (klienterna
+  återansluter själva).
 
-Första uppsättningen (användare, systemd-enhet, mappar, Caddy, nyckel) görs för hand en gång och
-beskrivs i `utveckling.md` när den är gjord.
+### Första uppsättningen
+
+Görs en gång. Steg 1–3 ändrar servern och GitHub, och görs bara efter ägarens klartecken.
+
+1. **Nyckel för utläggningen**, skapad lokalt och bara för det här:
+   `ssh-keygen -t ed25519 -N '' -C kille-deploy -f kille-deploy`.
+2. **Servern:** kopiera `deploy/` dit och kör `sh installera.sh "$(cat kille-deploy.pub)"` som root.
+   Skriptet väntar med att ladda om Caddy tills ingen spelar på reläet.
+3. **GitHub:** skapa environment `bordstjanst` (bara `main`) med `KILLE_SSH_KEY` (innehållet i
+   `kille-deploy`), `KILLE_SSH_HOST` (IP-adressen) och `KILLE_SSH_KNOWN_HOSTS`
+   (`ssh-keyscan -t ed25519 <ip>`, jämfört med serverns egen nyckel). Lägg till repo-hemligheten
+   `VITE_BORD_URL` = `wss://<ip-med-bindestreck>.sslip.io/kille`. Radera sedan den lokala
+   privata nyckeln.
+4. **Första utläggningen:** kör workflowen (push till `main` eller *Run workflow*). Kontrollera
+   `https://<ip-med-bindestreck>.sslip.io/kille/halsa` och att "På servern" syns på sidan.
+
+**Gå tillbaka:** `systemctl disable --now kille-bord`, ta bort import-raden ur Caddyfile (eller
+lägg tillbaka `Caddyfile.fore-kille`) och `systemctl reload caddy`. Utan `VITE_BORD_URL` byggs
+sidan som förut, med bara rum.
 
 ## Säkerhet
 
@@ -392,13 +442,11 @@ Tagna av ägaren 2026-12-12.
 | 4 | Vem får trycka "Nästa runda" och "Spela igen"? | Alla anslutna spelare, på servern. |
 | 5 | Räknas åskådare för 10-minutersgränsen? | Nej, bara anslutna spelare på en plats. |
 | 6 | Är "På servern" förvalt när servern svarar? | Ja. "I din flik" finns kvar som val och som reserv. |
-| 7 | Adress på Hetzner | Den fasta IP-adressen, ingen domän. `wss://` med IP-certifikat i Caddy (se [Serverns adress](#serverns-adress)). |
+| 7 | Adress på Hetzner | Den fasta IP-adressen, ingen domän. `wss://` via sslip.io-namnet som reläet redan använder (se [Serverns adress](#serverns-adress)). |
 | 8 | Hur läggs tjänsten ut på servern? | GitHub Actions över SSH (se [Utläggning](#utläggning-med-github-actions)). |
 | 9 | Nya beroenden | Ja: `ws` för tjänsten och `tsx` för utveckling. |
 | 10 | Bordskodens form | Samma som rumskoden: 6 tecken, slumpas på servern. |
 
-Inte undersökt ännu: hur Caddy och reläet för Midsommarnattens tjuv är uppsatta (portar,
-certifikat för IP-adressen, användare). Det behövs först i steg 8.
 
 ## Steg i den ordning de byggs
 
@@ -457,6 +505,10 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
    användare, datamapp, sökvägen `/kille` i Caddy med `wss` och hemligheten `VITE_BORD_URL` i
    GitHub. Sist jobbet som lägger ut tjänsten över SSH (se
    [Utläggning](#utläggning-med-github-actions)).
+   *Förberett.* Servern är undersökt och reläet använder sslip.io, så inget IP-certifikat behövs.
+   Filerna i `deploy/` och jobbet `bordstjanst` finns. Utläggningsskriptet är provat lokalt (ny
+   fil, oförändrad fil, trasig fil, för stor fil och tjänst som inte startar, som läggs tillbaka).
+   Kvar: [första uppsättningen](#första-uppsättningen) på servern och i GitHub.
 
 Inför nivå 4 håller `Tables` redan reda på alla bord. Öppna bord blir en flagga per bord och en
 lista över bord med lediga platser. Snabbspel blir ett nytt kuvertmeddelande (`{ t: 'snabbspel',

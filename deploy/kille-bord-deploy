@@ -1,0 +1,50 @@
+#!/bin/sh
+# Tvingat kommando för användaren kille-deploy (se authorized_keys). Läser en ny main.mjs från
+# stdin, kontrollerar den, byter och startar om tjänsten. Svarar den inte inom 15 s läggs den
+# förra versionen tillbaka. Borden sparas vid stopp och läses in igen vid start.
+set -eu
+DIR=/opt/kille-bord
+NEW="$DIR/main.new.mjs"
+MAX=4000000
+
+umask 022
+head -c "$((MAX + 1))" > "$NEW"
+SIZE=$(wc -c < "$NEW")
+if [ "$SIZE" -gt "$MAX" ] || [ "$SIZE" -eq 0 ]; then
+  rm -f "$NEW"
+  echo "fel: filen är tom eller större än $MAX byte" >&2
+  exit 1
+fi
+node --check "$NEW"
+
+if [ -f "$DIR/main.mjs" ] && cmp -s "$NEW" "$DIR/main.mjs"; then
+  rm -f "$NEW"
+  echo "oförändrad, ingen omstart"
+  exit 0
+fi
+
+[ -f "$DIR/main.mjs" ] && cp "$DIR/main.mjs" "$DIR/main.prev.mjs"
+mv "$NEW" "$DIR/main.mjs"
+sudo -n /usr/bin/systemctl restart kille-bord
+
+healthy() {
+  i=0
+  while [ "$i" -lt 15 ]; do
+    sleep 1
+    if curl -fsS -m 2 http://127.0.0.1:8787/kille/halsa > /dev/null 2>&1; then return 0; fi
+    i=$((i + 1))
+  done
+  return 1
+}
+
+if healthy; then
+  echo "utlagd: $(sha256sum "$DIR/main.mjs" | cut -c1-12)"
+  exit 0
+fi
+
+echo "fel: tjänsten svarar inte, lägger tillbaka den förra versionen" >&2
+if [ -f "$DIR/main.prev.mjs" ]; then
+  cp "$DIR/main.prev.mjs" "$DIR/main.mjs"
+  sudo -n /usr/bin/systemctl restart kille-bord
+fi
+exit 1
