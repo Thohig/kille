@@ -1,0 +1,182 @@
+// Bord på servern (#bord=KOD). Partiet körs i bordstjänsten; den här fliken är
+// bara en klient, även för värden. Värdens knappar skickas som kommandon.
+import { useSignal } from '@preact/signals';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { BaseView } from '../games';
+import { GameClient } from '../net/client';
+import { openTable, type TableStatus } from '../net/ws';
+import type { Extras } from './Extras';
+import { GameTable } from './GameTable';
+import { commandControls } from './hostControls';
+import { Lobby, NameField, savingControls } from './Lobby';
+import { go, showThemePicker } from './router';
+import { BORD_URL, tableTokenKey } from './server';
+import { load, loadName, loadSession, remove, save, saveName, saveSession } from './storage';
+
+export function TableScreen({ code }: { code: string }) {
+  const [name, setName] = useState(loadName());
+  const [named, setNamed] = useState(!!loadName());
+  if (!BORD_URL) {
+    return (
+      <Page code={code}>
+        <p class="info">Bord på servern finns inte i den här versionen av Kille. Be den som bjöd in dig att skapa ett rum i stället.</p>
+      </Page>
+    );
+  }
+  if (!named) {
+    return (
+      <Page code={code}>
+        <NameField value={name} onInput={setName} />
+        <button class="btn btn-primar btn-bred" disabled={!name.trim()} onClick={() => (saveName(name), setNamed(true))}>Gå med</button>
+      </Page>
+    );
+  }
+  return <TableView code={code} name={name.trim()} url={BORD_URL} />;
+}
+
+function Page({ code, children }: { code: string; children: preact.ComponentChildren }) {
+  return (
+    <div class="sida">
+      <div class="topprad">
+        <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
+        <h2>Bord {code}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const STATUS_TEXT: Partial<Record<TableStatus, string>> = {
+  tappad: 'Anslutningen bröts. Försöker igen…',
+  'server-borta': 'Servern svarar inte. Försöker igen…',
+};
+
+function TableView({ code, name, url }: { code: string; name: string; url: string }) {
+  const status = useSignal<TableStatus>('ansluter');
+  const [newHost, setNewHost] = useState(false);
+  const session = useMemo(() => {
+    const conn = openTable(url, code);
+    const client = new GameClient(conn.link, (token) => {
+      saveSession(tableTokenKey(code), token);
+      save(tableTokenKey(code), token);
+    });
+    return { conn, client, controls: commandControls(client) };
+  }, [code, url]);
+
+  useEffect(() => {
+    const off = session.conn.onStatus((s) => {
+      status.value = s;
+      if (s === 'ansluten') {
+        // sessionStorage först, så att två flikar i samma webbläsare blir två spelare.
+        const token = loadSession(tableTokenKey(code)) ?? load(tableTokenKey(code)) ?? undefined;
+        session.client.hello(name, token);
+      }
+    });
+    return () => {
+      off();
+      session.client.close();
+    };
+  }, [session]);
+
+  const { client, controls } = session;
+  const lobby = client.lobby.value;
+  const view = client.view.value as BaseView | null;
+  const you = client.seat.value;
+  const isHost = !!lobby?.seats.some((s) => s.id === you && s.isHost);
+
+  // "Du är värd nu" när värdskapet flyttar hit (inte för den som skapade bordet).
+  const wasHost = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!lobby || !you) return;
+    if (wasHost.current === false && isHost) {
+      setNewHost(true);
+      const t = setTimeout(() => setNewHost(false), 8000);
+      wasHost.current = isHost;
+      return () => clearTimeout(t);
+    }
+    wasHost.current = isHost;
+  }, [isHost, lobby, you]);
+
+  const leave = () => go('');
+  const leaveTable = () => {
+    const playing = lobby?.started;
+    const text = playing ? 'Lämna bordet? AI:n spelar resten av partiet åt dig, och du kan inte komma tillbaka till platsen.' : 'Lämna bordet?';
+    if (!confirm(text)) return;
+    client.leave();
+    remove(tableTokenKey(code));
+    try {
+      sessionStorage.removeItem(tableTokenKey(code));
+    } catch {
+      /* ignoreras */
+    }
+    go('');
+  };
+
+  if (status.value === 'saknas') {
+    return (
+      <Page code={code}>
+        {client.error.value && <p class="info">{client.error.value}</p>}
+        <p class="fel" role="alert">Bordet finns inte längre. Det kan ha stängts eller aldrig funnits.</p>
+        <button class="btn btn-primar btn-bred" onClick={() => go('ga-med')}>Gå med i ett annat</button>
+      </Page>
+    );
+  }
+
+  const statusText = STATUS_TEXT[status.value];
+  const banner = statusText ? (
+    <p class="fel" role="alert">{statusText}</p>
+  ) : newHost ? (
+    <p class="info" role="status">Du är värd nu. {lobby?.started ? 'Du kan ta partiet tillbaka till lobbyn när det är slut.' : 'Du styr lobbyn och startar partiet.'}</p>
+  ) : client.error.value ? (
+    <p class="info" role="status">{client.error.value}</p>
+  ) : null;
+
+  const extras: Extras = { clock: client.clock.value, seats: lobby?.seats ?? null, lastAuto: client.lastAuto.value, onTakeBack: () => client.takeBack() };
+
+  if (view && lobby?.started) {
+    return (
+      <GameTable
+        game={lobby.game}
+        view={view}
+        onAct={you ? (a) => client.act(a) : undefined}
+        // På servern får alla spelare gå vidare till nästa runda och spela igen.
+        host={you ? controls : null}
+        extras={extras}
+        onLeave={leave}
+        onTheme={() => (showThemePicker.value = true)}
+        footer={
+          <>
+            {banner}
+            {view.phase === 'gameOver' && isHost && (
+              <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>Tillbaka till lobbyn</button>
+            )}
+            {you && (
+              <button class="btn btn-diskret" onClick={leaveTable}>Lämna bordet</button>
+            )}
+          </>
+        }
+      />
+    );
+  }
+
+  if (!lobby) {
+    return (
+      <Page code={code}>
+        {banner}
+        <p class="status" aria-live="polite">Ansluter till bordet…</p>
+      </Page>
+    );
+  }
+  return (
+    <Lobby
+      code={code}
+      kind="bord"
+      lobby={lobby}
+      you={you}
+      controls={savingControls(controls, lobby)}
+      onLeave={leave}
+      onLeaveTable={leaveTable}
+      banner={banner}
+    />
+  );
+}

@@ -98,6 +98,12 @@ input[type='text']::placeholder { color: var(--dampad); }
 .stegare output { min-width: 2ch; text-align: center; font-weight: 700; }
 .kryss { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
 .kryss input { width: 22px; height: 22px; accent-color: var(--ockra); }
+/* Val mellan bord på servern och rum i fliken. */
+.val { border: 0; margin: 0; }
+.val legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-family: var(--font-rubrik); font-size: 1.1rem; }
+.val .kryss { align-items: flex-start; }
+.val .kryss input { flex: none; margin-top: 2px; }
+.val .kryss input:disabled + span { opacity: 0.6; }
 .fel { background: #4a1d1d; color: #ffd9d4; border-radius: 10px; padding: 10px 14px; }
 .info { background: var(--natt-2); border-left: 4px solid var(--ockra); border-radius: 8px; padding: 10px 14px; }
 

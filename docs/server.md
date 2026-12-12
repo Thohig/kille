@@ -438,6 +438,16 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
    stoppas och startas igen, och klienten återansluter till samma plats.
 6. **Gränssnittet för bord.** Route `#bord=KOD`, valet i "Skapa rum", "Gå med", `TableView`,
    banners, `/halsa` och fallback till rum. Provas lokalt enligt listan ovan.
+   *Byggt.* `ui/Bord.tsx` (laddas för sig, utan Trystero), `ui/Lobby.tsx` (gemensam lobby),
+   `ui/server.ts` (adress och hälsa). Provat i webbläsaren mot en lokal tjänst: skapa bord, gå med
+   från en annan flik, starta, stänga värdens flik (AI:n spelar, värdskapet flyttar och bannern
+   visas), starta om tjänsten mitt i partiet (fliken återansluter och spelar vidare), kod som bord,
+   okänd kod som rum, bord som saknas och tjänst som är nere. Provet i webbläsaren hittade att `onStatus` kunde
+   missa `ansluten`; nu får en ny lyssnare den aktuella statusen direkt.
+   Inte gjort: varningen 10 minuter innan ett bord stängs. "Lämna bordet" (med `confirm`) är bara
+   provat i enhetstesterna, inte i webbläsaren. Lokalt: starta tjänsten med
+   `KILLE_ORIGINS=http://localhost:5173 npm run bord` och sidan med
+   `VITE_BORD_URL=ws://localhost:8787/kille npm run dev`.
 7. **Dokumentation.** `natverk.md`, `utveckling.md`, `beslut.md` och README.
 8. **Hetzner.** Se först hur Caddy och reläet för Midsommarnattens tjuv är uppsatta, särskilt
    certifikatet för IP-adressen. Sedan bygge med `bord:build`, systemd-tjänst under en egen

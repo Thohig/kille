@@ -1,33 +1,36 @@
-import { playerRange } from './texts';
 import { signal, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { personalityLabel } from '../net/host';
+import type { BaseView } from '../games';
 import { GameClient } from '../net/client';
 import { GameHost } from '../net/host';
 import { createLocalLink } from '../net/local';
-import type { HostSettings, LobbyInfo } from '../net/protocol';
-import { getGame, type GameId } from '../games';
 import { newRoomCode, openClientRoom, openHostRoom, type ClientStatus } from '../net/webrtc';
-import { TimerSelect } from './Extras';
-import { GamePicker } from './GamePicker';
-import { GameTable } from './GameTable';
-import { RulesFor } from './RulesFor';
-import { go, showThemePicker } from './router';
-import { loadGameChoice, loadRules, saveGameChoice, saveRules } from './Setup';
-import { load, loadName, loadSession, save, saveName, saveSession } from './storage';
-import type { BaseView } from '../games';
+import { checkTable, createTable } from '../net/ws';
 import type { Extras } from './Extras';
-import { commandControls, type HostControls } from './hostControls';
+import { GameTable } from './GameTable';
+import { commandControls } from './hostControls';
+import { Lobby, NameField, savingControls } from './Lobby';
+import { go, showThemePicker } from './router';
+import { BORD_URL, checkServer, serverState, tableTokenKey } from './server';
+import { loadGameChoice, loadRules } from './Setup';
+import { load, loadName, loadSession, save, saveName, saveSession } from './storage';
 
 const hostKey = (code: string) => `kille.rum.${code}`;
 const tokenKey = (code: string) => `kille.token.${code}`;
 
-/** "Skapa rum": namn, sedan skapas rummet och värden sparas. */
+/** "Skapa rum": namn och var partiet ska köras, sedan skapas rummet eller bordet. */
 export function CreateRoom() {
   const [name, setName] = useState(loadName());
-  const create = () => {
+  const [where, setWhere] = useState<'server' | 'flik' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => void checkServer(), []);
+  const server = serverState.value;
+  // "På servern" är förvalt när servern svarar och har plats.
+  const choice = where ?? (server === 'ja' ? 'server' : 'flik');
+
+  const createInTab = () => {
     const code = newRoomCode();
-    saveName(name);
     const host = new GameHost({ storageKey: hostKey(code), manualClock: true });
     const game = loadGameChoice();
     host.setGame(game);
@@ -37,6 +40,26 @@ export function CreateRoom() {
     host.dispose();
     go(`rum=${code}`);
   };
+  const createOnServer = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const game = loadGameChoice();
+      const { code, token } = await createTable(BORD_URL!, { name: name.trim(), game, rules: loadRules(game), settings: { turnSeconds: 30, takeover: true } });
+      saveSession(tableTokenKey(code), token);
+      save(tableTokenKey(code), token);
+      go(`bord=${code}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Bordet gick inte att skapa.');
+      setBusy(false);
+    }
+  };
+  const create = () => {
+    saveName(name);
+    if (choice === 'server') void createOnServer();
+    else createInTab();
+  };
+
   return (
     <div class="sida">
       <div class="topprad">
@@ -44,37 +67,71 @@ export function CreateRoom() {
         <h2>Skapa rum</h2>
       </div>
       <NameField value={name} onInput={setName} />
-      <p class="dampad">Du blir värd. Din webbläsare håller partiet, så låt fliken vara öppen medan ni spelar.</p>
-      <button class="btn btn-primar btn-bred" disabled={!name.trim()} onClick={create}>Skapa rum</button>
+      {BORD_URL && (
+        <fieldset class="kort-ruta val">
+          <legend>Var ska partiet köras?</legend>
+          <label class="kryss">
+            <input type="radio" name="var" checked={choice === 'server'} disabled={server !== 'ja'} onChange={() => setWhere('server')} />
+            <span>
+              <strong>På servern</strong>
+              <br />
+              <span class="dampad liten">
+                {server === 'ja'
+                  ? 'Partiet fortsätter även om du stänger fliken.'
+                  : server === 'full'
+                    ? 'Servern är full just nu.'
+                    : server === 'nej'
+                      ? 'Servern svarar inte just nu.'
+                      : 'Frågar servern…'}
+              </span>
+            </span>
+          </label>
+          <label class="kryss">
+            <input type="radio" name="var" checked={choice === 'flik'} onChange={() => setWhere('flik')} />
+            <span>
+              <strong>I din flik</strong>
+              <br />
+              <span class="dampad liten">Direkt mellan webbläsarna. Låt fliken vara öppen medan ni spelar.</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
+      {!BORD_URL && <p class="dampad">Du blir värd. Din webbläsare håller partiet, så låt fliken vara öppen medan ni spelar.</p>}
+      {error && <p class="fel" role="alert">{error}</p>}
+      <button class="btn btn-primar btn-bred" disabled={!name.trim() || busy} onClick={create}>
+        {busy ? 'Skapar…' : choice === 'server' ? 'Skapa bord' : 'Skapa rum'}
+      </button>
     </div>
   );
 }
 
+/** "Gå med": kod eller länk. En ensam kod provas först som bord, sedan som rum. */
 export function JoinRoom() {
   const [code, setCode] = useState('');
-  const parsed = (/rum=([A-Za-z0-9]+)/.exec(code)?.[1] ?? code).trim().toUpperCase();
+  const [busy, setBusy] = useState(false);
+  const bord = /bord=([A-Za-z0-9]+)/.exec(code)?.[1];
+  const rum = /rum=([A-Za-z0-9]+)/.exec(code)?.[1];
+  const parsed = (bord ?? rum ?? code).trim().toUpperCase();
   const valid = /^[A-Z0-9]{4,12}$/.test(parsed);
+  const join = async () => {
+    if (bord || !BORD_URL) return go(`${bord ? 'bord' : 'rum'}=${parsed}`);
+    if (rum) return go(`rum=${parsed}`);
+    setBusy(true);
+    const found = await checkTable(BORD_URL, parsed, { timeoutMs: 4000 });
+    go(`${found === 'finns' ? 'bord' : 'rum'}=${parsed}`);
+  };
   return (
     <div class="sida">
       <div class="topprad">
         <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
-        <h2>Gå med i rum</h2>
+        <h2>Gå med</h2>
       </div>
       <label class="falt">
-        <span>Rumskod eller länk</span>
+        <span>Kod eller länk</span>
         <input type="text" value={code} autoCapitalize="characters" autoComplete="off" placeholder="T.ex. K7PQ2M" onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
       </label>
-      <button class="btn btn-primar btn-bred" disabled={!valid} onClick={() => go(`rum=${parsed}`)}>Gå med</button>
+      <button class="btn btn-primar btn-bred" disabled={!valid || busy} onClick={() => void join()}>{busy ? 'Letar…' : 'Gå med'}</button>
     </div>
-  );
-}
-
-function NameField({ value, onInput }: { value: string; onInput: (v: string) => void }) {
-  return (
-    <label class="falt">
-      <span>Ditt namn</span>
-      <input type="text" value={value} maxLength={20} autoComplete="nickname" onInput={(e) => onInput((e.target as HTMLInputElement).value)} />
-    </label>
   );
 }
 
@@ -182,18 +239,7 @@ function HostRoomView({ code }: { code: string }) {
       code={code}
       lobby={lobby}
       you={client.seat.value}
-      controls={{
-        ...controls,
-        setGame: (g) => {
-          controls.setGame(g);
-          saveGameChoice(g);
-          controls.setRules(loadRules(g));
-        },
-        setRules: (r) => {
-          controls.setRules(r);
-          saveRules(lobby.game, { ...(lobby.rules as object), ...r });
-        },
-      }}
+      controls={savingControls(controls, lobby)}
       onLeave={leave}
       banner={banner}
     />
@@ -267,105 +313,4 @@ function ClientRoomView({ code, name }: { code: string; name: string }) {
     );
   }
   return <Lobby code={code} lobby={lobby} you={client.seat.value} onLeave={leave} banner={banner} />;
-}
-
-interface LobbyProps {
-  code: string;
-  lobby: LobbyInfo;
-  you?: string | null;
-  /** Värdens kontroller. Knapparna visas bara om din plats är värd. */
-  controls?: HostControls;
-  onLeave: () => void;
-  banner?: preact.ComponentChildren;
-}
-
-function Lobby({ code, lobby, you, controls, onLeave, banner }: LobbyProps) {
-  const def = getGame(lobby.game);
-  // Värd är den vars plats har isHost i lobbyn, så knapparna följer med om värdskapet flyttar.
-  const isHost = !!controls && lobby.seats.some((s) => s.id === you && s.isHost);
-  const canStart = !lobby.started && lobby.seats.length >= def.minPlayers && lobby.seats.length <= def.maxPlayers;
-  const onGame = isHost ? (g: GameId) => controls.setGame(g) : undefined;
-  const onRules = isHost ? (r: Record<string, unknown>) => controls.setRules(r) : undefined;
-  const onSettings = (st: Partial<HostSettings>) => isHost && controls.setSettings(st);
-  const link = `${location.origin}${location.pathname}#rum=${code}`;
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Kille', text: 'Spela Kille med mig!', url: link });
-      else {
-        await navigator.clipboard.writeText(link);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      /* avbrutet */
-    }
-  };
-
-  return (
-    <div class="sida">
-      <div class="topprad">
-        <button class="btn btn-ikon" onClick={onLeave} aria-label="Lämna rummet">←</button>
-        <h2>Lobby</h2>
-        <button class="btn btn-ikon" onClick={() => (showThemePicker.value = true)} aria-label="Välj kortlek">⚙︎</button>
-      </div>
-      {banner}
-      <section class="kort-ruta">
-        <p class="dampad liten" style="text-align:center">Rumskod</p>
-        <p class="kod">{code}</p>
-        <div class="lank">
-          <input type="text" readOnly value={link} aria-label="Länk till rummet" onFocus={(e) => (e.target as HTMLInputElement).select()} />
-          <button class="btn btn-primar" onClick={copy}>{copied ? 'Kopierad!' : 'Dela'}</button>
-        </div>
-      </section>
-
-      <GamePicker value={lobby.game} onChange={isHost ? onGame : undefined} />
-
-      <section class="kort-ruta">
-        <h3>Spelare ({lobby.seats.length}/{def.maxPlayers})</h3>
-        <ul class="platser">
-          {lobby.seats.map((s) => (
-            <li class="plats" key={s.id}>
-              <span class={`prick ${s.connected ? '' : 'av'}`} title={s.connected ? 'Ansluten' : 'Inte ansluten'} />
-              <span class="namn">
-                {s.name}
-                {s.id === you && ' (du)'}
-              </span>
-              {s.isHost && <span class="etikett etikett-giv">Värd</span>}
-              {s.kind === 'bot' && <span class="etikett etikett-bot">Bot · {personalityLabel(s.personality)}</span>}
-              {isHost && !s.isHost && (
-                <button class="btn btn-ikon" aria-label={`Ta bort ${s.name}`} onClick={() => controls?.removeSeat(s.id)}>✕</button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {isHost && (
-          <button class="btn btn-diskret" disabled={lobby.seats.length >= def.maxPlayers} onClick={() => controls?.addBot()}>+ Fyll tom plats med bot</button>
-        )}
-        <p class="dampad liten">{def.name} spelas av {playerRange(def)}.</p>
-      </section>
-
-      <section class="kort-ruta">
-        <TimerSelect value={lobby.settings.turnSeconds} onChange={isHost ? (v) => onSettings({ turnSeconds: v }) : undefined} />
-        <label class="kryss">
-          <input type="checkbox" disabled={!isHost} checked={lobby.settings.takeover} onChange={(e) => onSettings({ takeover: (e.target as HTMLInputElement).checked })} />
-          <span>AI tar över för den som är inaktiv eller tappar anslutningen</span>
-        </label>
-      </section>
-
-      <RulesFor game={lobby.game} rules={lobby.rules} onChange={isHost ? onRules : undefined} />
-
-      {isHost ? (
-        <button class="btn btn-primar btn-bred" disabled={!canStart} onClick={() => controls?.start()}>
-          {lobby.seats.length < def.minPlayers
-            ? `Väntar på spelare (minst ${def.minPlayers})…`
-            : lobby.seats.length > def.maxPlayers
-              ? `För många spelare (högst ${def.maxPlayers})`
-              : `Starta ${def.name} (${lobby.seats.length} spelare)`}
-        </button>
-      ) : (
-        <p class="dampad" style="text-align:center">Väntar på att värden startar…</p>
-      )}
-    </div>
-  );
 }

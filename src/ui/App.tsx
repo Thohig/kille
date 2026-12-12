@@ -18,6 +18,18 @@ function Rooms({ render }: { render: (m: RoomModule) => preact.ComponentChildren
   return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">Laddar…</p></div>;
 }
 
+// Bord på servern laddas för sig, utan Trystero.
+type TableModule = typeof import('./Bord');
+let tableModule: TableModule | null = null;
+
+function Tables({ render }: { render: (m: TableModule) => preact.ComponentChildren }) {
+  const [mod, setMod] = useState(tableModule);
+  useEffect(() => {
+    if (!mod) void import('./Bord').then((m) => setMod((tableModule = m)));
+  }, []);
+  return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">Laddar…</p></div>;
+}
+
 export function App() {
   const r = route.value;
   let screen;
@@ -40,6 +52,9 @@ export function App() {
       break;
     case 'rum':
       screen = <Rooms key={r.code} render={(m) => <m.RoomScreen code={r.code} />} />;
+      break;
+    case 'bord':
+      screen = <Tables key={r.code} render={(m) => <m.TableScreen code={r.code} />} />;
       break;
     default:
       screen = <Start />;

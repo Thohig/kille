@@ -136,6 +136,37 @@ export function createTable(url: string, req: CreateRequest, opts: SocketOptions
   });
 }
 
+/** Finns bordet? Öppnar en förbindelse, frågar och stänger. */
+export function checkTable(url: string, code: string, opts: SocketOptions & { timeoutMs?: number } = {}): Promise<'finns' | 'saknas' | 'fel'> {
+  return new Promise((resolve) => {
+    let done = false;
+    let socket: SocketLike | null = null;
+    const finish = (answer: 'finns' | 'saknas' | 'fel') => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      socket?.close(1000);
+      resolve(answer);
+    };
+    const timer = setTimeout(() => finish('fel'), opts.timeoutMs ?? 5000);
+    try {
+      socket = (opts.createSocket ?? defaultSocket)(url);
+    } catch {
+      return finish('fel');
+    }
+    const s = socket;
+    s.addEventListener('open', () => sendJson(s, { t: 'bord', code } satisfies ServiceRequest));
+    s.addEventListener('error', () => {});
+    s.addEventListener('message', (e) => {
+      const msg = parseMessage(e.data);
+      if (msg?.t === 'bord-ok') finish('finns');
+      else if (msg?.t === 'bord-saknas') finish('saknas');
+      else if (msg?.t === 'fel') finish('fel');
+    });
+    s.addEventListener('close', () => finish('fel'));
+  });
+}
+
 /**
  * - ansluter: första försöket pågår
  * - ansluten: bordet finns och förbindelsen är öppen (skicka hello nu)
@@ -158,13 +189,23 @@ export interface TableOptions extends SocketOptions {
   giveUpMs?: number;
 }
 
-/** Ansluter till ett bord och återansluter själv. Skicka hello vid varje `ansluten`. */
+/**
+ * Ansluter till ett bord och återansluter själv. Skicka hello vid varje `ansluten`.
+ * `onStatus` ger den aktuella statusen direkt, även om förbindelsen redan är klar.
+ */
 export function openTable(url: string, code: string, opts: TableOptions = {}): TableConnection {
   const [minRetry, maxRetry] = opts.retryMs ?? [1000, 15_000];
   const giveUpMs = opts.giveUpMs ?? 30_000;
   const create = opts.createSocket ?? defaultSocket;
   const msgs = new Emitter<HostMsg>();
-  const status = new Emitter<TableStatus>();
+  const statusEmitter = new Emitter<TableStatus>();
+  let current: TableStatus = 'ansluter';
+  const status = {
+    emit: (s: TableStatus) => {
+      current = s;
+      statusEmitter.emit(s);
+    },
+  };
   let socket: SocketLike | null = null;
   let bound = false;
   let stopped = false;
@@ -234,7 +275,12 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
       onMessage: (cb) => msgs.on(cb),
       close,
     },
-    onStatus: (cb) => status.on(cb),
+    /** Den som börjar lyssna får den aktuella statusen direkt, så att `ansluten` inte missas. */
+    onStatus: (cb) => {
+      const off = statusEmitter.on(cb);
+      cb(current);
+      return off;
+    },
     close,
   };
 }

@@ -8,12 +8,15 @@ export type Route =
   | { name: 'skapa-rum' }
   | { name: 'ga-med' }
   | { name: 'kortleken' }
-  | { name: 'rum'; code: string };
+  | { name: 'rum'; code: string }
+  | { name: 'bord'; code: string };
 
 export function parseHash(hash: string): Route {
   const h = decodeURIComponent(hash.replace(/^#\/?/, ''));
   const rum = /(?:^|&)rum=([A-Za-z0-9]{4,12})/.exec(h);
   if (rum) return { name: 'rum', code: rum[1].toUpperCase() };
+  const bord = /(?:^|&)bord=([A-Za-z0-9]{4,12})/.exec(h);
+  if (bord) return { name: 'bord', code: bord[1].toUpperCase() };
   switch (h) {
     case 'botar':
     case 'samma-enhet':

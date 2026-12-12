@@ -265,4 +265,15 @@ describe('bordstjänsten', () => {
     expect(anna.client.seat.value).toBe('s1');
     expect(anna.client.lobby.value?.seats[0].isHost).toBe(true);
   });
+
+  it('missar inte ansluten om lyssnaren kopplas in sent', async () => {
+    const { url } = await start();
+    const { code } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const conn = openTable(url, code, { createSocket });
+    cleanups.push(() => conn.close());
+    await new Promise((r) => setTimeout(r, 200));
+    const seen: TableStatus[] = [];
+    conn.onStatus((s) => seen.push(s));
+    expect(seen).toEqual(['ansluten']);
+  });
 });
