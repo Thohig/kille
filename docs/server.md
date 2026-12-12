@@ -274,6 +274,8 @@ Inget av detta rör regelmotorn eller spelen.
 
 ## Servern
 
+Servern heter **github pages server** i Hetzners konsol (namnbytt 2026-12-12).
+
 Undersökt 2026-12-12 (bara läst, inget ändrat): Ubuntu 26.04, x86_64, 4 GB minne, Node 22 och
 Caddy 2.6 från cloud-init för reläet. Brandväggen släpper in 22, 80, 443 och reläets 8661.
 Reläet lyssnar på 127.0.0.1:8660 och nås via `/net`, `/health` och `/mac*`.
