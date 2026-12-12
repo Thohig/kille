@@ -95,6 +95,23 @@ andra 26. Lägst poäng vinner. Regler i [`src/games/hjarter/`](../src/games/hja
 Den vanliga kortleken ritas i varje kortlek: färgsymbol och valör i mitten, valör och
 färgsymbol i hörnet (Kn, D, K och E för knekt, dam, kung och ess).
 
+## Harpan och Klondike (patiens)
+
+Samma patiens under två namn. Harpan är det svenska namnet på Klondike. Här vänder **Harpan ett
+kort** åt gången och **Klondike tre**. Motorn finns i [`src/games/harpan/`](../src/games/harpan/).
+
+- 52 kort. Sju högar med 1–7 kort där bara det översta är öppet; resten (24 kort) är leken.
+- Fyra grundhögar, en per färg, som byggs från ess till kung.
+- I högarna bygger man nedåt i växlande färg. Ett öppet kort flyttas med korten ovanpå, och ett
+  dolt kort som blir överst vänds. Bara en kung får läggas på en tom hög.
+- Bara det översta kortet i vändhögen går att spela. När leken är slut läggs vändhögen tillbaka,
+  hur många gånger som helst.
+- Kort på grundhögarna får tas ner igen.
+
+**Tips** föreslår ett drag. Det föredrar att lägga upp kort och vända dolda kort, och föreslår att
+vända från leken bara om ett kort i leken kan läggas någonstans. Följer man bara tipsen går ungefär
+hälften av givarna ut i Harpan och var åttonde i Klondike.
+
 ## Cucù är inte med
 
 Italienska Cucù hör till samma familj, men källorna går isär om grundreglerna (byte åt höger,

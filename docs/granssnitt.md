@@ -18,9 +18,10 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 | `#rum=KOD` | Lobby och parti i ett rum i fliken | `Room.tsx` |
 | `#bord=KOD` | Lobby och parti vid ett bord på servern | `Bord.tsx` |
 | `#kortleken` | Korten förklarade | `Deck.tsx` |
+| `#harpan`, `#klondike` | Patiensen, med 1 eller 3 kort åt gången | `Patiens.tsx` |
 
 **Startsidan** har ett enda läge, **Snabbspel**: en spelväljare (som minns spelet) och knappen
-**Spela**. Därunder finns bara Korten förklarade och Välj kortlek.
+**Spela**. Därunder finns rutan **Patiens** med Harpan och Klondike, och sist Korten förklarade och Välj kortlek.
 
 - När servern svarar och har plats ger Spela en plats vid ett snabbbord på servern.
 - Annars (ingen `VITE_BORD_URL`, servern svarar inte eller är full) startar Spela ett parti mot
@@ -52,6 +53,16 @@ just nu. Vid ett bord finns dessutom:
 `Bord.tsx` laddas för sig och drar inte in Trystero. Utan `VITE_BORD_URL` visas bara rum.
 
 ## Spelborden
+
+**Harpan och Klondike** ([`Patiens.tsx`](../src/ui/Patiens.tsx), laddas för sig)
+
+- Leken, vändhögen och fyra grundhögar överst, sju högar under. Kortstorleken följer bredden.
+- Tryck på leken för att vända. Tryck på ett kort för att flytta det dit det passar (grundhögen
+  först). Passar det ingenstans väljs det, och nästa tryck på en hög flyttar det dit.
+- **Ångra** (upp till 300 drag), **Tips** (blinkar kortet och målet), **Lägg upp alla** när alla
+  kort är öppna, **Ny giv** och **Dagens giv** (samma giv för alla samma dag).
+- Partiet och statistiken (vunna, spelade, vinster i rad) sparas per patiens i `localStorage`
+  (`kille.patiens.harpan`, `kille.patiens.klondike`). En påbörjad giv som byts ut räknas som förlorad.
 
 [`GameTable.tsx`](../src/ui/GameTable.tsx) väljer bord efter spel och lägger regelpanelen bredvid.
 

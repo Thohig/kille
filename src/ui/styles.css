@@ -567,3 +567,58 @@ input[type='text']::placeholder { color: var(--dampad); }
 .bordlista .btn { flex: none; }
 .nedrakning { font-size: 2.4rem; font-family: var(--font-rubrik); text-align: center; margin: 0; font-variant-numeric: tabular-nums; }
 
+
+/* ── Patiens (Harpan, Klondike) ──────────────────────────── */
+.sida-patiens { max-width: 640px; }
+.patiens {
+  --pat-w: calc(72px * var(--k));
+  --pat-h: calc(108px * var(--k));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  touch-action: manipulation;
+}
+.pat-rad, .pat-hogar { display: grid; grid-template-columns: repeat(7, var(--pat-w)); gap: 6px; justify-content: space-between; }
+.pat-hogar { align-items: start; min-height: calc(var(--pat-h) * 3); }
+.pat-plats {
+  appearance: none;
+  position: relative;
+  width: var(--pat-w);
+  height: var(--pat-h);
+  padding: 0;
+  border: 2px dashed var(--natt-3);
+  border-radius: calc(8px * var(--k));
+  background: transparent;
+  color: var(--natt-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.pat-plats:has(.kort) { border-color: transparent; }
+.pat-plats:disabled { cursor: default; }
+.pat-lek .kort { position: absolute; inset: 0; }
+.pat-om, .pat-symbol { font-size: calc(36px * var(--k)); line-height: 1; }
+.pat-om { color: var(--dampad); }
+.pat-vand { grid-column: span 2; position: relative; height: var(--pat-h); }
+.pat-vand .pat-kort { position: absolute; top: 0; }
+.pat-grund .pat-kort { position: absolute; inset: -2px; }
+.pat-hog { position: relative; width: var(--pat-w); }
+.pat-hog .pat-kort { position: absolute; left: 0; }
+.pat-kort { appearance: none; display: block; border: 0; background: none; padding: 0; margin: 0; border-radius: calc(8px * var(--k)); cursor: pointer; }
+.pat-stilla { cursor: default; }
+.pat-kort.vald .kort { box-shadow: 0 0 0 3px var(--ockra), 0 6px 14px rgba(0, 0, 0, 0.4); }
+.pat-kort.vald { transform: translateY(-4px); }
+.tips { animation: pat-tips 0.9s ease-in-out 2; border-radius: calc(8px * var(--k)); }
+.pat-kort.tips .kort { box-shadow: 0 0 0 3px var(--papper); }
+@keyframes pat-tips { 50% { box-shadow: 0 0 0 4px var(--papper); } }
+/* Korten blir små i patiensen: större hörn, inget namn. */
+.patiens .kort { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); padding: calc(7px * var(--s)); }
+.patiens .kort .kort-value { font-size: calc(30px * var(--s)); line-height: 0.95; display: flex; flex-direction: row; align-items: baseline; gap: 1px; }
+.patiens .kort .kort-name { display: none; }
+.patiens .kort-art { justify-content: flex-end; }
+.patiens .kort-svg { width: calc(78px * var(--s)); height: calc(78px * var(--s)); }
+.pat-knappar > .btn { flex: 1; }
+.pat-status { text-align: center; }
+.pat-vinst { text-align: center; align-items: center; }
+.pat-regler ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; }

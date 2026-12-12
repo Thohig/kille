@@ -16,6 +16,7 @@ dessutom köras i en liten bordstjänst på en egen server.
 | Femkortskille | 3–8 | Knacka och spela fem stick om potten; sista sticket vinner. |
 | Krypkille | 3–7 | Ta över eller krypa; högst kort i sista sticket förlorar ett liv. |
 | Hjärter | 4 | Undvik hjärter (1 poäng) och spader dam (13); lägst poäng vinner. |
+| Harpan och Klondike | 1 | Patiens med vanlig kortlek. Harpan vänder ett kort åt gången, Klondike tre. |
 
 Alla regler och husreglernas standardvärden: [docs/regler.md](docs/regler.md). Reglerna för
 partiet som spelas finns också i spelet bakom knappen **?**.

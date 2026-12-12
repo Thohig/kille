@@ -30,6 +30,18 @@ function Tables({ render }: { render: (m: TableModule) => preact.ComponentChildr
   return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">Laddar…</p></div>;
 }
 
+// Patienserna laddas för sig.
+type PatienceModule = typeof import('./Patiens');
+let patienceModule: PatienceModule | null = null;
+
+function Patience({ render }: { render: (m: PatienceModule) => preact.ComponentChildren }) {
+  const [mod, setMod] = useState(patienceModule);
+  useEffect(() => {
+    if (!mod) void import('./Patiens').then((m) => setMod((patienceModule = m)));
+  }, []);
+  return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">Laddar…</p></div>;
+}
+
 export function App() {
   const r = route.value;
   let screen;
@@ -49,6 +61,10 @@ export function App() {
       break;
     case 'kortleken':
       screen = <Deck />;
+      break;
+    case 'harpan':
+    case 'klondike':
+      screen = <Patience key={r.name} render={(m) => <m.Patiens variant={r.name as 'harpan' | 'klondike'} />} />;
       break;
     case 'rum':
       screen = <Rooms key={r.code} render={(m) => <m.RoomScreen code={r.code} />} />;

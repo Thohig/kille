@@ -113,6 +113,15 @@ export function Start() {
         {state === 'ja' && <Others game={game} />}
       </section>
 
+      <section class="kort-ruta" aria-labelledby="patiens-rubrik">
+        <h3 id="patiens-rubrik">Patiens</h3>
+        <div class="knapprad">
+          <button class="btn btn-diskret" onClick={() => go('harpan')}>Harpan</button>
+          <button class="btn btn-diskret" onClick={() => go('klondike')}>Klondike</button>
+        </div>
+        <p class="dampad liten">Samma patiens med vanlig kortlek. Harpan vänder ett kort åt gången, Klondike tre.</p>
+      </section>
+
       <nav class="knappar" aria-label="Mer">
         <button class="btn btn-diskret" onClick={() => go('kortleken')}>Korten förklarade</button>
         <button class="btn btn-diskret" onClick={() => (showThemePicker.value = true)}>Välj kortlek</button>
