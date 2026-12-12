@@ -63,7 +63,14 @@ export function Start() {
       saveSession(openTableKey(code), '1');
       go(`bord=${code}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Snabbspelet gick inte att starta.');
+      const message = e instanceof Error ? e.message : 'Snabbspelet gick inte att starta.';
+      // Blev servern full eller slutade svara sedan sidan frågade spelar man mot botar, som när det syns i förväg.
+      const fallback = message.startsWith('Servern är full') ? 'full' : message.startsWith('Servern svarar inte') ? 'nej' : null;
+      if (fallback) {
+        serverState.value = fallback;
+        return startBotGame(game);
+      }
+      setError(message);
       setBusy(false);
     }
   };
@@ -95,7 +102,9 @@ export function Start() {
         </div>
         <p class="dampad liten">
           {offline
-            ? BORD_URL
+            ? state === 'full'
+              ? 'Servern är full just nu, så du spelar mot botar här på enheten.'
+              : BORD_URL
               ? 'Servern nås inte just nu, så du spelar mot botar här på enheten.'
               : 'Du spelar mot botar här på enheten.'
             : 'Du hamnar vid ett bord med andra som väntar. Efter 20 sekunder fyller botar de tomma platserna.'}
