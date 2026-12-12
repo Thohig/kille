@@ -44,8 +44,8 @@ Inget nytt i själva spelet: ett öppet bord är ett vanligt bord med en flagga.
   tid per drag och om husreglerna avviker från standard. Ett klick öppnar `#bord=KOD` och man får
   en plats som vanligt.
 - **Platsgräns per spel.** Ett öppet bord tar emot högst spelets `maxPlayers` (Hjärter 4,
-  Krypkille 7 …), inte 10. Kommer man när det är fullt blir man åskådare. Gränsen blir ett nytt
-  alternativ i `GameHost` (`seatLimit: 'game'`); privata bord och rum behåller 10 som idag.
+  Krypkille 7 …), inte 10. Kommer man när det är fullt blir man åskådare. Gränsen följer
+  flaggan `open` i `GameHost` (`maxSeats`); privata bord och rum behåller 10 som idag.
 - **Värden** av ett öppet bord kan göra allt som idag, också ta bort en spelare i lobbyn. Byter
   värden spel ändras platsgränsen; platser över gränsen tas inte bort, men bordet listas inte
   förrän det finns en ledig plats.
@@ -54,7 +54,8 @@ Inget nytt i själva spelet: ett öppet bord är ett vanligt bord med en flagga.
 
 ## Titta på
 
-- Listan **Pågår just nu** visar öppna bord vars parti har börjat: spel, runda och antal spelare.
+- Listan **Pågår just nu** visar öppna bord vars parti har börjat: spel, antal platser och hur
+  många av dem som är människor.
 - Ett klick öppnar `#bord=KOD` och man blir åskådare, precis som idag. Åskådarvyn visar aldrig
   dolda kort.
 - Privata bord syns aldrig, varken i lobbyn eller under partiet.
@@ -127,7 +128,7 @@ ingen värdpanel (bara Lämna bordet).
 ```json
 {
   "lobby": [{ "code": "K7PQ2M", "game": "gnav", "players": 2, "max": 10, "turnSeconds": 30, "quick": false, "customRules": true }],
-  "pagar": [{ "code": "X2H2TH", "game": "hjarter", "round": 3, "players": 4 }],
+  "pagar": [{ "code": "X2H2TH", "game": "hjarter", "players": 4, "humans": 2 }],
   "antal": { "gnav": 3, "hjarter": 1 }
 }
 ```
@@ -145,7 +146,7 @@ ingen värdpanel (bara Lämna bordet).
 |---|---|
 | `src/net/ws.ts` | `CreateRequest.open?: boolean`; ny `ServiceRequest` `{ t: 'snabbspel', game }` |
 | `src/net/protocol.ts` | `LobbyInfo.open`, `LobbyInfo.quick`, `LobbyInfo.startsInMs` |
-| `src/net/host.ts` | `seatLimit: 'game'`, ett sätt att sätta namn från servern (`nameFor`), `startsInMs` i lobbyn; snapshot version 4 med `open` och `quick` |
+| `src/net/host.ts` | `open`, `quick` och `maxSeats`, ett sätt att sätta namn från servern (`nameFor`), `startsInMs` i lobbyn; snapshot version 4 med `open` och `quick` |
 | `server/tables.ts` | `open`/`quick` per bord, `quickPlay(game)`, nedräkning och start i `tick()`, `listing()` |
 | `server/app.ts` | `GET <sökväg>/lista`, kuvertet `snabbspel`, nya gränser |
 | `server/names.ts` | Slumpade namn (ny) |
@@ -186,6 +187,17 @@ Varje steg går att prova för sig och lämnar privata bord och rum orörda.
 
 1. **Platsgräns och öppna bord i `GameHost` och `Tables`.** `seatLimit`, `open`, snapshot version 4,
    `listing()`. Tester.
+   *Byggt.* Avvikelser från förslaget:
+   - Platsgränsen följer `open` (`GameHost.maxSeats`) i stället för ett eget alternativ
+     `seatLimit`. Ett snabbbord (`quick`) är alltid öppet.
+   - `LobbyInfo` har redan `open`, `quick` och `maxSeats`, så att gränssnittet kan visa dem i steg 5.
+   - Pågående partier i listan har antal människor (`humans`) i stället för runda, eftersom spelen
+     inte har ett gemensamt rundbegrepp.
+   - Gränsen 2 öppna bord per IP-adress (`openPerIp`) kom med redan här, eftersom `{ t: 'skapa',
+     open: true }` fungerar från och med detta steg. Bord som återställs efter en omstart räknas
+     inte mot gränsen.
+   - Snapshot version 4 läses och skrivs; version 1–3 blir privata bord.
+   - 179 tester (8 nya).
 2. **Listan.** `GET /kille/lista` med cache och origin. Tester i `server/ws.test.ts`.
 3. **Slumpade namn.** `server/names.ts` och namn från servern vid öppna bord. Tester.
 4. **Snabbspel i tjänsten.** `quickPlay`, nedräkning, botar och start i `tick()`, kuvertet

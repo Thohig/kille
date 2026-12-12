@@ -59,6 +59,12 @@ export interface LobbyInfo {
   rules: unknown;
   settings: HostSettings;
   started: boolean;
+  /** Öppet bord på servern: syns i listan för alla. */
+  open?: boolean;
+  /** Snabbbord: fasta regler och ingen värd som ändrar dem. */
+  quick?: boolean;
+  /** Högst så här många platser (spelets maxPlayers vid öppna bord, annars 10). */
+  maxSeats?: number;
 }
 
 export interface ClockInfo {

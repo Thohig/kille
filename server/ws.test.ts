@@ -228,6 +228,19 @@ describe('bordstjänsten', () => {
     await expect(c.opened).rejects.toThrow(/429/);
   });
 
+  it('har en gräns för öppna bord per IP; privata bord påverkas inte', async () => {
+    const { url, server } = await start({ limits: { openPerIp: 2 } });
+    const req = { name: 'Anna', game: 'gnav' as const, open: true };
+    const a = await createTable(url, req, { createSocket });
+    await createTable(url, req, { createSocket });
+    await expect(createTable(url, req, { createSocket })).rejects.toThrow('Du har redan 2 öppna bord. Skapa ett privat bord i stället.');
+    await createTable(url, { ...req, open: false }, { createSocket });
+    // Ett stängt öppet bord ger plats för ett nytt.
+    server.tables.close(server.tables.get(a.code)!, 'tom');
+    await createTable(url, req, { createSocket });
+    expect(server.tables.all().filter((t) => t.host.open)).toHaveLength(2);
+  });
+
   it('gör det dyrt att gissa bordskoder', async () => {
     const { url } = await start({ limits: { unknownPerMin: 2 } });
     for (let i = 0; i < 2; i++) {

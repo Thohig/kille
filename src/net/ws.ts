@@ -14,6 +14,8 @@ export interface CreateRequest {
   game: GameId;
   rules?: Record<string, unknown>;
   settings?: Partial<HostSettings>;
+  /** Öppet bord: syns i listan för alla. Standard: privat. */
+  open?: boolean;
 }
 
 export type ServiceRequest = ({ t: 'skapa' } & CreateRequest) | { t: 'bord'; code: string };

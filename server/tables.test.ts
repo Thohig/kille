@@ -96,3 +96,77 @@ describe('Tables', () => {
     expect(tables.size).toBe(0);
   });
 });
+
+describe('öppna bord i Tables', () => {
+  /** Ett bord med värden ansluten. */
+  function seated(tables: Tables, req: Parameters<Tables['create']>[0]) {
+    const { code } = tables.create(req);
+    const t = tables.get(code)!;
+    t.host.attach(createLocalLink().host, t.host.seats[0].id);
+    return t;
+  }
+
+  it('skapar privata bord som standard och öppna på begäran', () => {
+    const { tables } = setup();
+    expect(seated(tables, { name: 'A', game: 'gnav' }).host.open).toBe(false);
+    expect(seated(tables, { name: 'B', game: 'gnav', open: true }).host.open).toBe(true);
+    tables.dispose();
+  });
+
+  it('listar öppna bord i lobbyn med lediga platser, äldst först, utan namn', () => {
+    const { tables, clock } = setup(10);
+    const first = seated(tables, { name: 'Anna', game: 'hjarter', open: true });
+    clock.advance(1000);
+    const second = seated(tables, { name: 'Bo', game: 'gnav', open: true, rules: { startingLives: 2 }, settings: { turnSeconds: 60 } });
+    seated(tables, { name: 'Privat', game: 'gnav' });
+    // Öppet men ingen ansluten människa.
+    tables.create({ name: 'Borta', game: 'gnav', open: true });
+    // Öppet men fullt.
+    const full = seated(tables, { name: 'Full', game: 'hjarter', open: true });
+    for (let i = 0; i < 3; i++) full.host.addBot();
+
+    const { lobby } = tables.listing();
+    expect(lobby).toEqual([
+      { code: first.code, game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false },
+      { code: second.code, game: 'gnav', players: 1, max: 10, turnSeconds: 60, quick: false, customRules: true },
+    ]);
+    expect(JSON.stringify(tables.listing())).not.toMatch(/Anna|Bo|Privat|token/);
+    tables.dispose();
+  });
+
+  it('listar pågående öppna partier och räknar alla pågående per spel', () => {
+    const { tables } = setup(10);
+    const open = seated(tables, { name: 'A', game: 'gnav', open: true });
+    open.host.addBot();
+    open.host.start(1);
+    const priv = seated(tables, { name: 'B', game: 'gnav' });
+    priv.host.addBot();
+    priv.host.start(2);
+    const listing = tables.listing();
+    expect(listing.lobby).toEqual([]);
+    expect(listing.pagar).toEqual([{ code: open.code, game: 'gnav', players: 2, humans: 1 }]);
+    expect(listing.antal).toEqual({ gnav: 2 });
+    tables.dispose();
+  });
+
+  it('öppna bord överlever en omstart', () => {
+    const storage = new Map<string, string>();
+    const fake = {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => void storage.set(k, v),
+      removeItem: (k: string) => void storage.delete(k),
+      keys: () => [...storage.keys()],
+      flush: () => {},
+    };
+    const clock = fakeClock();
+    const config = { maxTables: 3, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now: clock.now, storage: fake as never };
+    const before = new Tables(config);
+    const { code } = before.create({ name: 'A', game: 'gnav', open: true });
+    before.dispose();
+    const after = new Tables(config);
+    expect(after.restoreAll()).toBe(1);
+    expect(after.get(code)!.host.open).toBe(true);
+    after.dispose();
+  });
+});
+

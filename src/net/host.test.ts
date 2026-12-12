@@ -605,11 +605,11 @@ describe('värdskap som flyttar och att lämna', () => {
 });
 
 describe('sparat format', () => {
-  it('version 3 sparar när bordet skapades', () => {
+  it('sparar när bordet skapades', () => {
     const storage = memoryStorage();
     const host = new GameHost({ storageKey: 'k', storage, botDelay: 0, manualClock: true, createdAt: 1234 });
     host.addHuman('Anna', true);
-    expect(JSON.parse(storage.getItem('k')!)).toMatchObject({ version: 3, createdAt: 1234 });
+    expect(JSON.parse(storage.getItem('k')!)).toMatchObject({ version: 4, createdAt: 1234 });
     const restored = GameHost.restore({ storageKey: 'k', storage, botDelay: 0, manualClock: true })!;
     expect(restored.createdAt).toBe(1234);
     host.dispose();
@@ -635,3 +635,52 @@ describe('sparat format', () => {
     expect(GameHost.restore({ storageKey: 'k', storage, manualClock: true })).toBeNull();
   });
 });
+
+describe('öppna bord', () => {
+  it('tar emot högst spelets antal spelare; privata bord 10', async () => {
+    const open = new GameHost({ storage: undefined, botDelay: 0, manualClock: true, open: true });
+    open.setGame('hjarter');
+    open.addHuman('Anna', true);
+    for (let i = 0; i < 3; i++) open.addBot();
+    expect(open.maxSeats).toBe(4);
+    expect(() => open.addBot()).toThrow('Det finns inga lediga platser.');
+    const late = connect(open);
+    late.client.send({ t: 'hello', name: 'Sen' });
+    await tick();
+    expect(late.inbox).toContainEqual({ t: 'welcome', seat: null, token: null });
+    expect(open.seats).toHaveLength(4);
+    expect(open.lobby()).toMatchObject({ open: true, quick: false, maxSeats: 4 });
+
+    const priv = new GameHost({ storage: undefined, botDelay: 0, manualClock: true });
+    priv.setGame('hjarter');
+    priv.addHuman('Anna', true);
+    for (let i = 0; i < 9; i++) priv.addBot();
+    expect(priv.maxSeats).toBe(MAX_SEATS);
+    expect(priv.lobby()).toMatchObject({ open: false, maxSeats: 10 });
+    open.dispose();
+    priv.dispose();
+  });
+
+  it('ett snabbbord är alltid öppet', () => {
+    const host = new GameHost({ storage: undefined, manualClock: true, quick: true });
+    expect([host.open, host.quick]).toEqual([true, true]);
+    host.dispose();
+  });
+
+  it('version 4 sparar öppet och snabbt; äldre sparningar blir privata', () => {
+    const storage = memoryStorage();
+    const host = new GameHost({ storageKey: 'k', storage, botDelay: 0, manualClock: true, quick: true });
+    host.addHuman('Anna', true);
+    expect(JSON.parse(storage.getItem('k')!)).toMatchObject({ version: 4, open: true, quick: true });
+    const restored = GameHost.restore({ storageKey: 'k', storage, botDelay: 0, manualClock: true })!;
+    expect([restored.open, restored.quick]).toEqual([true, true]);
+    host.dispose();
+    restored.dispose();
+
+    storage.setItem('g', JSON.stringify({ version: 3, createdAt: 5, game: 'gnav', seats: [], rules: {}, settings: {}, state: null, nextSeat: 1 }));
+    const old = GameHost.restore({ storageKey: 'g', storage, manualClock: true })!;
+    expect([old.open, old.quick]).toEqual([false, false]);
+    old.dispose();
+  });
+});
+

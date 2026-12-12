@@ -19,6 +19,8 @@ export interface Limits {
   createsPerHour: number;
   /** Okända bordskoder per IP och minut. */
   unknownPerMin: number;
+  /** Öppna bord samtidigt per IP (bara de som skapats sedan start). */
+  openPerIp: number;
 }
 
 export interface ServerConfig extends TablesConfig {
@@ -43,6 +45,7 @@ export const DEFAULT_LIMITS: Limits = {
   perIp: 20,
   createsPerHour: 10,
   unknownPerMin: 20,
+  openPerIp: 2,
 };
 
 const CLOSE_TEXT: Record<CloseReason, string | null> = {
@@ -106,10 +109,13 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   const creates = limiter(limits.createsPerHour, 3_600_000, now);
   const unknown = limiter(limits.unknownPerMin, 60_000, now);
   const allowed = (origin: string | undefined) => !!origin && config.origins.includes(origin);
+  /** Vem som skapade varje öppet bord, för gränsen openPerIp. */
+  const openBy = new Map<string, string>();
   /** Har förbindelsen svarat på senaste pingen? */
   const alive = new WeakMap<WebSocket, boolean>();
 
   tables.onClose((t, reason) => {
+    openBy.delete(t.code);
     const text = CLOSE_TEXT[reason];
     for (const ws of sockets.get(t.code) ?? []) {
       if (text) ws.send(JSON.stringify({ t: 'error', message: text } satisfies HostMsg));
@@ -180,9 +186,15 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           reply({ t: 'fel', message: 'Du har skapat för många bord. Vänta en stund.' });
           return ws.close(1008);
         }
+        const open = msg.open === true;
+        if (open && [...openBy.values()].filter((o) => o === ip).length >= limits.openPerIp) {
+          reply({ t: 'fel', message: `Du har redan ${limits.openPerIp} öppna bord. Skapa ett privat bord i stället.` });
+          return ws.close(1000);
+        }
         try {
           const { code, token } = tables.create(msg as unknown as CreateRequest);
-          log(`bord skapat, ${tables.size} totalt`);
+          if (open) openBy.set(code, ip);
+          log(`${open ? 'öppet ' : ''}bord skapat, ${tables.size} totalt`);
           reply({ t: 'skapat', code, token });
         } catch (e) {
           reply({ t: 'fel', message: e instanceof Error ? e.message : 'Bordet gick inte att skapa.' });

@@ -21,7 +21,7 @@ export interface Seat {
 }
 
 interface Snapshot {
-  version: 3;
+  version: 4;
   /** När partiet (bordet) skapades, ms sedan 1970. */
   createdAt: number;
   game: GameId;
@@ -30,6 +30,10 @@ interface Snapshot {
   settings: HostSettings;
   state: unknown | null;
   nextSeat: number;
+  /** Öppet bord: syns i listan och tar emot högst spelets antal spelare. */
+  open: boolean;
+  /** Snabbbord: fasta regler, startar självt. */
+  quick: boolean;
 }
 
 export const SPECTATOR = '__åskådare';
@@ -73,6 +77,10 @@ export interface HostOptions {
    * HOST_AWAY_MS eller lämnar. Av i rum i fliken, där värden håller partiet.
    */
   hostTransfer?: boolean;
+  /** Öppet bord (bara på servern). Sparas och återställs. */
+  open?: boolean;
+  /** Snabbbord (bara på servern). Sparas och återställs. */
+  quick?: boolean;
 }
 
 type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
@@ -91,6 +99,10 @@ export class GameHost {
   state: unknown | null = null;
   /** När bordet skapades. */
   createdAt: number;
+  /** Öppet bord: syns i listan, och lobbyn tar emot högst spelets maxPlayers. */
+  open: boolean;
+  /** Snabbbord: fasta regler, startar självt. Alltid öppet. */
+  quick: boolean;
   private seq = 0;
   private nextSeat = 1;
   private links = new Map<string, Set<HostLink>>();
@@ -111,6 +123,8 @@ export class GameHost {
     this.storage = 'storage' in opts ? opts.storage : typeof localStorage !== 'undefined' ? localStorage : undefined;
     this.now = opts.now ?? Date.now;
     this.createdAt = opts.createdAt ?? this.now();
+    this.quick = !!opts.quick;
+    this.open = !!opts.open || this.quick;
     if (!opts.manualClock) {
       // Tidsstämplar i stället för långa setTimeout: tål att webbläsaren bromsar bakgrundsflikar.
       this.interval = setInterval(() => this.tick(), 500);
@@ -120,6 +134,11 @@ export class GameHost {
 
   get def(): AnyGameDef {
     return getGame(this.game);
+  }
+
+  /** Högst så här många platser i lobbyn: spelets maxPlayers vid öppna bord, annars MAX_SEATS. */
+  get maxSeats(): number {
+    return this.open ? Math.min(this.def.maxPlayers, MAX_SEATS) : MAX_SEATS;
   }
 
   static restore(opts: HostOptions & { storageKey: string }): GameHost | null {
@@ -132,17 +151,22 @@ export class GameHost {
     try {
       const snap = JSON.parse(raw) as
         | Snapshot
-        | Omit<Snapshot, 'version' | 'createdAt'> & { version: 2 }
+        | Omit<Snapshot, 'version' | 'open' | 'quick'> & { version: 3 }
+        | Omit<Snapshot, 'version' | 'createdAt' | 'open' | 'quick'> & { version: 2 }
         | { version: 1; seats: Seat[]; rules: unknown; state: unknown; nextSeat: number };
       if (!Array.isArray(snap.seats)) throw new Error('Trasig sparning');
       host.seats = snap.seats;
       host.nextSeat = snap.nextSeat;
       host.state = snap.state;
-      if (snap.version === 2 || snap.version === 3) {
+      if (snap.version === 2 || snap.version === 3 || snap.version === 4) {
         host.game = getGame(snap.game).id;
         host.settings = { ...DEFAULT_SETTINGS, ...snap.settings };
       }
-      if (snap.version === 3 && Number.isFinite(snap.createdAt)) host.createdAt = snap.createdAt;
+      if ((snap.version === 3 || snap.version === 4) && Number.isFinite(snap.createdAt)) host.createdAt = snap.createdAt;
+      if (snap.version === 4) {
+        host.quick = snap.quick === true;
+        host.open = snap.open === true || host.quick;
+      }
       host.rules = host.def.withDefaults(snap.rules as never);
     } catch {
       host.dispose();
@@ -175,6 +199,9 @@ export class GameHost {
       rules: structuredClone(this.rules),
       settings: { ...this.settings },
       started: this.state !== null,
+      open: this.open,
+      quick: this.quick,
+      maxSeats: this.maxSeats,
     };
   }
 
@@ -195,7 +222,7 @@ export class GameHost {
 
   addBot(personality?: Personality): Seat {
     this.assertLobby();
-    if (this.seats.length >= MAX_SEATS) throw new Error('Det finns inga lediga platser.');
+    if (this.seats.length >= this.maxSeats) throw new Error('Det finns inga lediga platser.');
     const p = personality ?? PERSONALITY_KEYS[this.seats.filter((s) => s.kind === 'bot').length % PERSONALITY_KEYS.length];
     const used = new Set(this.seats.map((s) => s.name));
     const name = BOT_NAMES.find((n) => !used.has(n)) ?? `Bot ${this.nextSeat}`;
@@ -322,7 +349,7 @@ export class GameHost {
         // Samma token från en annan flik medan platsen är ansluten räknas som ny spelare.
         if (known && known.kind === 'human' && !this.isConnected(known.id)) {
           bind(known.id);
-        } else if (this.state === null && this.seats.length < MAX_SEATS) {
+        } else if (this.state === null && this.seats.length < this.maxSeats) {
           bind(this.addHuman(msg.name).id);
         } else {
           spectator = true;
@@ -661,7 +688,7 @@ export class GameHost {
   private save(): void {
     if (!this.opts.storageKey || !this.storage) return;
     const snap: Snapshot = {
-      version: 3,
+      version: 4,
       createdAt: this.createdAt,
       game: this.game,
       seats: this.seats,
@@ -669,6 +696,8 @@ export class GameHost {
       settings: this.settings,
       state: this.state,
       nextSeat: this.nextSeat,
+      open: this.open,
+      quick: this.quick,
     };
     try {
       this.storage.setItem(this.opts.storageKey, JSON.stringify(snap));

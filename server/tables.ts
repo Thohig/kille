@@ -1,5 +1,5 @@
 // Alla bord i bordstjänsten: skapa, slå upp, gemensam klocka och städning.
-import { GAMES } from '../src/games';
+import { GAMES, getGame, type GameId } from '../src/games';
 import { newRoomCode } from '../src/net/code';
 import { GameHost, type HostOptions } from '../src/net/host';
 import type { CreateRequest } from '../src/net/ws';
@@ -28,6 +28,37 @@ export interface Table {
 }
 
 export type CloseReason = 'tom' | 'gammal' | 'avslut';
+
+/** Ett öppet bord i lobbyn med lediga platser. */
+export interface ListedLobby {
+  code: string;
+  game: GameId;
+  players: number;
+  max: number;
+  turnSeconds: number;
+  quick: boolean;
+  /** Husreglerna avviker från spelets standard. */
+  customRules: boolean;
+}
+
+/** Ett öppet bord vars parti har börjat. */
+export interface ListedGame {
+  code: string;
+  game: GameId;
+  players: number;
+  /** Människor vid bordet (inte botar). */
+  humans: number;
+}
+
+export interface Listing {
+  lobby: ListedLobby[];
+  pagar: ListedGame[];
+  /** Pågående partier per spel, alla bord (även privata). */
+  antal: Partial<Record<GameId, number>>;
+}
+
+export const LIST_LOBBY_MAX = 20;
+export const LIST_GAMES_MAX = 10;
 
 export class Tables {
   private tables = new Map<string, Table>();
@@ -62,7 +93,7 @@ export class Tables {
 
     let code = newRoomCode();
     while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
-    const host = new GameHost(this.hostOptions(code));
+    const host = new GameHost({ ...this.hostOptions(code), open: req.open === true });
     host.setGame(req.game);
     const seat = host.addHuman(req.name, true);
     // Samma kontroller som för värdkommandon över nätverket.
@@ -112,6 +143,45 @@ export class Tables {
       storageKey: code,
       // Aldrig Nodes eget localStorage: fil per bord, eller ingen lagring alls.
       storage: this.config.storage,
+    };
+  }
+
+  /**
+   * Öppna bord för listan på startsidan. I lobbyn: bara bord med lediga platser och minst en
+   * ansluten människa, äldst först. Pågående: nyast först. Inga namn, bara spel och antal.
+   */
+  listing(): Listing {
+    const lobby: (ListedLobby & { at: number })[] = [];
+    const pagar: (ListedGame & { at: number })[] = [];
+    const antal: Partial<Record<GameId, number>> = {};
+    for (const t of this.tables.values()) {
+      const h = t.host;
+      const started = h.state !== null;
+      if (started) antal[h.game] = (antal[h.game] ?? 0) + 1;
+      if (!h.open) continue;
+      const humans = h.seats.filter((s) => s.kind === 'human' && !s.left);
+      if (started) {
+        pagar.push({ code: t.code, game: h.game, players: h.seats.length, humans: humans.length, at: t.createdAt });
+        continue;
+      }
+      const connected = h.lobby().seats.some((s) => s.kind === 'human' && s.connected);
+      if (!connected || h.seats.length >= h.maxSeats) continue;
+      lobby.push({
+        code: t.code,
+        game: h.game,
+        players: h.seats.length,
+        max: h.maxSeats,
+        turnSeconds: h.settings.turnSeconds,
+        quick: h.quick,
+        customRules: JSON.stringify(h.rules) !== JSON.stringify(getGame(h.game).withDefaults()),
+        at: t.createdAt,
+      });
+    }
+    const strip = <T extends { at: number }>({ at: _at, ...rest }: T) => rest;
+    return {
+      lobby: lobby.sort((a, b) => a.at - b.at).slice(0, LIST_LOBBY_MAX).map(strip),
+      pagar: pagar.sort((a, b) => b.at - a.at).slice(0, LIST_GAMES_MAX).map(strip),
+      antal,
     };
   }
 
