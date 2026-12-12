@@ -47,6 +47,11 @@ export const AUTO_NEXT_ROUND_MS = 8_000;
 /** Hur länge värden får vara frånkopplad innan värdskapet flyttar (med hostTransfer). */
 export const HOST_AWAY_MS = 60_000;
 
+/** Platser vid ett snabbbord. Tomma platser fylls med botar när nedräkningen är slut. */
+export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, gnav: 5, femkortskille: 4, krypkille: 4, hjarter: 4 };
+/** Hur länge ett snabbbord väntar på fler människor innan botar fyller och partiet startar. */
+export const QUICK_WAIT_MS = 20_000;
+
 export const DEFAULT_SETTINGS: HostSettings = { turnSeconds: 0, takeover: true };
 /** Tillåtna val för tid per drag (sekunder). */
 export const TURN_SECONDS = [0, 15, 30, 60];
@@ -143,8 +148,12 @@ export class GameHost {
 
   /** Högst så här många platser i lobbyn: spelets maxPlayers vid öppna bord, annars MAX_SEATS. */
   get maxSeats(): number {
+    if (this.quick) return Math.min(QUICK_SIZE[this.game], this.def.maxPlayers);
     return this.open ? Math.min(this.def.maxPlayers, MAX_SEATS) : MAX_SEATS;
   }
+
+  /** När ett snabbbord startar (null när ingen väntar eller partiet pågår). */
+  private quickStartsAt: number | null = null;
 
   static restore(opts: HostOptions & { storageKey: string }): GameHost | null {
     const host = new GameHost(opts);
@@ -207,6 +216,7 @@ export class GameHost {
       open: this.open,
       quick: this.quick,
       maxSeats: this.maxSeats,
+      startsInMs: this.state === null && this.quickStartsAt !== null ? Math.max(0, this.quickStartsAt - this.now()) : null,
     };
   }
 
@@ -420,6 +430,7 @@ export class GameHost {
     if (!isPlainObject(cmd) || typeof cmd.type !== 'string') return 'Okänt kommando.';
     const c = cmd as HostCommand;
     const advance = c.type === 'nextRound' || c.type === 'restart';
+    if (this.quick && !advance) return 'Snabbbordet har fasta regler.';
     if (!seat.isHost && !(advance && this.opts.anyoneAdvances)) return 'Bara värden kan göra det.';
     try {
       switch (c.type) {
@@ -519,6 +530,7 @@ export class GameHost {
 
   /** Kontrollerar klockan. Anropas av den inbyggda intervallet, vid visibilitychange, eller av tester. */
   tick(): void {
+    this.checkQuickStart();
     this.checkHost();
     if (!this.state) return;
     const now = this.now();
@@ -567,9 +579,35 @@ export class GameHost {
 
   private hostAwaySince: number | null = null;
 
+  /**
+   * Snabbbord: nedräkningen börjar när första människan sätter sig. När tiden är ute, eller
+   * alla platser är tagna, fylls tomma platser med botar och partiet startar.
+   */
+  private checkQuickStart(): void {
+    if (!this.quick || this.state !== null) return;
+    const humans = this.seats.filter((s) => s.kind === 'human' && !s.left).length;
+    if (humans === 0) {
+      if (this.quickStartsAt !== null) {
+        this.quickStartsAt = null;
+        this.broadcast();
+      }
+      return;
+    }
+    const now = this.now();
+    if (this.quickStartsAt === null) {
+      this.quickStartsAt = now + QUICK_WAIT_MS;
+      this.broadcast();
+    }
+    if (now < this.quickStartsAt && this.seats.length < this.maxSeats) return;
+    this.quickStartsAt = null;
+    while (this.seats.length < this.maxSeats) this.addBot();
+    this.start();
+  }
+
   /** Flyttar värdskapet om värden har varit borta för länge, eller om ingen är värd. */
   private checkHost(): void {
-    if (!this.opts.hostTransfer) return;
+    // Snabbbord har ingen värd: reglerna är fasta och alla får gå vidare.
+    if (!this.opts.hostTransfer || this.quick) return;
     const host = this.seats.find((s) => s.isHost);
     if (!host) {
       this.hostAwaySince = null;

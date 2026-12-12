@@ -86,6 +86,33 @@ export class Tables {
   }
 
   /**
+   * Snabbspel: en plats vid det snabbbord för spelet som väntat längst och har en ledig plats,
+   * eller vid ett nytt. Snabbbord har standardregler, 30 s per drag och AI som tar över.
+   */
+  quickPlay(game: GameId): { code: string; token: string } {
+    if (!GAMES.some((g) => g.id === game)) throw new Error('Okänt spel.');
+    let table = [...this.tables.values()]
+      .filter((t) => {
+        const h = t.host;
+        return h.quick && h.state === null && h.game === game && h.seats.length < h.maxSeats && h.seats.some((s) => s.kind === 'human' && !s.left);
+      })
+      .sort((a, b) => a.createdAt - b.createdAt)[0];
+    if (!table) {
+      if (this.tables.size >= this.config.maxTables) throw new Error('Servern är full just nu. Försök igen om en stund.');
+      let code = newRoomCode();
+      while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
+      const host = new GameHost({ ...this.hostOptions(code), quick: true });
+      host.setGame(game);
+      host.setSettings({ turnSeconds: 30, takeover: true });
+      table = { code, host, createdAt: host.createdAt, lastHumanAt: this.now() };
+      this.tables.set(code, table);
+    }
+    const seat = table.host.addHuman('', false);
+    table.lastHumanAt = this.now();
+    return { code: table.code, token: seat.token! };
+  }
+
+  /**
    * Läser in sparade bord efter en omstart. Trasiga och för gamla bord tas bort.
    * Ingen räknas som ansluten, så tomma bord stängs som vanligt efter emptyMs.
    */

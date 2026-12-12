@@ -182,3 +182,34 @@ describe('namn i Tables', () => {
   });
 });
 
+describe('snabbspel i Tables', () => {
+  it('samlar spelare vid samma bord per spel, och skapar ett nytt när det har börjat eller är fullt', () => {
+    const { tables } = setup(10);
+    const a = tables.quickPlay('hjarter');
+    const b = tables.quickPlay('hjarter');
+    const g = tables.quickPlay('gnav');
+    expect(b.code).toBe(a.code);
+    expect(b.token).not.toBe(a.token);
+    expect(g.code).not.toBe(a.code);
+    const t = tables.get(a.code)!.host;
+    expect([t.quick, t.open, t.settings]).toEqual([true, true, { turnSeconds: 30, takeover: true }]);
+    expect(t.seats.every((s) => s.kind === 'human' && !s.isHost)).toBe(true);
+
+    tables.quickPlay('hjarter');
+    tables.quickPlay('hjarter');
+    // Fullt (4 i Hjärter) och därmed startat vid nästa tick.
+    tables.tick();
+    expect(t.state).not.toBeNull();
+    expect(tables.quickPlay('hjarter').code).not.toBe(a.code);
+    tables.dispose();
+  });
+
+  it('avvisar okända spel och respekterar taket', () => {
+    const { tables } = setup(1);
+    expect(() => tables.quickPlay('poker' as never)).toThrow('Okänt spel.');
+    tables.quickPlay('gnav');
+    expect(() => tables.quickPlay('hjarter')).toThrow(/Servern är full/);
+    tables.dispose();
+  });
+});
+

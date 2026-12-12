@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerView } from '../engine/types';
-import { AUTO_NEXT_ROUND_MS, DISCONNECT_GRACE_MS, GameHost, HOST_AWAY_MS, MAX_SEATS } from './host';
+import { AUTO_NEXT_ROUND_MS, DISCONNECT_GRACE_MS, GameHost, HOST_AWAY_MS, MAX_SEATS, QUICK_SIZE, QUICK_WAIT_MS } from './host';
 import { createLocalLink } from './local';
 import type { HostCommand, HostMsg } from './protocol';
 import { sanitizeRules } from './sanitize';
@@ -703,6 +703,78 @@ describe('namn vid öppna bord', () => {
   it('privata bord och rum behåller namnet spelaren skrev', () => {
     const host = new GameHost({ storage: undefined, manualClock: true, nameFor: () => 'Slump' });
     expect(host.addHuman('Anna', true).name).toBe('Anna');
+    host.dispose();
+  });
+});
+
+describe('snabbbord', () => {
+  function quick(game: 'hjarter' | 'gnav' = 'hjarter') {
+    const clock = fakeClock();
+    const host = new GameHost({ storage: undefined, botDelay: 0, manualClock: true, quick: true, hostTransfer: true, anyoneAdvances: true, now: clock.now });
+    host.setGame(game);
+    return { host, clock };
+  }
+
+  it('har fasta regler och ingen värd', () => {
+    const { host } = quick();
+    const a = host.addHuman('A', false);
+    expect(host.maxSeats).toBe(QUICK_SIZE.hjarter);
+    expect(host.command(a.id, { type: 'setRules', rules: {} })).toBe('Snabbbordet har fasta regler.');
+    expect(host.command(a.id, { type: 'addBot' })).toBe('Snabbbordet har fasta regler.');
+    expect(host.command(a.id, { type: 'backToLobby' })).toBe('Snabbbordet har fasta regler.');
+    connect(host, a.id);
+    host.tick();
+    expect(host.seats.some((s) => s.isHost)).toBe(false);
+    host.dispose();
+  });
+
+  it('startar med botar när nedräkningen är slut', () => {
+    const { host, clock } = quick('gnav');
+    expect(host.lobby().startsInMs).toBeNull();
+    host.addHuman('A', false);
+    host.tick();
+    expect(host.lobby().startsInMs).toBe(QUICK_WAIT_MS);
+    host.addHuman('B', false);
+    clock.advance(QUICK_WAIT_MS - 1);
+    host.tick();
+    expect(host.state).toBeNull();
+    expect(host.lobby().startsInMs).toBe(1);
+    clock.advance(1);
+    host.tick();
+    expect(host.state).not.toBeNull();
+    expect(host.seats.map((s) => s.kind)).toEqual(['human', 'human', 'bot', 'bot', 'bot']);
+    expect(host.lobby().startsInMs).toBeNull();
+    host.dispose();
+  });
+
+  it('startar direkt när alla platser är tagna av människor', () => {
+    const { host } = quick('hjarter');
+    for (let i = 0; i < 4; i++) host.addHuman(`P${i}`, false);
+    host.tick();
+    expect(host.state).not.toBeNull();
+    expect(host.seats.every((s) => s.kind === 'human')).toBe(true);
+    host.dispose();
+  });
+
+  it('nedräkningen nollställs när alla har lämnat', () => {
+    const { host, clock } = quick();
+    const a = host.addHuman('A', false);
+    host.tick();
+    host.leave(a.id);
+    host.tick();
+    expect(host.lobby().startsInMs).toBeNull();
+    clock.advance(QUICK_WAIT_MS);
+    host.tick();
+    expect(host.state).toBeNull();
+    host.dispose();
+  });
+
+  it('alla får spela igen när partiet är slut', () => {
+    const { host } = quick('hjarter');
+    const ids = [0, 1, 2, 3].map((i) => host.addHuman(`P${i}`, false).id);
+    host.tick();
+    // Rättigheten finns för alla; kommandot avvisas bara för att partiet inte är slut.
+    expect(host.command(ids[1], { type: 'restart' })).toBe('Partiet är inte slut.');
     host.dispose();
   });
 });

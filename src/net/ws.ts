@@ -85,7 +85,7 @@ export function parseListing(value: unknown): Listing | null {
   return { lobby, pagar, antal };
 }
 
-export type ServiceRequest = ({ t: 'skapa' } & CreateRequest) | { t: 'bord'; code: string };
+export type ServiceRequest = ({ t: 'skapa' } & CreateRequest) | { t: 'snabbspel'; game: GameId } | { t: 'bord'; code: string };
 
 export type ServiceReply =
   | { t: 'skapat'; code: string; token: string }
@@ -175,6 +175,15 @@ const defaultSocket = (url: string): SocketLike => new WebSocket(url) as unknown
 
 /** Skapar ett bord. Svarar med kod och värdens token. */
 export function createTable(url: string, req: CreateRequest, opts: SocketOptions & { timeoutMs?: number } = {}): Promise<{ code: string; token: string }> {
+  return requestSeat(url, { t: 'skapa', ...req }, opts);
+}
+
+/** Snabbspel: en plats vid ett snabbbord för spelet. Svarar med kod och token, som createTable. */
+export function quickPlay(url: string, game: GameId, opts: SocketOptions & { timeoutMs?: number } = {}): Promise<{ code: string; token: string }> {
+  return requestSeat(url, { t: 'snabbspel', game }, opts);
+}
+
+function requestSeat(url: string, request: ServiceRequest, opts: SocketOptions & { timeoutMs?: number }): Promise<{ code: string; token: string }> {
   return new Promise((resolve, reject) => {
     let done = false;
     let socket: SocketLike;
@@ -193,7 +202,7 @@ export function createTable(url: string, req: CreateRequest, opts: SocketOptions
       clearTimeout(timer);
       return reject(new Error('Servern svarar inte.'));
     }
-    socket.addEventListener('open', () => sendJson(socket, { t: 'skapa', ...req } satisfies ServiceRequest));
+    socket.addEventListener('open', () => sendJson(socket, request));
     // Felet följs alltid av close; lyssnaren behövs för att paketet ws inte ska kasta.
     socket.addEventListener('error', () => {});
     socket.addEventListener('message', (e) => {

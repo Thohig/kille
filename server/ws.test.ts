@@ -3,9 +3,9 @@ import { WebSocket } from 'ws';
 import type { PlayerView } from '../src/engine/types';
 import { getGame } from '../src/games';
 import { GameClient } from '../src/net/client';
-import { DISCONNECT_GRACE_MS, HOST_AWAY_MS } from '../src/net/host';
+import { DISCONNECT_GRACE_MS, HOST_AWAY_MS, QUICK_WAIT_MS } from '../src/net/host';
 import { cardsVisibleIn } from '../src/net/testHelpers';
-import { createTable, openTable, parseListing, serviceUrl, type SocketLike, type TableStatus } from '../src/net/ws';
+import { createTable, openTable, parseListing, quickPlay, serviceUrl, type SocketLike, type TableStatus } from '../src/net/ws';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -358,3 +358,29 @@ describe('listan över öppna bord', () => {
     });
   });
 });
+
+describe('snabbspel', () => {
+  it('tre spelare hamnar vid samma bord, ser nedräkningen och spelar med botar', async () => {
+    const clock = fakeClock();
+    const { url, server } = await start({ now: clock.now });
+    const seats = await Promise.all([0, 1, 2].map(() => quickPlay(url, 'gnav', { createSocket })));
+    expect(new Set(seats.map((s) => s.code)).size).toBe(1);
+    const players = seats.map((s, i) => join(url, s.code, `Spelare ${i}`, s.token));
+    await waitFor(() => players.every((p) => p.client.lobby.value?.seats.length === 3 && p.client.seat.value !== null));
+    await waitFor(() => (players[0].client.lobby.value?.startsInMs ?? 0) > 0);
+    expect(players[0].client.lobby.value).toMatchObject({ quick: true, open: true, maxSeats: 5, started: false });
+    expect(server.tables.listing().lobby).toMatchObject([{ code: seats[0].code, quick: true, players: 3, max: 5 }]);
+
+    clock.advance(QUICK_WAIT_MS);
+    await waitFor(() => players.every((p) => p.client.lobby.value?.started === true));
+    expect(players[0].client.lobby.value!.seats.map((s) => s.kind)).toEqual(['human', 'human', 'human', 'bot', 'bot']);
+    expect(server.tables.listing().pagar).toMatchObject([{ code: seats[0].code, players: 5, humans: 3 }]);
+  });
+
+  it('har en gräns per IP och avvisar okända spel', async () => {
+    const { url } = await start({ limits: { quickPerHour: 1 } });
+    await expect(quickPlay(url, 'poker' as never, { createSocket })).rejects.toThrow('Okänt spel.');
+    await expect(quickPlay(url, 'gnav', { createSocket })).rejects.toThrow('Du har startat många snabbspel. Vänta en stund.');
+  });
+});
+

@@ -213,6 +213,20 @@ Varje steg går att prova för sig och lämnar privata bord och rum orörda.
    Spelaren ser sitt namn i lobbyn som vanligt; protokollet behövde inte ändras. 189 tester (8 nya).
 4. **Snabbspel i tjänsten.** `quickPlay`, nedräkning, botar och start i `tick()`, kuvertet
    `snabbspel`, gränser. Ett test där tre klienter trycker på snabbspel och hamnar vid samma bord.
+   *Byggt.* Avvikelser och detaljer:
+   - Nedräkningen och starten ligger i `GameHost.tick()` (`quick`, `QUICK_SIZE`, `QUICK_WAIT_MS`),
+     inte i `Tables`, så att lobbyn kan skicka `startsInMs`. `Tables.tick()` driver den som förut.
+   - Nedräkningen börjar när första människan har en plats och nollställs om alla lämnar. När
+     tiden är ute, eller alla platser är tagna, fylls resten med botar och partiet startar.
+   - Snabbbord har ingen värd: `checkHost` hoppar över dem, och alla kommandon utom Nästa runda och
+     Spela igen ger "Snabbbordet har fasta regler." Också Tillbaka till lobbyn är spärrat.
+   - `quickPlay` väljer det äldsta snabbbordet för spelet som står i lobbyn, har en ledig plats och
+     minst en människa kvar. Platsen skapas direkt, och svaret är `skapat` med kod och token, så
+     sidan ansluter som efter Skapa bord (`quickPlay()` i `src/net/ws.ts`).
+   - Gränsen 30 snabbspel per IP och timme (`quickPerHour`) räknar varje förfrågan, också felaktiga.
+   - 198 tester (9 nya), bland dem ett helt snabbspel över riktiga WebSockets: tre spelare vid samma
+     bord, nedräkningen, start med två botar och bordet i listan, först i lobbyn och sedan som
+     pågående.
 5. **Gränssnittet.** Startsidans del Spela med andra, valet Öppet, nedräkning och märken. Provas i
    webbläsaren mot en lokal tjänst.
 6. **Botplats mellan partier.** En åskådare vid ett öppet bord tar en botplats vid "Spela igen".

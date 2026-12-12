@@ -65,6 +65,8 @@ export interface LobbyInfo {
   quick?: boolean;
   /** Högst så här många platser (spelets maxPlayers vid öppna bord, annars 10). */
   maxSeats?: number;
+  /** Snabbbord i lobbyn: partiet startar om så här många ms. */
+  startsInMs?: number | null;
 }
 
 export interface ClockInfo {

@@ -2,6 +2,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
+import type { GameId } from '../src/games';
 import type { HostMsg } from '../src/net/protocol';
 import { hostLinkFromSocket, parseMessage, type CreateRequest, type ServiceReply, type SocketLike } from '../src/net/ws';
 import { Tables, type CloseReason, type TablesConfig } from './tables';
@@ -21,6 +22,8 @@ export interface Limits {
   unknownPerMin: number;
   /** Öppna bord samtidigt per IP (bara de som skapats sedan start). */
   openPerIp: number;
+  /** Snabbspel per IP och timme. */
+  quickPerHour: number;
 }
 
 export interface ServerConfig extends TablesConfig {
@@ -46,6 +49,7 @@ export const DEFAULT_LIMITS: Limits = {
   createsPerHour: 10,
   unknownPerMin: 20,
   openPerIp: 2,
+  quickPerHour: 30,
 };
 
 const CLOSE_TEXT: Record<CloseReason, string | null> = {
@@ -108,6 +112,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   const perIp = new Map<string, number>();
   const creates = limiter(limits.createsPerHour, 3_600_000, now);
   const unknown = limiter(limits.unknownPerMin, 60_000, now);
+  const quick = limiter(limits.quickPerHour, 3_600_000, now);
   const allowed = (origin: string | undefined) => !!origin && config.origins.includes(origin);
   /** Vem som skapade varje öppet bord, för gränsen openPerIp. */
   const openBy = new Map<string, string>();
@@ -211,6 +216,21 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           reply({ t: 'skapat', code, token });
         } catch (e) {
           reply({ t: 'fel', message: e instanceof Error ? e.message : 'Bordet gick inte att skapa.' });
+        }
+        return ws.close(1000);
+      }
+      if (msg?.t === 'snabbspel') {
+        if (!quick.hit(ip)) {
+          reply({ t: 'fel', message: 'Du har startat många snabbspel. Vänta en stund.' });
+          return ws.close(1008);
+        }
+        try {
+          const before = tables.size;
+          const { code, token } = tables.quickPlay(msg.game as GameId);
+          if (tables.size > before) log(`snabbbord skapat, ${tables.size} totalt`);
+          reply({ t: 'skapat', code, token });
+        } catch (e) {
+          reply({ t: 'fel', message: e instanceof Error ? e.message : 'Snabbspelet gick inte att starta.' });
         }
         return ws.close(1000);
       }
