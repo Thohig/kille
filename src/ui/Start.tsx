@@ -1,3 +1,4 @@
+import { chooseLang, lang, t, translateMessage } from '../i18n';
 import { useEffect, useState } from 'preact/hooks';
 import { PERSONALITY_KEYS } from '../bots/bot';
 import { GAMES, getGame, type GameId } from '../games';
@@ -33,7 +34,7 @@ function startBotGame(game: GameId) {
   const size = Math.min(QUICK_SIZE[game], getGame(game).maxPlayers);
   startLocalGame({
     game,
-    humans: [loadName().trim() || 'Du'],
+    humans: [loadName().trim() || t('Du')],
     bots: Array.from({ length: size - 1 }, (_, i) => PERSONALITY_KEYS[i % PERSONALITY_KEYS.length]),
     rules: getGame(game).withDefaults() as Record<string, unknown>,
     settings: { turnSeconds: 30 },
@@ -84,48 +85,54 @@ export function Start() {
           <Card kind="7" size="md" />
         </div>
         <h1>Kille</h1>
-        <p class="dampad">Enkortskille, Gnav, Femkortskille, Krypkille, Hjärter och Plump – med andra eller mot botar.</p>
+        <p class="dampad">{t('Enkortskille, Gnav, Femkortskille, Krypkille, Hjärter och Plump – med andra eller mot botar.')}</p>
       </header>
 
       <section class="kort-ruta andra" aria-labelledby="snabbspel-rubrik">
-        <h3 id="snabbspel-rubrik">Snabbspel</h3>
+        <h3 id="snabbspel-rubrik">{t('Snabbspel')}</h3>
         <div class="snabbspel">
           <label class="falt">
-            <span>Spel</span>
+            <span>{t('Spel')}</span>
             <select value={game} onChange={(e) => setGame((e.target as HTMLSelectElement).value as GameId)}>
               {GAMES.map((g) => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
             </select>
           </label>
-          <button class="btn btn-primar" disabled={busy} onClick={() => void quick()}>{busy ? 'Letar bord…' : 'Spela'}</button>
+          <button class="btn btn-primar" disabled={busy} onClick={() => void quick()}>{busy ? t('Letar bord…') : t('Spela')}</button>
         </div>
         <p class="dampad liten">
           {offline
             ? state === 'full'
-              ? 'Servern är full just nu, så du spelar mot botar här på enheten.'
+              ? t('Servern är full just nu, så du spelar mot botar här på enheten.')
               : BORD_URL
-              ? 'Servern nås inte just nu, så du spelar mot botar här på enheten.'
-              : 'Du spelar mot botar här på enheten.'
-            : 'Du hamnar vid ett bord med andra som väntar. Efter 20 sekunder fyller botar de tomma platserna.'}
+              ? t('Servern nås inte just nu, så du spelar mot botar här på enheten.')
+              : t('Du spelar mot botar här på enheten.')
+            : t('Du hamnar vid ett bord med andra som väntar. Ni röstar om när partiet ska börja och hur många botar som ska vara med.')}
         </p>
-        {error && <p class="fel" role="alert">{error}</p>}
+        {error && <p class="fel" role="alert">{translateMessage(error)}</p>}
         {state === 'ja' && <Others game={game} />}
       </section>
 
       <section class="kort-ruta" aria-labelledby="patiens-rubrik">
-        <h3 id="patiens-rubrik">Patiens</h3>
+        <h3 id="patiens-rubrik">{t('Patiens')}</h3>
         <div class="knapprad">
-          <button class="btn btn-diskret" onClick={() => go('harpan')}>Harpan</button>
-          <button class="btn btn-diskret" onClick={() => go('spindelharpan')}>Spindelharpan</button>
-          <button class="btn btn-diskret" onClick={() => go('pyramiden')}>Pyramiden</button>
+          <button class="btn btn-diskret" onClick={() => go('harpan')}>{t('Harpan')}</button>
+          <button class="btn btn-diskret" onClick={() => go('spindelharpan')}>{t('Spindelharpan')}</button>
+          <button class="btn btn-diskret" onClick={() => go('pyramiden')}>{t('Pyramiden')}</button>
         </div>
-        <p class="dampad liten">Patienser för en spelare med vanlig kortlek.</p>
+        <p class="dampad liten">{t('Patienser för en spelare med vanlig kortlek.')}</p>
       </section>
 
-      <nav class="knappar" aria-label="Mer">
-        <button class="btn btn-diskret" onClick={() => go('kortleken')}>Korten förklarade</button>
-        <button class="btn btn-diskret" onClick={() => (showThemePicker.value = true)}>Välj kortlek</button>
+      <nav class="knappar" aria-label={t('Mer')}>
+        <button class="btn btn-diskret" onClick={() => go('kortleken')}>{t('Korten förklarade')}</button>
+        <button class="btn btn-diskret" onClick={() => (showThemePicker.value = true)}>{t('Välj kortlek')}</button>
+        {/* Språkvalet står alltid på det andra språket, så att den som inte kan det nuvarande hittar det. */}
+        {lang() === 'sv' ? (
+          <button class="btn btn-diskret" lang="en" onClick={() => chooseLang('en')}>🌐 English</button>
+        ) : (
+          <button class="btn btn-diskret" lang="sv" onClick={() => chooseLang('sv')}>🌐 Svenska</button>
+        )}
       </nav>
     </div>
   );

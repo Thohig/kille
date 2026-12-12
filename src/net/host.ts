@@ -2,7 +2,7 @@ import { PERSONALITIES, PERSONALITY_KEYS, type Personality } from '../bots/bot';
 import { GAMES, getGame, type AnyGameDef, type BaseView, type GameId } from '../games';
 import { Emitter } from './emitter';
 import { createLocalLink } from './local';
-import type { ActionMsg, ClientLink, ClientMsg, ClockInfo, HostCommand, HostLink, HostMsg, HostSettings, LobbyInfo } from './protocol';
+import type { ActionMsg, ClientLink, ClientMsg, ClockInfo, HostCommand, HostLink, HostMsg, HostSettings, LobbyInfo, QuickVote } from './protocol';
 import { sanitizeRules } from './sanitize';
 
 export interface Seat {
@@ -18,6 +18,10 @@ export interface Seat {
   left?: boolean;
   /** Timeouts i rad. */
   timeouts?: number;
+  /** Snabbbord i lobbyn: människan har röstat för att börja. */
+  ready?: boolean;
+  /** Snabbbord: hur många botar människan vill ha. Saknas = fyll alla tomma platser. */
+  wantBots?: number;
 }
 
 interface Snapshot {
@@ -47,10 +51,13 @@ export const AUTO_NEXT_ROUND_MS = 8_000;
 /** Hur länge värden får vara frånkopplad innan värdskapet flyttar (med hostTransfer). */
 export const HOST_AWAY_MS = 60_000;
 
-/** Platser vid ett snabbbord. Tomma platser fylls med botar när nedräkningen är slut. */
+/** Platser vid ett snabbbord. Människorna röstar om hur många av de tomma som fylls med botar. */
 export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, gnav: 5, femkortskille: 4, krypkille: 4, hjarter: 4, plump: 4 };
-/** Hur länge ett snabbbord väntar på fler människor innan botar fyller och partiet startar. */
-export const QUICK_WAIT_MS = 20_000;
+/**
+ * Reserv: så länge ett snabbbord väntar på att en majoritet röstar för att börja. Därefter startar
+ * partiet ändå, med det antal botar som rösterna ger.
+ */
+export const QUICK_WAIT_MS = 120_000;
 /** Med dropAbsent: så länge en plats i lobbyn får vänta på att någon ansluter första gången. */
 export const CLAIM_MS = 15_000;
 /** Med dropAbsent: så länge en spelare i lobbyn får vara frånkopplad innan platsen tas bort. */
@@ -221,6 +228,7 @@ export class GameHost {
         isHost: !!s.isHost,
         ai: !!s.ai,
         left: !!s.left,
+        ...(this.quick && s.kind === 'human' ? { ready: !!s.ready, wantBots: s.wantBots ?? null } : {}),
       })),
       rules: structuredClone(this.rules),
       settings: { ...this.settings },
@@ -229,7 +237,44 @@ export class GameHost {
       quick: this.quick,
       maxSeats: this.maxSeats,
       startsInMs: this.state === null && this.quickStartsAt !== null ? Math.max(0, this.quickStartsAt - this.now()) : null,
+      vote: this.quickVote(),
     };
+  }
+
+  /**
+   * Rösterna vid ett snabbbord i lobbyn. Bara anslutna människor röstar; botar har ingen röst.
+   * Antalet botar är medianen av rösterna (den lägre vid jämnt antal), så att en majoritet kan
+   * godta det, och rättas så att partiet går att spela.
+   */
+  quickVote(): QuickVote | null {
+    if (!this.quick || this.state !== null) return null;
+    const humans = this.seats.filter((s) => s.kind === 'human' && !s.left);
+    const voters = humans.filter((s) => this.isConnected(s.id));
+    const maxBots = Math.max(0, this.maxSeats - humans.length);
+    const minBots = Math.min(maxBots, Math.max(0, this.def.minPlayers - humans.length));
+    const wants = voters.map((s) => s.wantBots ?? maxBots).sort((a, b) => a - b);
+    const median = wants.length ? wants[Math.floor((wants.length - 1) / 2)] : maxBots;
+    return {
+      ready: voters.filter((s) => s.ready).length,
+      voters: voters.length,
+      needed: Math.floor(voters.length / 2) + 1,
+      bots: Math.min(maxBots, Math.max(minBots, median)),
+      minBots,
+      maxBots,
+    };
+  }
+
+  /** En människas röst vid ett snabbbord: redo att börja, och hur många botar. */
+  vote(seatId: string, vote: { ready?: boolean; bots?: number }): string | null {
+    if (!this.quick) return 'Bara vid snabbbord.';
+    if (this.state !== null) return 'Partiet har redan börjat.';
+    const seat = this.seats.find((s) => s.id === seatId);
+    if (!seat || seat.kind !== 'human' || seat.left) return 'Bara spelare vid bordet kan rösta.';
+    if (vote.ready !== undefined) seat.ready = vote.ready;
+    if (vote.bots !== undefined) seat.wantBots = vote.bots;
+    this.broadcast();
+    this.checkQuickStart();
+    return null;
   }
 
   setGame(id: GameId): void {
@@ -310,10 +355,33 @@ export class GameHost {
     this.changedState();
   }
 
-  /** Nytt parti med samma spelare och regler. */
+  /** Nytt parti med samma spelare och regler. Vid snabbbord tillbaka till lobbyn för en ny omröstning. */
   restart(): void {
+    if (this.quick) return this.toQuickLobby();
     this.state = null;
     this.start();
+  }
+
+  /** Snabbbord efter ett parti: botarna och de som lämnat går, och människorna röstar på nytt. */
+  private toQuickLobby(): void {
+    for (const seat of this.seats) {
+      if (seat.kind !== 'bot') continue;
+      this.botStops.get(seat.id)?.();
+      this.botStops.delete(seat.id);
+      this.links.delete(seat.id);
+      this.absent.delete(seat.id);
+    }
+    this.seats = this.seats.filter((s) => s.kind === 'human' && !s.left);
+    for (const s of this.seats) {
+      s.ready = false;
+      s.ai = false;
+    }
+    this.state = null;
+    this.pending = null;
+    this.nextRoundAt = null;
+    this.quickStartsAt = null;
+    this.changedState();
+    this.checkQuickStart();
   }
 
   /** Tillbaka till lobbyn (behåller platserna utom för dem som har lämnat). */
@@ -456,6 +524,13 @@ export class GameHost {
     if (!seat || seat.kind !== 'human') return 'Bara värden kan göra det.';
     if (!isPlainObject(cmd) || typeof cmd.type !== 'string') return 'Okänt kommando.';
     const c = cmd as HostCommand;
+    if (c.type === 'vote') {
+      const ready = (c as { ready?: unknown }).ready;
+      const bots = (c as { bots?: unknown }).bots;
+      if (ready !== undefined && typeof ready !== 'boolean') return 'Ogiltig röst.';
+      if (bots !== undefined && !(Number.isInteger(bots) && (bots as number) >= 0 && (bots as number) < MAX_SEATS)) return 'Ogiltig röst.';
+      return this.vote(seatId, { ready: ready as boolean | undefined, bots: bots as number | undefined });
+    }
     const advance = c.type === 'nextRound' || c.type === 'restart';
     if (this.quick && !advance) return 'Snabbbordet har fasta regler.';
     if (!seat.isHost && !(advance && this.opts.anyoneAdvances)) return 'Bara värden kan göra det.';
@@ -552,7 +627,9 @@ export class GameHost {
    */
   takeSeat(name: string): Seat | string {
     if (!this.open) return 'Bara vid öppna bord.';
-    if (this.state !== null && this.phase() !== 'gameOver') return 'Vänta tills partiet är slut.';
+    // I lobbyn (snabbbord efter ett parti) finns en plats om bordet inte är fullt.
+    if (this.state === null) return this.seats.length < this.maxSeats ? this.addHuman(name) : 'Bordet är fullt.';
+    if (this.phase() !== 'gameOver') return 'Vänta tills partiet är slut.';
     const seat = this.seats.find((s) => s.kind === 'bot') ?? this.seats.find((s) => s.kind === 'human' && s.left);
     if (!seat) return 'Det finns ingen ledig plats.';
     if (seat.kind === 'bot') {
@@ -636,8 +713,9 @@ export class GameHost {
   private hostAwaySince: number | null = null;
 
   /**
-   * Snabbbord: nedräkningen börjar när första människan sätter sig. När tiden är ute, eller
-   * alla platser är tagna, fylls tomma platser med botar och partiet startar.
+   * Snabbbord: partiet startar när över hälften av de anslutna människorna har röstat för det,
+   * med så många botar som rösterna ger. Reservklockan börjar när första människan sätter sig;
+   * är den ute startar partiet ändå.
    */
   private checkQuickStart(): void {
     if (!this.quick || this.state !== null) return;
@@ -654,12 +732,11 @@ export class GameHost {
       this.quickStartsAt = now + QUICK_WAIT_MS;
       this.broadcast();
     }
-    // Fullt startar direkt bara om alla människor är anslutna, så att platser som ingen
-    // använder inte kan starta partiet. Annars väntar bordet tills nedräkningen är slut.
-    const full = this.seats.length >= this.maxSeats && this.seats.every((s) => s.kind !== 'human' || s.left || this.isConnected(s.id));
-    if (now < this.quickStartsAt && !full) return;
+    const vote = this.quickVote()!;
+    if (now < this.quickStartsAt && vote.ready < vote.needed) return;
     this.quickStartsAt = null;
-    while (this.seats.length < this.maxSeats) this.addBot();
+    for (let i = 0; i < vote.bots; i++) this.addBot();
+    for (const s of this.seats) delete s.ready;
     this.start();
   }
 

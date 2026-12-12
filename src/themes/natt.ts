@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { LINE_FIGURES, lineSvg } from './figures';
 import { isNumberKind, type Theme } from './types';
 
@@ -9,8 +10,8 @@ const DETAIL = '<circle cx="32" cy="32" r="30" stroke-width="0.8" stroke-dasharr
 
 export const natt: Theme = {
   id: 'natt',
-  name: 'Natt',
-  description: 'Guld på mörkblått. Passar mörkt läge.',
+  name: t('Natt'),
+  description: t('Guld på mörkblått. Passar mörkt läge.'),
   tokens: {
     cardBg: '#101a33',
     cardText: GOLD,

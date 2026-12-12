@@ -44,8 +44,10 @@ just nu. Vid ett bord finns dessutom:
   "Bordet stängs om N minuter" (10 minuter innan bordet når 12 timmar) och bord som stängs;
 - vid öppna bord en rad om att bordet syns för alla och att alla får ett slumpat namn, och ingen
   fråga om namn för den som kommer från startsidan;
-- vid snabbbord rubriken Snabbspel, en nedräkning till start och de fasta reglerna i stället för
-  spelväljaren, timern och husreglerna;
+- vid snabbbord rubriken Snabbspel, omröstningen (Redo att börja, hur många som är redo och hur
+  många som behövs, antalet botar man vill ha och hur många partiet får, och reservklockan) och de
+  fasta reglerna i stället för spelväljaren, timern och husreglerna; åskådare i lobbyn får
+  **Sätt dig vid bordet** när det finns plats;
 - för åskådare vid ett öppet bord, när partiet är slut, knappen **Ta en bots plats i nästa parti**;
 - **Nästa runda** och **Spela igen** för alla spelare, och **Lämna bordet** (med en fråga först);
 - en egen sida när bordet inte finns.
@@ -206,6 +208,7 @@ fel, till exempel i privat läge).
 | `kille.bordtoken.<KOD>` | Din token vid ett bord på servern (även i `sessionStorage`, så att två flikar blir två spelare) |
 | `kille.snabbspel` | Senast valda spel för Snabbspel |
 | `kille.oppet.<KOD>` | Bara i `sessionStorage`: bordet är öppet, så sidan frågar inte efter namn |
+| `kille.sprak` | `en` för engelska, annars svenska. Väljs med knappen 🌐 längst ned på startsidan, som laddar om sidan |
 
 ## Tillgänglighet
 

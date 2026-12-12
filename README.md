@@ -5,6 +5,7 @@ och **Krypkille** med killeleken, och **Hjärter** och **Plump** med vanlig kort
 **Harpan**, **Spindelharpan** och **Pyramiden**. Startsidan har ett enda läge,
 **Snabbspel**: ett bord på servern med andra, och ett parti mot botar när servern inte svarar. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
 dessutom köras i en liten bordstjänst på en egen server.
+Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
 
 **Spela:** https://thohig.github.io/kille/
 
@@ -35,7 +36,8 @@ partiet som spelas finns också i spelet bakom knappen **?**.
   stänger fliken: värdskapet går vidare till nästa spelare, och borden överlever att tjänsten
   startas om. Finns när sidan byggs med `VITE_BORD_URL` ([docs/server.md](docs/server.md)).
 - **Snabbspel** är det enda läget på startsidan. När servern svarar sätter det dig vid ett bord med
-  andra som väntar, och efter 20 sekunder fyller botar de tomma platserna. Under knappen finns
+  andra som väntar. Ni röstar om när partiet ska börja (över hälften räcker) och hur många botar
+  som ska vara med; botarna har ingen röst. Under knappen finns
   partier att titta på. Svarar servern inte, eller är den full, blir det i stället ett parti mot
   botar i fliken med samma antal spelare, standardregler och 30 sekunder per drag. Vid öppna bord får alla ett slumpat
   namn, och en åskådare kan ta en bots plats när partiet är slut

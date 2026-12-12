@@ -1,5 +1,6 @@
 import { isFrenchKind, suitOf, SUITS, valueOf, type Card, type FrenchKind, type Suit } from '../../engine/cards';
 import { seedFrom, shuffle } from '../../engine/rng';
+import { t } from '../../i18n';
 import type { Column, Move, Rules, State } from './types';
 
 export const DEFAULT_RULES: Rules = { suits: 2 };
@@ -94,8 +95,8 @@ export function canDeal(state: State): boolean {
 
 /** Varför det inte går att ge, eller null. */
 export function dealBlocked(state: State): string | null {
-  if (state.stock.length === 0) return 'Alla kort är utgivna.';
-  if (!canDeal(state)) return 'Fyll de tomma högarna innan du ger.';
+  if (state.stock.length === 0) return t('Alla kort är utgivna.');
+  if (!canDeal(state)) return t('Fyll de tomma högarna innan du ger.');
   return null;
 }
 

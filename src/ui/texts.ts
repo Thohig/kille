@@ -1,82 +1,107 @@
 import { cardName } from '../engine/cards';
 import type { GameEvent, PlayerView, RoundResult } from '../engine/types';
+import { pick, t } from '../i18n';
 
 export function nameFn(view: PlayerView) {
   const names = new Map(view.players.map((p) => [p.id, p.name]));
   return (id: string, form: 'subj' | 'obj' = 'subj') =>
-    id === view.you ? (form === 'subj' ? 'Du' : 'dig') : (names.get(id) ?? 'Okänd');
+    id === view.you ? (form === 'subj' ? t('Du') : t('dig')) : (names.get(id) ?? t('Okänd'));
 }
 
 export function describeEvent(e: GameEvent, view: PlayerView): string {
   const n = nameFn(view);
-  const yours = (id: string) => (id === view.you ? 'ditt' : 'sitt');
+  const me = (id: string) => id === view.you;
+  const yours = (id: string) => (me(id) ? pick('ditt', 'your') : pick('sitt', 'their'));
   switch (e.type) {
     case 'roundStarted':
-      return `Runda ${e.round}. ${n(e.dealer)} ger.`;
+      return me(e.dealer)
+        ? t('Runda {n}. Du ger.', { n: e.round })
+        : t('Runda {n}. {dealer} ger.', { n: e.round, dealer: n(e.dealer) });
     case 'kept':
-      return `${n(e.player)} behöll ${yours(e.player)} kort.`;
+      return t('{player} behöll {yours} kort.', { player: n(e.player), yours: yours(e.player) });
     case 'swapped':
-      return `${n(e.player)} bytte med ${n(e.target, 'obj')}.`;
+      return t('{player} bytte med {target}.', { player: n(e.player), target: n(e.target, 'obj') });
     case 'swappedWithDeck':
-      return `${n(e.player)} bytte med leken.`;
+      return t('{player} bytte med leken.', { player: n(e.player) });
     case 'dealerRedrew':
-      return `${n(e.player)} drog ${cardName(e.card)} – drar igen.`;
+      return me(e.player)
+        ? t('Du drog {card} – drar igen.', { card: cardName(e.card) })
+        : t('{player} drog {card} – drar igen.', { player: n(e.player), card: cardName(e.card) });
     case 'revealedOnDeal':
-      return `${n(e.player)} knackar i bordet – ${cardName(e.card)}!`;
+      return me(e.player)
+        ? t('Du knackar i bordet – {card}!', { card: cardName(e.card) })
+        : t('{player} knackar i bordet – {card}!', { player: n(e.player), card: cardName(e.card) });
     case 'swapsUndone':
-      return e.count ? 'Alla byten går tillbaka.' : 'Inga byten att ta tillbaka.';
+      return e.count ? t('Alla byten går tillbaka.') : t('Inga byten att ta tillbaka.');
     case 'reaction': {
-      const shown = `${n(e.target)} visade ${cardName(e.card)}`;
+      const shown = me(e.target)
+        ? t('Du visade {card}', { card: cardName(e.card) })
+        : t('{target} visade {card}', { target: n(e.target), card: cardName(e.card) });
       switch (e.reaction) {
         case 'refuse':
-          return `${shown} – bytet nekas.`;
+          return t('{shown} – bytet nekas.', { shown });
         case 'stop':
-          return `${shown} – stopp! Korten visas.`;
+          return t('{shown} – stopp! Korten visas.', { shown });
         case 'skip':
-          return `${shown} – förbi! Bytet går vidare.`;
+          return t('{shown} – förbi! Bytet går vidare.', { shown });
         case 'penalty':
-          return `${shown} – hugg! ${n(e.player)} förlorar ett liv.`;
+          return me(e.player)
+            ? t('{shown} – hugg! Du förlorar ett liv.', { shown })
+            : t('{shown} – hugg! {player} förlorar ett liv.', { shown, player: n(e.player) });
         case 'undo':
-          return `${shown} – mjau! Bytena går tillbaka och ${n(e.player, 'subj').toLowerCase() === 'du' ? 'du' : n(e.player)} förlorar ett liv.`;
+          return me(e.player)
+            ? t('{shown} – mjau! Bytena går tillbaka och du förlorar ett liv.', { shown })
+            : t('{shown} – mjau! Bytena går tillbaka och {player} förlorar ett liv.', { shown, player: n(e.player) });
       }
       return shown;
     }
     case 'lifeLost':
-      return `${n(e.player)} förlorade ett liv.`;
+      return t('{player} förlorade ett liv.', { player: n(e.player) });
     case 'eliminated':
-      return `${n(e.player)} är ute.`;
+      return me(e.player) ? t('Du är ute.') : t('{player} är ute.', { player: n(e.player) });
     case 'showdown':
       return describeResult(e.result, view);
     case 'gameOver':
-      return e.winner ? `${n(e.winner)} vann!` : 'Ingen vann.';
+      return e.winner ? t('{winner} vann!', { winner: n(e.winner) }) : t('Ingen vann.');
   }
+}
+
+/** "X är ute." – i engelskan blir det "are out" för flera och för dig. */
+export function outText(ids: string[], you: string, name: (id: string) => string): string {
+  const names = joinNames(ids.map((id) => name(id)));
+  return ids.length > 1 || ids[0] === you ? pick(`${names} är ute.`, `${names} are out.`) : t('{names} är ute.', { names });
 }
 
 export function describeResult(r: RoundResult, view: PlayerView): string {
   const n = nameFn(view);
-  if (r.voided) return 'Alla hade lika lågt på sista livet – rundan räknas inte.';
+  if (r.voided) return t('Alla hade lika lågt på sista livet – rundan räknas inte.');
   if (r.losers.length === 0) {
-    return 'Delat lägsta kort – ingen förlorar ett liv.';
+    return t('Delat lägsta kort – ingen förlorar ett liv.');
   }
-  const out = r.eliminated.length ? ` ${joinNames(r.eliminated.map((id) => n(id)))} är ute.` : '';
+  const out = r.eliminated.length ? ` ${outText(r.eliminated, view.you, n)}` : '';
   // Gruppera förlorarna per kort (Narr-regeln i Gnav ger förlorare med olika kort).
   const groups = new Map<string, string[]>();
   for (const id of r.losers) {
     const c = cardName(r.cards[id]);
     groups.set(c, [...(groups.get(c) ?? []), n(id)]);
   }
-  const verb = r.losers.length > 1 ? 'förlorar var sitt liv' : 'förlorar ett liv';
+  const verb =
+    r.losers.length > 1
+      ? t('förlorar var sitt liv')
+      : r.losers[0] === view.you
+        ? pick('förlorar ett liv', 'lose a life')
+        : t('förlorar ett liv');
   if (groups.size === 1) {
     const [[card, names]] = [...groups];
-    return `${joinNames(names)} hade lägst (${card}) och ${verb}.${out}`;
+    return t('{names} hade lägst ({card}) och {verb}.', { names: joinNames(names), card, verb }) + out;
   }
   const parts = [...groups].map(([card, names]) => `${joinNames(names)} (${card})`);
-  return `Narren drar med sig näst lägsta: ${joinNames(parts)} ${verb}.${out}`;
+  return t('Narren drar med sig näst lägsta: {names} {verb}.', { names: joinNames(parts), verb }) + out;
 }
 
 export function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} och ${names.at(-1)}`;
+  return t('{names} och {last}', { names: names.slice(0, -1).join(', '), last: names.at(-1)! });
 }
 
 /** Rundans senaste händelser (utan visning och livsförluster i visningen). */
@@ -107,5 +132,8 @@ export function lastEventText(view: PlayerView): string {
 
 /** "4 spelare" eller "3–7 spelare". */
 export function playerRange(g: { minPlayers: number; maxPlayers: number }): string {
-  return g.minPlayers === g.maxPlayers ? `${g.minPlayers} spelare` : `${g.minPlayers}–${g.maxPlayers} spelare`;
+  if (g.minPlayers === g.maxPlayers) {
+    return g.minPlayers === 1 ? t('1 spelare') : t('{n} spelare', { n: g.minPlayers });
+  }
+  return t('{min}–{max} spelare', { min: g.minPlayers, max: g.maxPlayers });
 }

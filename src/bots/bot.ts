@@ -1,12 +1,13 @@
 import { createDeck, kindOf, type Card } from '../engine/cards';
 import type { PlayerView } from '../engine/types';
+import { t } from '../i18n';
 
 export type Personality = 'forsiktig' | 'slumpartad' | 'berakande';
 
 export const PERSONALITIES: Record<Personality, { label: string; description: string }> = {
-  forsiktig: { label: 'försiktig', description: 'Byter bara när det tydligt lönar sig.' },
-  slumpartad: { label: 'slumpartad', description: 'Litar på magkänslan, ibland lite för mycket.' },
-  berakande: { label: 'beräknande', description: 'Räknar på sannolikheter och byter när oddsen talar för det.' },
+  forsiktig: { label: t('försiktig'), description: t('Byter bara när det tydligt lönar sig.') },
+  slumpartad: { label: t('slumpartad'), description: t('Litar på magkänslan, ibland lite för mycket.') },
+  berakande: { label: t('beräknande'), description: t('Räknar på sannolikheter och byter när oddsen talar för det.') },
 };
 
 export const PERSONALITY_KEYS = Object.keys(PERSONALITIES) as Personality[];

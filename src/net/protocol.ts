@@ -22,7 +22,9 @@ export type HostCommand =
   | { type: 'start' }
   | { type: 'restart' }
   | { type: 'backToLobby' }
-  | { type: 'nextRound' };
+  | { type: 'nextRound' }
+  /** Snabbbord: alla människor röstar om att börja och om antalet botar. */
+  | { type: 'vote'; ready?: boolean; bots?: number };
 
 export type ClientMsg =
   | { t: 'hello'; name: string; token?: string }
@@ -46,6 +48,24 @@ export interface SeatInfo {
   ai: boolean;
   /** Människan har lämnat partiet; AI:n spelar resten. */
   left: boolean;
+  /** Snabbbord: människan har röstat för att börja. */
+  ready?: boolean;
+  /** Snabbbord: hur många botar människan vill ha (null = fyll alla tomma platser). */
+  wantBots?: number | null;
+}
+
+/** Rösterna vid ett snabbbord i lobbyn. */
+export interface QuickVote {
+  /** Anslutna människor som röstat för att börja. */
+  ready: number;
+  /** Anslutna människor (de som röstar). */
+  voters: number;
+  /** Så många redo-röster startar partiet: över hälften. */
+  needed: number;
+  /** Så många botar partiet får om det startar nu. */
+  bots: number;
+  minBots: number;
+  maxBots: number;
 }
 
 export interface HostSettings {
@@ -67,8 +87,10 @@ export interface LobbyInfo {
   quick?: boolean;
   /** Högst så här många platser (spelets maxPlayers vid öppna bord, annars 10). */
   maxSeats?: number;
-  /** Snabbbord i lobbyn: partiet startar om så här många ms. */
+  /** Snabbbord i lobbyn: partiet startar senast om så här många ms. */
   startsInMs?: number | null;
+  /** Snabbbord i lobbyn: rösterna. */
+  vote?: QuickVote | null;
 }
 
 export interface ClockInfo {

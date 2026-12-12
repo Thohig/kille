@@ -1,10 +1,11 @@
+import { t } from '../i18n';
 import { LINE_FIGURES, lineSvg } from './figures';
 import { isNumberKind, type Theme } from './types';
 
 export const original: Theme = {
   id: 'original',
   name: 'Original',
-  description: 'Papper, röda linjefigurer och ockra Kille.',
+  description: t('Papper, röda linjefigurer och ockra Kille.'),
   tokens: {
     cardBg: '#f6f1e7',
     cardText: '#14213d',

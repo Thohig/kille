@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { LINE_FIGURES, lineSvg } from './figures';
 import { isNumberKind, type Theme } from './types';
 
@@ -6,7 +7,7 @@ const SAND = '#d9c38f';
 export const deco: Theme = {
   id: 'deco',
   name: 'Deco',
-  description: 'Art deco i grönt och sand, figurer i välvda fönster.',
+  description: t('Art deco i grönt och sand, figurer i välvda fönster.'),
   tokens: {
     cardBg: '#1f3d33',
     cardText: SAND,

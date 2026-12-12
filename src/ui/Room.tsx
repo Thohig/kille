@@ -1,6 +1,7 @@
 import { signal, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { BaseView } from '../games';
+import { t, translateMessage } from '../i18n';
 import { GameClient } from '../net/client';
 import { GameHost } from '../net/host';
 import { createLocalLink } from '../net/local';
@@ -67,42 +68,44 @@ export function CreateRoom() {
   return (
     <div class="sida">
       <div class="topprad">
-        <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
-        <h2>Skapa rum</h2>
+        <button class="btn btn-ikon" onClick={() => go('')} aria-label={t('Tillbaka')}>←</button>
+        <h2>{t('Skapa rum')}</h2>
       </div>
       {!isOpen && <NameField value={name} onInput={setName} />}
       {BORD_URL && server !== 'ja' && (
         <p class="info" aria-live="polite">
           {checking
-            ? 'Frågar servern…'
-            : `${server === 'full' ? 'Servern är full' : 'Servern svarar inte'} just nu, så partiet körs i din flik i stället, direkt mellan webbläsarna. Låt fliken vara öppen medan ni spelar.`}
+            ? t('Frågar servern…')
+            : server === 'full'
+              ? t('Servern är full just nu, så partiet körs i din flik i stället, direkt mellan webbläsarna. Låt fliken vara öppen medan ni spelar.')
+              : t('Servern svarar inte just nu, så partiet körs i din flik i stället, direkt mellan webbläsarna. Låt fliken vara öppen medan ni spelar.')}
         </p>
       )}
       {BORD_URL && choice === 'server' && (
         <fieldset class="kort-ruta val">
-          <legend>Vem får vara med?</legend>
+          <legend>{t('Vem får vara med?')}</legend>
           <label class="kryss">
             <input type="radio" name="vem" checked={!open} onChange={() => setOpen(false)} />
             <span>
-              <strong>Privat</strong>
+              <strong>{t('Privat')}</strong>
               <br />
-              <span class="dampad liten">Bara de som får länken eller koden.</span>
+              <span class="dampad liten">{t('Bara de som får länken eller koden.')}</span>
             </span>
           </label>
           <label class="kryss">
             <input type="radio" name="vem" checked={open} onChange={() => setOpen(true)} />
             <span>
-              <strong>Öppet</strong>
+              <strong>{t('Öppet')}</strong>
               <br />
-              <span class="dampad liten">Bordet syns på startsidan, så att vem som helst kan sätta sig. Alla får ett slumpat namn.</span>
+              <span class="dampad liten">{t('Bordet syns på startsidan, så att vem som helst kan sätta sig. Alla får ett slumpat namn.')}</span>
             </span>
           </label>
         </fieldset>
       )}
-      {!BORD_URL && <p class="dampad">Du blir värd. Din webbläsare håller partiet, så låt fliken vara öppen medan ni spelar.</p>}
-      {error && <p class="fel" role="alert">{error}</p>}
+      {!BORD_URL && <p class="dampad">{t('Du blir värd. Din webbläsare håller partiet, så låt fliken vara öppen medan ni spelar.')}</p>}
+      {error && <p class="fel" role="alert">{translateMessage(error)}</p>}
       <button class="btn btn-primar btn-bred" disabled={(!isOpen && !name.trim()) || busy || checking} onClick={create}>
-        {busy ? 'Skapar…' : isOpen ? 'Skapa öppet bord' : choice === 'server' ? 'Skapa bord' : 'Skapa rum'}
+        {busy ? t('Skapar…') : isOpen ? t('Skapa öppet bord') : choice === 'server' ? t('Skapa bord') : t('Skapa rum')}
       </button>
     </div>
   );
@@ -126,14 +129,14 @@ export function JoinRoom() {
   return (
     <div class="sida">
       <div class="topprad">
-        <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
-        <h2>Gå med</h2>
+        <button class="btn btn-ikon" onClick={() => go('')} aria-label={t('Tillbaka')}>←</button>
+        <h2>{t('Gå med')}</h2>
       </div>
       <label class="falt">
-        <span>Kod eller länk</span>
-        <input type="text" value={code} autoCapitalize="characters" autoComplete="off" placeholder="T.ex. K7PQ2M" onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
+        <span>{t('Kod eller länk')}</span>
+        <input type="text" value={code} autoCapitalize="characters" autoComplete="off" placeholder={t('T.ex. K7PQ2M')} onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
       </label>
-      <button class="btn btn-primar btn-bred" disabled={!valid || busy} onClick={() => void join()}>{busy ? 'Letar…' : 'Gå med'}</button>
+      <button class="btn btn-primar btn-bred" disabled={!valid || busy} onClick={() => void join()}>{busy ? t('Letar…') : t('Gå med')}</button>
     </div>
   );
 }
@@ -175,17 +178,17 @@ export function RoomScreen({ code }: { code: string }) {
     return (
       <div class="sida">
         <div class="topprad">
-          <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
-          <h2>Rum {code}</h2>
+          <button class="btn btn-ikon" onClick={() => go('')} aria-label={t('Tillbaka')}>←</button>
+          <h2>{t('Rum {code}', { code })}</h2>
         </div>
         <NameField value={name} onInput={setName} />
-        <button class="btn btn-primar btn-bred" disabled={!name.trim()} onClick={() => (saveName(name), setNamed(true))}>Gå med</button>
+        <button class="btn btn-primar btn-bred" disabled={!name.trim()} onClick={() => (saveName(name), setNamed(true))}>{t('Gå med')}</button>
       </div>
     );
   }
   if (role.value === 'host') return <HostRoomView code={code} />;
   if (role.value === 'client') return <ClientRoomView code={code} name={name.trim()} />;
-  return <div class="sida"><p class="dampad">Öppnar rummet…</p></div>;
+  return <div class="sida"><p class="dampad">{t('Öppnar rummet…')}</p></div>;
 }
 
 function HostRoomView({ code }: { code: string }) {
@@ -229,14 +232,14 @@ function HostRoomView({ code }: { code: string }) {
         onTheme={() => (showThemePicker.value = true)}
         footer={
           view.phase === 'gameOver' && (
-            <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>Tillbaka till lobbyn</button>
+            <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>{t('Tillbaka till lobbyn')}</button>
           )
         }
       />
     );
   }
-  if (!lobby) return <div class="sida"><p class="dampad">Öppnar rummet…</p></div>;
-  const banner = client.error.value ? <p class="info" role="status">{client.error.value}</p> : null;
+  if (!lobby) return <div class="sida"><p class="dampad">{t('Öppnar rummet…')}</p></div>;
+  const banner = client.error.value ? <p class="info" role="status">{translateMessage(client.error.value)}</p> : null;
   return (
     <Lobby
       code={code}
@@ -283,9 +286,9 @@ function ClientRoomView({ code, name }: { code: string; name: string }) {
 
   const banner =
     status.value === 'vard-borta' ? (
-      <p class="fel" role="alert">Värden har tappat anslutningen. Partiet fortsätter när värden öppnar rummet igen.</p>
+      <p class="fel" role="alert">{t('Värden har tappat anslutningen. Partiet fortsätter när värden öppnar rummet igen.')}</p>
     ) : client.error.value ? (
-      <p class="info" role="status">{client.error.value}</p>
+      <p class="info" role="status">{translateMessage(client.error.value)}</p>
     ) : null;
 
   if (view && lobby?.started) {
@@ -306,12 +309,12 @@ function ClientRoomView({ code, name }: { code: string; name: string }) {
     return (
       <div class="sida">
         <div class="topprad">
-          <button class="btn btn-ikon" onClick={leave} aria-label="Tillbaka">←</button>
-          <h2>Rum {code}</h2>
+          <button class="btn btn-ikon" onClick={leave} aria-label={t('Tillbaka')}>←</button>
+          <h2>{t('Rum {code}', { code })}</h2>
         </div>
         {banner}
-        <p class="status" aria-live="polite">{status.value === 'soker' ? 'Letar efter värden…' : 'Ansluter…'}</p>
-        <p class="dampad">Värden måste ha rummet öppet. Det kan ta upp till en halv minut att hitta varandra.</p>
+        <p class="status" aria-live="polite">{status.value === 'soker' ? t('Letar efter värden…') : t('Ansluter…')}</p>
+        <p class="dampad">{t('Värden måste ha rummet öppet. Det kan ta upp till en halv minut att hitta varandra.')}</p>
       </div>
     );
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { BaseView } from '../games';
+import { pick, t } from '../i18n';
 import { SPECTATOR } from '../net/host';
 import type { Extras } from './Extras';
 import { GameTable } from './GameTable';
@@ -67,11 +68,11 @@ function LocalTable({ session }: { session: LocalSession }) {
             extras={extrasFor(revealed)}
             onLeave={leave}
             onTheme={onTheme}
-            waitingFor={(n) => `${n}s tur`}
+            waitingFor={(n) => pick(`${n}s tur`, `${n}'s turn`)}
             footer={
               !stillMyTurn && (
                 <button class="btn btn-primar btn-bred tona-in" onClick={() => setRevealed(null)}>
-                  Klar – dölj mina kort
+                  {t('Klar – dölj mina kort')}
                 </button>
               )
             }
@@ -84,14 +85,14 @@ function LocalTable({ session }: { session: LocalSession }) {
       return (
         <div class="sida">
           <div class="overlamning tona-in">
-            <p class="dampad">{spectator.roundNumber ? `Runda ${spectator.roundNumber}` : ''}</p>
-            <h2>Lämna över till {name}</h2>
-            <p class="dampad">Se till att ingen annan tittar.</p>
+            <p class="dampad">{spectator.roundNumber ? t('Runda {n}', { n: spectator.roundNumber }) : ''}</p>
+            <h2>{t('Lämna över till {name}', { name })}</h2>
+            <p class="dampad">{t('Se till att ingen annan tittar.')}</p>
             <button class="btn btn-primar btn-bred" onClick={() => setRevealed(current)}>
-              Jag är {name} – visa mina kort
+              {t('Jag är {name} – visa mina kort', { name })}
             </button>
           </div>
-          <button class="btn btn-kontur" onClick={leave}>Pausa och gå till start</button>
+          <button class="btn btn-kontur" onClick={leave}>{t('Pausa och gå till start')}</button>
         </div>
       );
     }

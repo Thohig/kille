@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { LINE_FIGURES, lineSvg } from './figures';
 import { isNumberKind, type Theme } from './types';
 
@@ -21,7 +22,7 @@ function pips(n: number): string {
 export const minimal: Theme = {
   id: 'minimal',
   name: 'Minimal',
-  description: 'Vitt, svart och stora siffror. Prickar på sifferkorten.',
+  description: t('Vitt, svart och stora siffror. Prickar på sifferkorten.'),
   tokens: {
     cardBg: '#ffffff',
     cardText: '#111111',

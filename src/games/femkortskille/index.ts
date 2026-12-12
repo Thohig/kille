@@ -1,4 +1,5 @@
 import type { GameDef } from '../types';
+import { t } from '../../i18n';
 import { chooseFemkort } from './bot';
 import { applyAction, createGame, currentPlayer, legalActions, phaseOf, viewFor, withDefaults } from './engine';
 import type { Action, Rules, State, View } from './types';
@@ -6,7 +7,7 @@ import type { Action, Rules, State, View } from './types';
 export const femkortskille: GameDef<State, Action, View, Rules> = {
   id: 'femkortskille',
   name: 'Femkortskille',
-  description: 'Knacka och spela om potten – den som tar sista sticket vinner.',
+  description: t('Knacka och spela om potten – den som tar sista sticket vinner.'),
   minPlayers: 3,
   maxPlayers: 8,
   withDefaults,

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
+import { pick, t } from '../i18n';
 import { go, showThemePicker } from './router';
 import { load, save } from './storage';
 
@@ -7,6 +8,8 @@ import { load, save } from './storage';
 // kortstorlek efter bredd och ramen runt bordet.
 
 const MAX_UNDO = 300;
+
+const movesText = (n: number) => pick(`${n} drag`, n === 1 ? '1 move' : `${n} moves`);
 
 interface Saved<S> {
   state: S;
@@ -158,36 +161,36 @@ export function PatienceShell<S extends Base>(p: ShellProps<S>) {
   return (
     <div class="sida sida-patiens">
       <div class="topprad">
-        <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
-        <h2>{p.title}{daily ? <span class="dampad liten"> · dagens giv</span> : null}</h2>
-        <button class={`btn btn-ikon regel-knapp ${showRules ? 'aktiv' : ''}`} onClick={() => setShowRules((x) => !x)} aria-label="Regler" aria-pressed={showRules}>?</button>
-        <button class="btn btn-ikon" onClick={() => (showThemePicker.value = true)} aria-label="Välj kortlek">⚙︎</button>
+        <button class="btn btn-ikon" onClick={() => go('')} aria-label={t('Tillbaka')}>←</button>
+        <h2>{p.title}{daily ? <span class="dampad liten"> · {t('dagens giv')}</span> : null}</h2>
+        <button class={`btn btn-ikon regel-knapp ${showRules ? 'aktiv' : ''}`} onClick={() => setShowRules((x) => !x)} aria-label={t('Regler')} aria-pressed={showRules}>?</button>
+        <button class="btn btn-ikon" onClick={() => (showThemePicker.value = true)} aria-label={t('Välj kortlek')}>⚙︎</button>
       </div>
 
-      {showRules && <section class="kort-ruta liten pat-regler" aria-label="Regler">{p.rules}</section>}
+      {showRules && <section class="kort-ruta liten pat-regler" aria-label={t('Regler')}>{p.rules}</section>}
 
       {p.children}
 
       {state.won ? (
         <div class="kort-ruta pat-vinst tona-in" role="status">
-          <h3>Patiensen gick ut!</h3>
-          <p>{state.moves} drag. Vunna: {stats.won} av {stats.played}, i rad: {stats.streak} (bäst {stats.bestStreak}).</p>
+          <h3>{t('Patiensen gick ut!')}</h3>
+          <p>{t('{moves}. Vunna: {won} av {played}, i rad: {streak} (bäst {best}).', { moves: movesText(state.moves), won: stats.won, played: stats.played, streak: stats.streak, best: stats.bestStreak })}</p>
           <div class="knapprad">
-            <button class="btn btn-primar" onClick={() => p.onDeal(false)}>Ny giv</button>
-            <button class="btn btn-diskret" onClick={() => p.onDeal(true)}>Dagens giv</button>
+            <button class="btn btn-primar" onClick={() => p.onDeal(false)}>{t('Ny giv')}</button>
+            <button class="btn btn-diskret" onClick={() => p.onDeal(true)}>{t('Dagens giv')}</button>
           </div>
         </div>
       ) : (
         <>
           {p.message && <p class="info liten" role="status">{p.message}</p>}
           <div class="knapprad pat-knappar">
-            <button class="btn btn-diskret" onClick={p.onUndo} disabled={!history.length || p.busy}>Ångra</button>
+            <button class="btn btn-diskret" onClick={p.onUndo} disabled={!history.length || p.busy}>{t('Ångra')}</button>
             {p.action}
           </div>
-          <p class="dampad liten pat-status">{state.moves} drag{p.status ? ` · ${p.status}` : ''} · vunna {stats.won} av {stats.played}</p>
+          <p class="dampad liten pat-status">{movesText(state.moves)}{p.status ? ` · ${p.status}` : ''} · {t('vunna {won} av {played}', { won: stats.won, played: stats.played })}</p>
           <div class="knapprad">
-            <button class="btn btn-diskret" onClick={() => p.onDeal(false)} disabled={p.busy}>Ny giv</button>
-            <button class="btn btn-diskret" onClick={() => p.onDeal(true)} disabled={p.busy}>Dagens giv</button>
+            <button class="btn btn-diskret" onClick={() => p.onDeal(false)} disabled={p.busy}>{t('Ny giv')}</button>
+            <button class="btn btn-diskret" onClick={() => p.onDeal(true)} disabled={p.busy}>{t('Dagens giv')}</button>
           </div>
         </>
       )}

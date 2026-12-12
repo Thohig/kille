@@ -68,20 +68,36 @@ Inget nytt i själva spelet: ett öppet bord är ett vanligt bord med en flagga.
 2. Bordstjänsten letar efter ett **snabbbord** för samma spel som står i lobbyn och har en ledig
    plats, och väljer det som väntat längst. Finns inget skapas ett. Svaret är `skapat` med kod
    och token, som när man skapar ett bord, och sidan går till `#bord=KOD`.
-3. **Nedräkning.** När första människan sätter sig startar en klocka på 20 sekunder, som alla vid
-   bordet ser ("Partiet börjar om 14 s"). Varje ny människa förlänger den inte. Blir bordet fullt
-   med människor startar partiet direkt.
-4. **Start.** När tiden är ute fylls tomma platser med botar upp till spelets **snabbspelsstorlek**
-   och partiet startar. Förslag: Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4 (Plump 4).
-5. **Den som kommer senare** blir åskådare. Snabbspel väljer aldrig ett bord som har börjat.
-   Mellan partier ("Spela igen") kan en åskådare ta en botplats (se [besluten](#beslut), steg 6).
+3. **Omröstning.** Varje människa vid bordet har knappen **Redo att börja** (som går att ångra)
+   och väljer hur många botar den vill ha, från 0 till de platser som är tomma. Utan val fylls
+   alla tomma platser. Bara anslutna människor röstar; botar har ingen röst.
+4. **Start.** Partiet startar när **över hälften** av de anslutna människorna är redo. En ensam
+   spelare startar alltså direkt, och två måste båda vara redo. Antalet botar är **medianen** av
+   rösterna (den lägre vid jämnt antal), rättad så att människor och botar blir minst spelets
+   `minPlayers` och högst spelets **snabbspelsstorlek**: Enkortskille 5, Gnav 5, Femkortskille 4,
+   Krypkille 4, Hjärter 4, Plump 4. Medianen är ett antal som en majoritet kan godta, och en
+   enda röst kan inte dra den långt.
+5. **Reservklocka.** När första människan sätter sig startar en klocka på 2 minuter, som alla ser.
+   Är den ute startar partiet ändå, med det antal botar som rösterna ger. Så fastnar ingen vid ett
+   bord där någon aldrig trycker.
+6. **Den som kommer senare** blir åskådare. Snabbspel väljer aldrig ett bord som har börjat.
+7. **Spela igen** tar bordet tillbaka till lobbyn: botarna och de som lämnat går, alla röstar på
+   nytt och reservklockan börjar om. Bordet kan då väljas av Snabbspel igen, och en åskådare kan
+   sätta sig så länge det finns plats. Under ett slutspelat parti kan en åskådare också ta en
+   botplats (se [besluten](#beslut), steg 6).
+
+*Ändrat 2026-12-12:* Tidigare startade snabbbord efter 20 sekunder med alla tomma platser fyllda
+av botar, eller direkt när bordet var fullt med människor.
 
 **Snabbbordens regler** är fasta: standardhusregler, 30 sekunder per drag och AI som tar över. Det
 finns ingen värd som kan ändra dem, så ingen kan dra iväg med ett bord som andra valt utifrån
 listan. Snabbborden är öppna och syns i listan under **Titta på** när de har börjat.
 
-Nedräkningen och starten sköts av `Tables.tick()`, som redan kör var 500:e millisekund. `GameHost`
-får en ny lobbyuppgift, `startsInMs`, så att klienterna kan visa nedräkningen.
+Reservklockan och starten sköts av `Tables.tick()`, som redan kör var 500:e millisekund, och en
+röst prövas direkt när den kommer. Rösterna skickas som värdkommandot `{ type: 'vote', ready?,
+bots? }`, som vid snabbbord får skickas av alla människor. Lobbyn har `startsInMs` för
+reservklockan och `vote` (redo, röstande, hur många som behövs och antalet botar just nu), och
+varje människas plats har `ready` och `wantBots`.
 
 ## Namn vid öppna bord
 
@@ -178,7 +194,7 @@ Tagna av ägaren 2026-12-12; alla enligt förslaget.
 |---|---|---|
 | 1 | Slumpade namn vid öppna bord, eller eget namn? | Slumpade. Inget att moderera. |
 | 2 | Får snabbbord en värd som kan ändra regler och botar? | Nej. Fasta regler, ingen värdpanel. |
-| 3 | Hur länge väntar snabbspel innan botar fyller? | 20 sekunder, utan förlängning. |
+| 3 | Hur länge väntar snabbspel innan botar fyller? | 20 sekunder, utan förlängning. *Ändrat:* majoriteten röstar om start och antal botar, med en reservklocka på 2 minuter. |
 | 4 | Hur många platser har ett snabbbord? | Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4, Plump 4. |
 | 5 | Får en åskådare ta en botplats mellan partier? | Ja, vid "Spela igen" på öppna bord. Kräver en ändring i `GameHost`. Kan byggas sist. |
 | 6 | Snabbspel: en knapp per spel, eller en knapp och en spelväljare? | En knapp och en väljare som minns senaste spelet. |

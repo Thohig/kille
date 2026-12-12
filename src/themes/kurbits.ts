@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { isNumberKind, type FigureKind, type Theme } from './types';
 
 const R = '#a3261d';
@@ -39,7 +40,7 @@ const TULIP = `<svg class="kort-tulpan" viewBox="0 0 24 24" aria-hidden="true"><
 export const kurbits: Theme = {
   id: 'kurbits',
   name: 'Kurbits',
-  description: 'Fyllda dalablommor i rött, grönt och ockra.',
+  description: t('Fyllda dalablommor i rött, grönt och ockra.'),
   tokens: {
     cardBg: C,
     cardText: '#3a1f14',

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { t } from '../i18n';
 import { Card } from './Card';
 import { deckEntries, FRENCH_INTRO, frenchDeckEntries, TRICK_NOTE } from './deckText';
 import { go, showThemePicker } from './router';
@@ -12,29 +13,29 @@ export function Deck() {
   return (
     <div class="sida sida-bred">
       <div class="topprad">
-        <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
-        <h2>Kortleken</h2>
-        <button class="btn btn-ikon" onClick={() => (showThemePicker.value = true)} aria-label="Välj kortlek">⚙︎</button>
+        <button class="btn btn-ikon" onClick={() => go('')} aria-label={t('Tillbaka')}>←</button>
+        <h2>{t('Kortleken')}</h2>
+        <button class="btn btn-ikon" onClick={() => (showThemePicker.value = true)} aria-label={t('Välj kortlek')}>⚙︎</button>
       </div>
 
       <p class="dampad">
         {deck === 'fransk'
           ? FRENCH_INTRO
-          : 'Leken har 42 kort: 21 sorter, två av varje. Här står de från högst till lägst, med vad varje kort gör i spelen.'}
+          : t('Leken har 42 kort: 21 sorter, två av varje. Här står de från högst till lägst, med vad varje kort gör i spelen.')}
       </p>
 
-      <div class="flikar" role="group" aria-label="Vilken lek">
+      <div class="flikar" role="group" aria-label={t('Vilken lek')}>
         <button class="flik" aria-pressed={deck === 'kille'} onClick={() => setDeck('kille')}>
-          Killeleken
+          {t('Killeleken')}
           <span class="liten dampad">Enkortskille, Femkortskille, Krypkille</span>
         </button>
         <button class="flik" aria-pressed={deck === 'gnav'} onClick={() => setDeck('gnav')}>
-          Gnavleken
+          {t('Gnavleken')}
           <span class="liten dampad">Gnav</span>
         </button>
         <button class="flik" aria-pressed={deck === 'fransk'} onClick={() => setDeck('fransk')}>
-          Vanlig kortlek
-          <span class="liten dampad">Hjärter</span>
+          {t('Vanlig kortlek')}
+          <span class="liten dampad">{t('Hjärter')}</span>
         </button>
       </div>
 
@@ -55,11 +56,11 @@ export function Deck() {
               </div>
               <p>{e.about}</p>
               <ul>
-                {e.effects.map((t) => {
-                  const i = t.indexOf(': ');
+                {e.effects.map((text) => {
+                  const i = text.indexOf(': ');
                   return (
-                    <li key={t}>
-                      <strong>{t.slice(0, i)}:</strong> {t.slice(i + 2)}
+                    <li key={text}>
+                      <strong>{text.slice(0, i)}:</strong> {text.slice(i + 2)}
                     </li>
                   );
                 })}

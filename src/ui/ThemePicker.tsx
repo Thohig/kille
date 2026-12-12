@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks';
+import { t } from '../i18n';
 import { AVAILABLE_THEMES, getTheme } from '../themes';
 import { Card } from './Card';
 import { activeTheme, loadAllFonts, previewTheme, saveTheme, theme } from './themeStore';
@@ -31,26 +32,26 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
     <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="lek-rubrik">
       <div class="sida">
         <div class="topprad">
-          <button class="btn btn-ikon" onClick={cancel} aria-label="Tillbaka utan att spara">←</button>
-          <h2 id="lek-rubrik">Välj kortlek</h2>
+          <button class="btn btn-ikon" onClick={cancel} aria-label={t('Tillbaka utan att spara')}>←</button>
+          <h2 id="lek-rubrik">{t('Välj kortlek')}</h2>
         </div>
 
         <div class="lek-lista">
-          {AVAILABLE_THEMES.map((t) => (
+          {AVAILABLE_THEMES.map((th) => (
             <button
-              key={t.id}
+              key={th.id}
               class="lek-rad"
-              aria-pressed={activeTheme.value === t.id}
-              onClick={() => (previewTheme.value = t.id)}
+              aria-pressed={activeTheme.value === th.id}
+              onClick={() => (previewTheme.value = th.id)}
             >
               <span class="lek-minikort" aria-hidden="true">
-                <Card kind="kille" size="xs" theme={t.id} />
-                <Card kind="husar" size="xs" theme={t.id} />
-                <Card kind="7" size="xs" theme={t.id} />
+                <Card kind="kille" size="xs" theme={th.id} />
+                <Card kind="husar" size="xs" theme={th.id} />
+                <Card kind="7" size="xs" theme={th.id} />
               </span>
               <span class="lek-text">
-                <strong>{t.name}</strong>
-                <span class="dampad liten">{t.description}</span>
+                <strong>{th.name}</strong>
+                <span class="dampad liten">{th.description}</span>
               </span>
               <span class="radio" aria-hidden="true" />
             </button>
@@ -59,12 +60,12 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
 
         <div class="forhandsvisning">
           <Card kind="kille" size="lg" theme={selected.id} key={selected.id} class="vand" />
-          <p class="dampad liten">Valet gäller bara på din skärm. De andra spelarna ser sin egen lek.</p>
+          <p class="dampad liten">{t('Valet gäller bara på din skärm. De andra spelarna ser sin egen lek.')}</p>
         </div>
 
         <div class="knapprad">
-          <button class="btn btn-kontur" onClick={cancel}>Avbryt</button>
-          <button class="btn btn-primar" onClick={confirm}>Spara</button>
+          <button class="btn btn-kontur" onClick={cancel}>{t('Avbryt')}</button>
+          <button class="btn btn-primar" onClick={confirm}>{t('Spara')}</button>
         </div>
       </div>
     </div>

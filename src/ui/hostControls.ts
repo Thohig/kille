@@ -18,6 +18,8 @@ export interface HostControls {
   restart(): void;
   backToLobby(): void;
   nextRound(): void;
+  /** Snabbbord: rösta om att börja och om antalet botar. */
+  vote(vote: { ready?: boolean; bots?: number }): void;
 }
 
 /** Kontroller som skickar värdkommandon genom klientens förbindelse. */
@@ -33,5 +35,6 @@ export function commandControls(client: GameClient): HostControls {
     restart: () => send({ type: 'restart' }),
     backToLobby: () => send({ type: 'backToLobby' }),
     nextRound: () => send({ type: 'nextRound' }),
+    vote: (vote) => send({ type: 'vote', ...vote }),
   };
 }

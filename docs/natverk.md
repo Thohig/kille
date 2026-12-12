@@ -134,9 +134,10 @@ Hela förslaget och besluten finns i [oppna-bord.md](oppna-bord.md).
   Högst 30 per IP och timme.
 - **Snabbbord** har 5 platser i Enkortskille och Gnav och 4 i de andra spelen, standardregler,
   30 sekunder per drag och AI som tar över. De har ingen värd: alla kommandon utom
-  `nextRound` och `restart` avvisas. Nedräkningen på 20 sekunder börjar när första människan
-  sätter sig. När tiden är ute, eller alla platser är tagna, fyller botar resten och partiet
-  startar.
+  `nextRound`, `restart` och `vote` avvisas. Med `{ type: 'vote', ready?, bots? }` röstar
+  människorna: partiet startar när över hälften av de anslutna är redo, med medianen av
+  botrösterna. En reservklocka på 2 minuter startar partiet ändå. `restart` tar bordet tillbaka
+  till lobbyn för en ny omröstning, och där kan en åskådare sätta sig med `takeSeat`.
 - **Botplats mellan partier** med `takeSeat`, se protokollet ovan.
 
 ## Säkerhet och integritet

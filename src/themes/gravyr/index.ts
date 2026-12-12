@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { CardKind } from '../../engine/cards';
 import { isNumberKind, type Theme, type ThemeId } from '../types';
 import { ART as ART_1700 } from './art-1700';
@@ -89,16 +90,16 @@ function makeTheme(opts: { id: ThemeId; name: string; description: string; art: 
 
 export const gravyrMedeltid = makeTheme({
   id: 'gravyr-medeltid',
-  name: 'Medeltiden',
-  description: 'Gravyr i sepia: hovnarr, kung, riddare och drake.',
+  name: t('Medeltiden'),
+  description: t('Gravyr i sepia: hovnarr, kung, riddare och drake.'),
   art: { ...ART_MEDELTID, ...EXTRA_MEDELTID },
   backPattern: 'grv-back-medeltid',
 });
 
 export const gravyr1700 = makeTheme({
   id: 'gravyr-1700',
-  name: 'Svenskt 1700-tal',
-  description: 'Gravyr i sepia: harlekin, husar, postryttare och punsch.',
+  name: t('Svenskt 1700-tal'),
+  description: t('Gravyr i sepia: harlekin, husar, postryttare och punsch.'),
   art: { ...ART_1700, ...EXTRA_1700 },
   backPattern: 'grv-back-1700',
 });

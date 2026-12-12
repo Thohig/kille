@@ -2,7 +2,8 @@ import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameId } from '../games';
 import { getGame } from '../games';
-import { GENERAL_TERMS, rulesDoc } from './rulesText';
+import { t } from '../i18n';
+import { GENERAL_TERMS, NEIGHBOUR_TERM, rulesDoc } from './rulesText';
 import { load, save } from './storage';
 
 const KEY = 'kille.regelpanel';
@@ -32,8 +33,8 @@ export function RulesToggle() {
       onClick={() => setRulesOpen(!open)}
       aria-expanded={open}
       aria-controls="regelpanel"
-      aria-label={open ? 'Dölj reglerna' : 'Visa reglerna'}
-      title={open ? 'Dölj reglerna' : 'Visa reglerna'}
+      aria-label={open ? t('Dölj reglerna') : t('Visa reglerna')}
+      title={open ? t('Dölj reglerna') : t('Visa reglerna')}
     >
       ?
     </button>
@@ -58,7 +59,7 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const doc = rulesDoc(game, rules);
   const trick = game === 'femkortskille' || game === 'krypkille' || game === 'hjarter' || game === 'plump';
-  const terms = GENERAL_TERMS.filter((t) => !(trick && t.startsWith('Granne')));
+  const terms = GENERAL_TERMS.filter((term) => !(trick && term === NEIGHBOUR_TERM));
 
   useEffect(() => {
     if (!open) return;
@@ -73,10 +74,10 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
   return (
     <>
       <div class="regel-bakgrund" onClick={() => setRulesOpen(false)} aria-hidden="true" />
-      <aside id="regelpanel" class="regelpanel tona-in" aria-label={`Regler för ${getGame(game).name}`}>
+      <aside id="regelpanel" class="regelpanel tona-in" aria-label={t('Regler för {game}', { game: getGame(game).name })}>
         <div class="regel-huvud">
           <h2>{getGame(game).name}</h2>
-          <button ref={closeRef} class="btn btn-ikon" onClick={() => setRulesOpen(false)} aria-label="Dölj reglerna">
+          <button ref={closeRef} class="btn btn-ikon" onClick={() => setRulesOpen(false)} aria-label={t('Dölj reglerna')}>
             ✕
           </button>
         </div>
@@ -87,16 +88,16 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
             <section key={s.title}>
               <h3>{s.title}</h3>
               <List>
-                {s.items.map((t) => (
-                  <Item key={t} text={t} />
+                {s.items.map((item) => (
+                  <Item key={item} text={item} />
                 ))}
               </List>
             </section>
           );
         })}
         <section>
-          <h3>Kortens rang</h3>
-          <p class="dampad liten">Högst till vänster, lägst till höger. Det finns två av varje.</p>
+          <h3>{t('Kortens rang')}</h3>
+          <p class="dampad liten">{t('Högst till vänster, lägst till höger. Det finns två av varje.')}</p>
           <ol class="rang-lista">
             {doc.ranking.map((n) => (
               <li key={n}>{n}</li>
@@ -104,10 +105,10 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
           </ol>
         </section>
         <section>
-          <h3>Ord i spelet</h3>
+          <h3>{t('Ord i spelet')}</h3>
           <ul>
-            {terms.map((t) => (
-              <Item key={t} text={t} />
+            {terms.map((term) => (
+              <Item key={term} text={term} />
             ))}
           </ul>
         </section>

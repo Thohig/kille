@@ -1,4 +1,5 @@
 import type { GameDef } from '../types';
+import { t } from '../../i18n';
 import { choosePlump } from './bot';
 import { applyAction, createGame, currentPlayer, legalActions, MAX_PLAYERS, MIN_PLAYERS, viewFor, withDefaults } from './engine';
 import type { Action, Rules, State, View } from './types';
@@ -26,7 +27,7 @@ export {
 export const plump: GameDef<State, Action, View, Rules> = {
   id: 'plump',
   name: 'Plump',
-  description: 'Stickspel med vanlig kortlek – bjud på hur många stick du tar och få precis så många.',
+  description: t('Stickspel med vanlig kortlek – bjud på hur många stick du tar och få precis så många.'),
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,
   withDefaults,

@@ -1,5 +1,6 @@
 import { LocalGame } from './LocalGame';
 import { useEffect, useState } from 'preact/hooks';
+import { t } from '../i18n';
 import { Deck } from './Deck';
 import { route, showThemePicker } from './router';
 import { Setup } from './Setup';
@@ -15,7 +16,7 @@ function Rooms({ render }: { render: (m: RoomModule) => preact.ComponentChildren
   useEffect(() => {
     if (!mod) void import('./Room').then((m) => setMod((roomModule = m)));
   }, []);
-  return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">Laddar…</p></div>;
+  return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">{t('Laddar…')}</p></div>;
 }
 
 // Bord på servern laddas för sig, utan Trystero.
@@ -27,7 +28,7 @@ function Tables({ render }: { render: (m: TableModule) => preact.ComponentChildr
   useEffect(() => {
     if (!mod) void import('./Bord').then((m) => setMod((tableModule = m)));
   }, []);
-  return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">Laddar…</p></div>;
+  return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">{t('Laddar…')}</p></div>;
 }
 
 // Patienserna laddas för sig.
@@ -39,7 +40,7 @@ function Patience({ render }: { render: (m: PatienceModule) => preact.ComponentC
   useEffect(() => {
     if (!mod) void import('./Patiens').then((m) => setMod((patienceModule = m)));
   }, []);
-  return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">Laddar…</p></div>;
+  return mod ? <>{render(mod)}</> : <div class="sida"><p class="dampad">{t('Laddar…')}</p></div>;
 }
 
 export function App() {

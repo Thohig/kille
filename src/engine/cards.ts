@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Kortlekar. Varje lek har 21 sorter, två av varje = 42 kort.
 // Rang är ett index inom leken (0 = lägst, 20 = högst) och hålls separat
 // från hur kortet visas. Eventuella poängvärden hör inte hit.
@@ -52,10 +53,10 @@ export type Suit = (typeof SUITS)[number];
 export type FrenchValue = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 export type FrenchKind = `${Suit}-${FrenchValue}`;
 
-export const SUIT_NAME: Record<Suit, string> = { kl: 'Klöver', ru: 'Ruter', sp: 'Spader', hj: 'Hjärter' };
+export const SUIT_NAME: Record<Suit, string> = { kl: t('Klöver'), ru: t('Ruter'), sp: t('Spader'), hj: t('Hjärter') };
 export const SUIT_SYMBOL: Record<Suit, string> = { kl: '♣', ru: '♦', sp: '♠', hj: '♥' };
 export const RED_SUITS: readonly Suit[] = ['ru', 'hj'];
-const VALUE_NAME: Record<number, string> = { 11: 'knekt', 12: 'dam', 13: 'kung', 14: 'ess' };
+const VALUE_NAME: Record<number, string> = { 11: t('knekt'), 12: t('dam'), 13: t('kung'), 14: t('ess') };
 const VALUE_SHORT: Record<number, string> = { 11: 'Kn', 12: 'D', 13: 'K', 14: 'E' };
 
 export function isFrenchKind(kind: string): kind is FrenchKind {
@@ -75,7 +76,7 @@ export function frenchShort(kind: FrenchKind): string {
 /** "Hjärter dam", "Spader 7". */
 export function frenchName(kind: FrenchKind): string {
   const v = valueOf(kind);
-  return `${SUIT_NAME[suitOf(kind)]} ${VALUE_NAME[v] ?? v}`;
+  return t('{suit} {value}', { suit: SUIT_NAME[suitOf(kind)], value: VALUE_NAME[v] ?? v });
 }
 
 export function createFrenchDeck(): Card[] {

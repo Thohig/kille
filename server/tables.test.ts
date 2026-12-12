@@ -197,11 +197,11 @@ describe('snabbspel i Tables', () => {
 
     tables.quickPlay('hjarter');
     tables.quickPlay('hjarter');
-    // Fullt (4 i Hjärter) och därmed startat vid nästa tick, när alla har anslutit.
-    for (const seat of t.seats) t.attach(createLocalLink().host, seat.id);
-    tables.tick();
-    expect(t.state).not.toBeNull();
+    // Fullt (4 i Hjärter): nästa spelare får ett nytt bord.
     expect(tables.quickPlay('hjarter').code).not.toBe(a.code);
+    for (const seat of t.seats) t.attach(createLocalLink().host, seat.id);
+    for (const seat of t.seats.slice(0, 3)) t.command(seat.id, { type: 'vote', ready: true });
+    expect(t.state).not.toBeNull();
     tables.dispose();
   });
 

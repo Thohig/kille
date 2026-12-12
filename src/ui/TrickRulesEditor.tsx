@@ -1,32 +1,33 @@
 import type { GameId } from '../games';
+import { t } from '../i18n';
 
 // Etiketter för stickspelens regler. Okända fält visas inte.
 const NUMBER_FIELDS: Record<string, { label: string; min: number; max: number; step?: number }> = {
-  startingLives: { label: 'Liv per spelare', min: 1, max: 9 },
-  startingChips: { label: 'Marker per spelare', min: 5, max: 200, step: 5 },
-  ante: { label: 'Insats per giv', min: 1, max: 10 },
-  endScore: { label: 'Partiet slutar vid poäng', min: 25, max: 200, step: 25 },
-  startCards: { label: 'Kort i första given', min: 1, max: 13 },
+  startingLives: { label: t('Liv per spelare'), min: 1, max: 9 },
+  startingChips: { label: t('Marker per spelare'), min: 5, max: 200, step: 5 },
+  ante: { label: t('Insats per giv'), min: 1, max: 10 },
+  endScore: { label: t('Partiet slutar vid poäng'), min: 25, max: 200, step: 25 },
+  startCards: { label: t('Kort i första given'), min: 1, max: 13 },
 };
 const BOOL_FIELDS: Record<string, string> = {
-  mustHead: 'Måste ta över sticket om man kan (annars får man krypa)',
-  passing: 'Ge tre kort före varje giv (vänster, höger, mitt emot, ingen)',
-  noEvenBids: 'Det får inte gå jämnt ut (den som bjuder sist får inte göra summan lika med antalet stick)',
-  trump: 'Spela med trumf (kortet efter utdelningen vänds)',
+  mustHead: t('Måste ta över sticket om man kan (annars får man krypa)'),
+  passing: t('Ge tre kort före varje giv (vänster, höger, mitt emot, ingen)'),
+  noEvenBids: t('Det får inte gå jämnt ut (den som bjuder sist får inte göra summan lika med antalet stick)'),
+  trump: t('Spela med trumf (kortet efter utdelningen vänds)'),
 };
 const SELECT_FIELDS: Record<string, { label: string; options: { value: string; label: string }[] }> = {
   order: {
-    label: 'Antal kort per giv',
+    label: t('Antal kort per giv'),
     options: [
-      { value: 'ner', label: 'Ett mindre varje giv, ner till 1' },
-      { value: 'nerUpp', label: 'Ner till 1 och upp igen' },
+      { value: 'ner', label: t('Ett mindre varje giv, ner till 1') },
+      { value: 'nerUpp', label: t('Ner till 1 och upp igen') },
     ],
   },
   loserPaymentsTo: {
-    label: 'Förlorarnas betalning går till',
+    label: t('Förlorarnas betalning går till'),
     options: [
-      { value: 'winner', label: 'Vinnaren' },
-      { value: 'nextPot', label: 'Nästa pott' },
+      { value: 'winner', label: t('Vinnaren') },
+      { value: 'nextPot', label: t('Nästa pott') },
     ],
   },
 };
@@ -42,7 +43,7 @@ export function TrickRulesEditor({ rules, onChange }: Props) {
   return (
     <details class="kort-ruta">
       <summary class="rad" style="cursor:pointer">
-        <h3 class="vaxer">Husregler</h3>
+        <h3 class="vaxer">{t('Husregler')}</h3>
       </summary>
       {Object.entries(rules).map(([key, value]) => {
         const num = NUMBER_FIELDS[key];
@@ -52,9 +53,9 @@ export function TrickRulesEditor({ rules, onChange }: Props) {
             <div class="rad" key={key}>
               <span class="vaxer">{num.label}</span>
               <div class="stegare">
-                <button class="btn btn-ikon" disabled={ro || value - step < num.min} onClick={() => onChange?.({ [key]: value - step })} aria-label={`Minska ${num.label.toLowerCase()}`}>−</button>
+                <button class="btn btn-ikon" disabled={ro || value - step < num.min} onClick={() => onChange?.({ [key]: value - step })} aria-label={t('Minska {what}', { what: num.label.toLowerCase() })}>−</button>
                 <output aria-live="polite">{value}</output>
-                <button class="btn btn-ikon" disabled={ro || value + step > num.max} onClick={() => onChange?.({ [key]: value + step })} aria-label={`Öka ${num.label.toLowerCase()}`}>+</button>
+                <button class="btn btn-ikon" disabled={ro || value + step > num.max} onClick={() => onChange?.({ [key]: value + step })} aria-label={t('Öka {what}', { what: num.label.toLowerCase() })}>+</button>
               </div>
             </div>
           );

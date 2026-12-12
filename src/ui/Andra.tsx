@@ -2,6 +2,7 @@
 // Visas bara när bordstjänsten svarar.
 import { useEffect, useState } from 'preact/hooks';
 import { getGame, type GameId } from '../games';
+import { t } from '../i18n';
 import type { Listing } from '../net/ws';
 import { go } from './router';
 import { fetchListing, openTableKey } from './server';
@@ -43,25 +44,23 @@ function watch(code: string) {
   go(`bord=${code}`);
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 export function PlayWithOthers({ game }: { game: GameId }) {
   const listing = useListing();
   const running = listing?.antal[game] ?? 0;
   return (
     <>
-      {running > 0 && <p class="dampad liten">{plural(running, 'parti', 'partier')} i {getGame(game).name} pågår just nu.</p>}
+      {running > 0 && <p class="dampad liten">{t(running === 1 ? '{n} parti i {game} pågår just nu.' : '{n} partier i {game} pågår just nu.', { n: running, game: getGame(game).name })}</p>}
       {listing && listing.pagar.length > 0 && (
         <>
-          <h4>Pågår just nu</h4>
+          <h4>{t('Pågår just nu')}</h4>
           <ul class="bordlista">
-            {listing.pagar.map((t) => (
-              <li key={t.code}>
+            {listing.pagar.map((row) => (
+              <li key={row.code}>
                 <span class="vaxer">
-                  <strong>{getGame(t.game).name}</strong>
-                  <span class="dampad liten"> · {plural(t.players, 'spelare', 'spelare')}, {plural(t.humans, 'människa', 'människor')}</span>
+                  <strong>{getGame(row.game).name}</strong>
+                  <span class="dampad liten"> · {t(row.humans === 1 ? '{players} spelare, {humans} människa' : '{players} spelare, {humans} människor', { players: row.players, humans: row.humans })}</span>
                 </span>
-                <button class="btn btn-diskret" onClick={() => watch(t.code)} aria-label={`Titta på bordet ${t.code}, ${getGame(t.game).name}`}>Titta</button>
+                <button class="btn btn-diskret" onClick={() => watch(row.code)} aria-label={t('Titta på bordet {code}, {game}', { code: row.code, game: getGame(row.game).name })}>{t('Titta')}</button>
               </li>
             ))}
           </ul>

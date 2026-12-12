@@ -1,13 +1,14 @@
 import { DECKS, type CardKind } from '../engine/cards';
 import type { Rules, SwapReaction } from '../engine/rules';
+import { t } from '../i18n';
 
 const REACTIONS: { value: SwapReaction | ''; label: string }[] = [
-  { value: '', label: 'Byte går igenom' },
-  { value: 'refuse', label: 'Vägrar byte' },
-  { value: 'stop', label: 'Stopp – korten visas' },
-  { value: 'skip', label: 'Förbi – nästa spelare' },
-  { value: 'penalty', label: 'Hugg – frågaren förlorar liv' },
-  { value: 'undo', label: 'Mjau – byten går tillbaka, frågaren förlorar liv' },
+  { value: '', label: t('Byte går igenom') },
+  { value: 'refuse', label: t('Vägrar byte') },
+  { value: 'stop', label: t('Stopp – korten visas') },
+  { value: 'skip', label: t('Förbi – nästa spelare') },
+  { value: 'penalty', label: t('Hugg – frågaren förlorar liv') },
+  { value: 'undo', label: t('Mjau – byten går tillbaka, frågaren förlorar liv') },
 ];
 
 interface Props {
@@ -29,32 +30,32 @@ export function RulesEditor({ rules, onChange }: Props) {
   return (
     <details class="kort-ruta">
       <summary class="rad" style="cursor:pointer">
-        <h3 class="vaxer">Husregler</h3>
+        <h3 class="vaxer">{t('Husregler')}</h3>
       </summary>
 
       <div class="rad">
-        <span class="vaxer">Liv per spelare</span>
+        <span class="vaxer">{t('Liv per spelare')}</span>
         <div class="stegare">
-          <button class="btn btn-ikon" disabled={ro || rules.startingLives <= 1} onClick={() => onChange?.({ startingLives: rules.startingLives - 1 })} aria-label="Färre liv">−</button>
+          <button class="btn btn-ikon" disabled={ro || rules.startingLives <= 1} onClick={() => onChange?.({ startingLives: rules.startingLives - 1 })} aria-label={t('Färre liv')}>−</button>
           <output aria-live="polite">{rules.startingLives}</output>
-          <button class="btn btn-ikon" disabled={ro || rules.startingLives >= 9} onClick={() => onChange?.({ startingLives: rules.startingLives + 1 })} aria-label="Fler liv">+</button>
+          <button class="btn btn-ikon" disabled={ro || rules.startingLives >= 9} onClick={() => onChange?.({ startingLives: rules.startingLives + 1 })} aria-label={t('Fler liv')}>+</button>
         </div>
       </div>
 
       <label class="falt">
-        <span>Lika lägsta kort</span>
+        <span>{t('Lika lägsta kort')}</span>
         <select disabled={ro} value={rules.tieRule} onChange={(e) => onChange?.({ tieRule: (e.target as HTMLSelectElement).value as Rules['tieRule'] })}>
-          <option value="allLose">Alla med lägsta kortet förlorar ett liv</option>
-          <option value="noneLose">Ingen förlorar ett liv</option>
+          <option value="allLose">{t('Alla med lägsta kortet förlorar ett liv')}</option>
+          <option value="noneLose">{t('Ingen förlorar ett liv')}</option>
         </select>
       </label>
 
       <label class="kryss">
         <input type="checkbox" disabled={ro} checked={rules.swapWithEliminated} onChange={(e) => onChange?.({ swapWithEliminated: (e.target as HTMLInputElement).checked })} />
-        <span>Utslagna får kort och kan bytas med</span>
+        <span>{t('Utslagna får kort och kan bytas med')}</span>
       </label>
 
-      <p class="dampad liten">När någon vill byta med en spelare som har kortet:</p>
+      <p class="dampad liten">{t('När någon vill byta med en spelare som har kortet:')}</p>
       {figureKinds.map((k) => (
         <label class="rad" key={k.key}>
           <span class="vaxer">{k.name}</span>

@@ -82,7 +82,19 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
 
 ## Arbetssätt i projektet
 
-- **Allt UI och all text på svenska**, även felmeddelanden från regelmotorn.
+- **Texten skrivs på svenska i koden** och går genom `t()` från [`src/i18n`](../src/i18n/index.ts)
+  när den visas, så att den också finns på engelska. Den svenska texten är nyckeln, och den
+  engelska står i `src/i18n/en/<del>.ts`. Platshållare skrivs `{namn}`:
+  `t('Runda {n}', { n })`. När meningarna är för olika (böjning, plural, du/dig) används
+  `pick(sv, en)`. Testet `src/i18n/i18n.test.ts` kräver en översättning för varje `t('…')` och samma
+  platshållare på båda språken.
+  - **Servern och regelmotorerna pratar svenska.** Deras fel får inte gå genom `t()`. De står i
+    `en/net.ts` och `en/games.ts` (mallar med `{x}`), och klienten översätter dem där de visas med
+    `translateMessage`.
+  - Text som används i logik (t.ex. `message.startsWith('Servern är full')`) översätts aldrig.
+  - Kortnamnen i Kille- och Gnav-leken, spelarnas slumpade namn och botarnas namn är svenska även
+    på engelska. Spelnamnen också, utom Hjärter (Hearts), Harpan (Klondike), Spindelharpan (Spider)
+    och Pyramiden (Pyramid).
 - **Regelmotorn är ren:** inga DOM-anrop, inget nätverk, ingen `Date.now()` eller `Math.random()`.
   Slumpen kommer från seeden i statet.
 - **Husregler** har standardvärden i ett `rules`-objekt per spel. Ett nytt antagande som behöver

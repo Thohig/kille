@@ -16,6 +16,7 @@ import {
   type Pile,
   type State,
 } from '../games/harpan';
+import { pick, t } from '../i18n';
 import { Card } from './Card';
 import { PatienceShell, useBoardScale, usePatience, type PatienceDef } from './patiensKit';
 
@@ -87,7 +88,7 @@ export function Harpan() {
     setSelected(null);
     if (!m) {
       setMark(null);
-      setMessage(stuck(state) ? 'Inga drag kvar. Ångra eller lägg en ny giv.' : 'Inga drag som hjälper. Ångra eller lägg en ny giv.');
+      setMessage(stuck(state) ? t('Inga drag kvar. Ångra eller lägg en ny giv.') : t('Inga drag som hjälper. Ångra eller lägg en ny giv.'));
       return;
     }
     setMessage(null);
@@ -102,8 +103,8 @@ export function Harpan() {
       setFinishing(false);
       return;
     }
-    const t = setTimeout(() => game.replace(applyMove(state, m)), 70);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => game.replace(applyMove(state, m)), 70);
+    return () => clearTimeout(timer);
   }, [finishing, state]);
 
   const finish = () => {
@@ -132,7 +133,7 @@ export function Harpan() {
 
   return (
     <PatienceShell
-      title="Harpan"
+      title={t('Harpan')}
       game={game}
       rules={<Rules />}
       message={message}
@@ -148,9 +149,9 @@ export function Harpan() {
       }}
       action={
         canAutoFinish(state) ? (
-          <button class="btn btn-primar" onClick={finish} disabled={finishing}>Lägg upp alla</button>
+          <button class="btn btn-primar" onClick={finish} disabled={finishing}>{t('Lägg upp alla')}</button>
         ) : (
-          <button class="btn btn-diskret" onClick={showHint} disabled={finishing}>Tips</button>
+          <button class="btn btn-diskret" onClick={showHint} disabled={finishing}>{t('Tips')}</button>
         )
       }
     >
@@ -160,11 +161,11 @@ export function Harpan() {
             class={`pat-plats pat-lek ${mark?.stock ? 'tips' : ''}`}
             onClick={onStock}
             disabled={!canDraw(state) || finishing}
-            aria-label={stockTop ? `Vänd ett kort (${state.stock.length} kvar)` : 'Lägg tillbaka vändhögen'}
+            aria-label={stockTop ? t('Vänd ett kort ({n} kvar)', { n: state.stock.length }) : t('Lägg tillbaka vändhögen')}
           >
             {stockTop ? <Card faceDown size="md" /> : state.waste.length ? <span class="pat-om" aria-hidden="true">↻</span> : null}
           </button>
-          <div class="pat-vand" aria-label="Vändhögen">
+          <div class="pat-vand" aria-label={t('Vändhögen')}>
             {shownWaste.map((card, i) => {
               const isTop = i === shownWaste.length - 1;
               const style = `left:calc(${i} * var(--pat-w) * 0.3)`;
@@ -173,10 +174,10 @@ export function Harpan() {
           </div>
           {state.foundations.map((f, i) => {
             const pile: Pile = { pile: 'foundation', index: i };
-            const t = f[f.length - 1];
+            const top = f[f.length - 1];
             return (
-              <div class={`pat-plats pat-grund ${hinted(pile) ? 'tips' : ''}`} key={i} onClick={() => onPile(pile)} aria-label={`Grundhög ${SUIT_SYMBOL[SUITS[i]]}`}>
-                {t ? cardButton(t) : <span class="pat-symbol" aria-hidden="true">{SUIT_SYMBOL[SUITS[i]]}</span>}
+              <div class={`pat-plats pat-grund ${hinted(pile) ? 'tips' : ''}`} key={i} onClick={() => onPile(pile)} aria-label={t('Grundhög {suit}', { suit: SUIT_SYMBOL[SUITS[i]] })}>
+                {top ? cardButton(top) : <span class="pat-symbol" aria-hidden="true">{SUIT_SYMBOL[SUITS[i]]}</span>}
               </div>
             );
           })}
@@ -200,7 +201,7 @@ export function Harpan() {
             ];
             const height = `calc(${Math.max(0, y - (col.up.length ? 0.27 : 0.1))} * var(--pat-h) + var(--pat-h))`;
             return (
-              <div class={`pat-hog ${hinted(pile) ? 'tips' : ''}`} key={ci} style={`height:${height}`} onClick={() => onPile(pile)} aria-label={`Hög ${ci + 1}`}>
+              <div class={`pat-hog ${hinted(pile) ? 'tips' : ''}`} key={ci} style={`height:${height}`} onClick={() => onPile(pile)} aria-label={t('Hög {n}', { n: ci + 1 })}>
                 {items.length === 0 && <div class="pat-plats" />}
                 {items}
               </div>
@@ -216,14 +217,17 @@ function Rules() {
   return (
     <>
       <p>
-        <strong>Målet</strong> är att lägga alla 52 kort på de fyra grundhögarna, en per färg, från ess till kung.
+        {pick(
+          <><strong>Målet</strong> är att lägga alla 52 kort på de fyra grundhögarna, en per färg, från ess till kung.</>,
+          <><strong>The goal</strong> is to move all 52 cards to the four foundations, one per suit, from ace to king.</>,
+        )}
       </p>
       <ul>
-        <li>I de sju högarna bygger man nedåt i växlande färg: röd sexa på svart sjua.</li>
-        <li>Man får flytta ett öppet kort med korten ovanpå. När ett dolt kort blir överst vänds det.</li>
-        <li>Bara en kung (med korten ovanpå) får läggas på en tom hög.</li>
-        <li>Tryck på leken för att vända ett kort. Bara det översta i vändhögen går att spela. När leken är slut läggs vändhögen tillbaka, hur många gånger som helst.</li>
-        <li>Tryck på ett kort för att flytta det dit det passar. Går det inte väljs kortet, och då kan du trycka där det ska ligga.</li>
+        <li>{t('I de sju högarna bygger man nedåt i växlande färg: röd sexa på svart sjua.')}</li>
+        <li>{t('Man får flytta ett öppet kort med korten ovanpå. När ett dolt kort blir överst vänds det.')}</li>
+        <li>{t('Bara en kung (med korten ovanpå) får läggas på en tom hög.')}</li>
+        <li>{t('Tryck på leken för att vända ett kort. Bara det översta i vändhögen går att spela. När leken är slut läggs vändhögen tillbaka, hur många gånger som helst.')}</li>
+        <li>{t('Tryck på ett kort för att flytta det dit det passar. Går det inte väljs kortet, och då kan du trycka där det ska ligga.')}</li>
       </ul>
     </>
   );

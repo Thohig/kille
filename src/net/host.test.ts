@@ -802,7 +802,7 @@ describe('snabbbord', () => {
     host.dispose();
   });
 
-  it('startar med botar när nedräkningen är slut', () => {
+  it('startar med botar när reservklockan är ute', () => {
     const { host, clock } = quick('gnav');
     expect(host.lobby().startsInMs).toBeNull();
     connect(host, host.addHuman('A', false).id);
@@ -821,28 +821,153 @@ describe('snabbbord', () => {
     host.dispose();
   });
 
-  it('startar direkt när alla platser är tagna av anslutna människor', () => {
-    const { host } = quick('hjarter');
-    for (let i = 0; i < 4; i++) connect(host, host.addHuman(`P${i}`, false).id);
+  it('en ensam spelare startar direkt med sin röst', () => {
+    const { host } = quick('gnav');
+    const a = host.addHuman('A', false);
+    connect(host, a.id);
     host.tick();
+    expect(host.lobby().vote).toEqual({ ready: 0, voters: 1, needed: 1, bots: 4, minBots: 1, maxBots: 4 });
+    expect(host.command(a.id, { type: 'vote', bots: 2 })).toBeNull();
+    expect(host.state).toBeNull();
+    expect(host.command(a.id, { type: 'vote', ready: true })).toBeNull();
     expect(host.state).not.toBeNull();
-    expect(host.seats.every((s) => s.kind === 'human')).toBe(true);
+    expect(host.seats.map((s) => s.kind)).toEqual(['human', 'bot', 'bot']);
+    expect(host.seats.some((s) => s.ready)).toBe(false);
     host.dispose();
   });
 
-  it('platser som ingen ansluter till startar inte partiet och tas bort', () => {
+  it('kräver över hälften av de anslutna människorna; botar röstar inte', () => {
+    const { host } = quick('gnav');
+    const [a, b, c] = ['A', 'B', 'C'].map((n) => host.addHuman(n, false));
+    for (const s of [a, b, c]) connect(host, s.id);
+    host.tick();
+    host.command(a.id, { type: 'vote', ready: true });
+    expect(host.state).toBeNull();
+    expect(host.lobby().vote).toMatchObject({ ready: 1, voters: 3, needed: 2 });
+    // Ångra och rösta igen.
+    host.command(a.id, { type: 'vote', ready: false });
+    host.command(b.id, { type: 'vote', ready: true });
+    expect(host.lobby().vote).toMatchObject({ ready: 1 });
+    host.command(c.id, { type: 'vote', ready: true });
+    expect(host.state).not.toBeNull();
+    host.dispose();
+  });
+
+  it('två spelare måste båda vara redo', () => {
+    const { host } = quick('hjarter');
+    const [a, b] = ['A', 'B'].map((n) => host.addHuman(n, false));
+    for (const s of [a, b]) connect(host, s.id);
+    host.tick();
+    host.command(a.id, { type: 'vote', ready: true });
+    expect(host.state).toBeNull();
+    host.command(b.id, { type: 'vote', ready: true });
+    expect(host.state).not.toBeNull();
+    host.dispose();
+  });
+
+  it('två av tre räcker, och den som tappar förbindelsen slutar räknas', () => {
+    const { host } = quick('gnav');
+    const [a, b, c] = ['A', 'B', 'C'].map((n) => host.addHuman(n, false));
+    connect(host, a.id);
+    connect(host, b.id);
+    connect(host, c.id);
+    host.tick();
+    host.command(a.id, { type: 'vote', ready: true });
+    host.command(c.id, { type: 'vote', ready: true, bots: 0 });
+    expect(host.state).not.toBeNull();
+    host.dispose();
+
+    const q = quick('gnav');
+    const [x, y] = ['X', 'Y'].map((n) => q.host.addHuman(n, false));
+    connect(q.host, x.id);
+    const cy = connect(q.host, y.id);
+    q.host.command(x.id, { type: 'vote', ready: true });
+    expect(q.host.state).toBeNull();
+    cy.client.close();
+    q.host.tick();
+    // Y är borta: X ensam är en majoritet.
+    expect(q.host.state).not.toBeNull();
+    q.host.dispose();
+  });
+
+  it('antalet botar är medianen av rösterna och rättas så att partiet går att spela', () => {
+    const { host } = quick('gnav');
+    const [a, b, c] = ['A', 'B', 'C'].map((n) => host.addHuman(n, false));
+    for (const s of [a, b, c]) connect(host, s.id);
+    // Förvalt fyller alla tomma platser.
+    expect(host.lobby().vote).toMatchObject({ bots: 2, maxBots: 2, minBots: 0 });
+    host.command(a.id, { type: 'vote', bots: 0 });
+    expect(host.lobby().vote!.bots).toBe(2);
+    host.command(b.id, { type: 'vote', bots: 1 });
+    expect(host.lobby().vote!.bots).toBe(1);
+    host.command(c.id, { type: 'vote', bots: 9 });
+    expect(host.lobby().vote!.bots).toBe(1);
+    // Jämnt antal röster: den lägre medianen.
+    host.leave(c.id);
+    expect(host.lobby().vote!.bots).toBe(0);
+    host.command(a.id, { type: 'vote', ready: true });
+    host.command(b.id, { type: 'vote', ready: true });
+    expect(host.state).not.toBeNull();
+    expect(host.seats.map((s) => s.kind)).toEqual(['human', 'human']);
+    host.dispose();
+
+    // Plump kräver tre: två människor som vill ha noll botar får en.
+    const p = quick('gnav');
+    p.host.setGame('plump');
+    const [x, y] = ['X', 'Y'].map((n) => p.host.addHuman(n, false));
+    for (const s of [x, y]) connect(p.host, s.id);
+    p.host.command(x.id, { type: 'vote', bots: 0 });
+    p.host.command(y.id, { type: 'vote', bots: 0 });
+    expect(p.host.lobby().vote).toMatchObject({ bots: 1, minBots: 1 });
+    p.host.dispose();
+  });
+
+  it('avvisar ogiltiga röster och röster utanför snabbbord', () => {
+    const { host } = quick('gnav');
+    const a = host.addHuman('A', false);
+    expect(host.command(a.id, { type: 'vote', ready: 'ja' })).toBe('Ogiltig röst.');
+    expect(host.command(a.id, { type: 'vote', bots: -1 })).toBe('Ogiltig röst.');
+    expect(host.command(a.id, { type: 'vote', bots: 1.5 })).toBe('Ogiltig röst.');
+    host.dispose();
+    const room = new GameHost({ storage: undefined, manualClock: true });
+    const h = room.addHuman('H', true);
+    expect(room.command(h.id, { type: 'vote', ready: true })).toBe('Bara vid snabbbord.');
+    expect(room.lobby().vote).toBeNull();
+    room.dispose();
+  });
+
+  it('spela igen går tillbaka till lobbyn: botarna och de som lämnat går, och alla röstar på nytt', () => {
+    const { host } = quick('gnav');
+    const [a, b, c] = ['A', 'B', 'C'].map((n) => host.addHuman(n, false));
+    for (const s of [a, b, c]) connect(host, s.id);
+    host.command(a.id, { type: 'vote', ready: true, bots: 1 });
+    host.command(b.id, { type: 'vote', ready: true, bots: 1 });
+    expect(host.seats.map((s) => s.kind)).toEqual(['human', 'human', 'human', 'bot']);
+    host.leave(c.id);
+    host.restart();
+    expect(host.state).toBeNull();
+    expect(host.seats.map((s) => s.id)).toEqual([a.id, b.id]);
+    expect(host.seats.some((s) => s.ready)).toBe(false);
+    expect(host.lobby().vote).toMatchObject({ ready: 0, voters: 2, bots: 1 });
+    expect(host.lobby().startsInMs).toBe(QUICK_WAIT_MS);
+    // En åskådare kan sätta sig i lobbyn.
+    const seat = host.takeSeat('Ny');
+    expect(typeof seat).not.toBe('string');
+    expect(host.seats).toHaveLength(3);
+    host.dispose();
+  });
+
+  it('platser som ingen ansluter till röstar inte och tas bort', () => {
     const { host, clock } = quick('hjarter');
     const anna = host.addHuman('Anna', false);
     connect(host, anna.id);
     for (let i = 0; i < 3; i++) host.addHuman(`Fantom ${i}`, false);
     host.tick();
-    // Fullt, men tre platser är inte anslutna: partiet startar inte direkt.
-    expect(host.state).toBeNull();
+    expect(host.lobby().vote).toMatchObject({ voters: 1, maxBots: 0 });
     clock.advance(CLAIM_MS);
     host.tick();
     expect(host.seats.map((s) => s.id)).toEqual([anna.id]);
-    clock.advance(QUICK_WAIT_MS - CLAIM_MS);
-    host.tick();
+    host.command(anna.id, { type: 'vote', ready: true });
     expect(host.state).not.toBeNull();
     expect(host.seats.map((s) => s.kind)).toEqual(['human', 'bot', 'bot', 'bot']);
     host.dispose();

@@ -3,6 +3,7 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { BaseView } from '../games';
+import { pick, t, translateMessage } from '../i18n';
 import { GameClient } from '../net/client';
 import { openTable, type TableStatus } from '../net/ws';
 import type { Extras } from './Extras';
@@ -20,7 +21,7 @@ export function TableScreen({ code }: { code: string }) {
   if (!BORD_URL) {
     return (
       <Page code={code}>
-        <p class="info">Bord på servern finns inte i den här versionen av Kille. Be den som bjöd in dig att skapa ett rum i stället.</p>
+        <p class="info">{t('Bord på servern finns inte i den här versionen av Kille. Be den som bjöd in dig att skapa ett rum i stället.')}</p>
       </Page>
     );
   }
@@ -28,19 +29,19 @@ export function TableScreen({ code }: { code: string }) {
     return (
       <Page code={code}>
         <NameField value={name} onInput={setName} />
-        <button class="btn btn-primar btn-bred" disabled={!name.trim()} onClick={() => (saveName(name), setNamed(true))}>Gå med</button>
+        <button class="btn btn-primar btn-bred" disabled={!name.trim()} onClick={() => (saveName(name), setNamed(true))}>{t('Gå med')}</button>
       </Page>
     );
   }
-  return <TableView code={code} name={name.trim() || 'Spelare'} url={BORD_URL} />;
+  return <TableView code={code} name={name.trim() || pick('Spelare', 'Player')} url={BORD_URL} />;
 }
 
 function Page({ code, children }: { code: string; children: preact.ComponentChildren }) {
   return (
     <div class="sida">
       <div class="topprad">
-        <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
-        <h2>Bord {code}</h2>
+        <button class="btn btn-ikon" onClick={() => go('')} aria-label={t('Tillbaka')}>←</button>
+        <h2>{t('Bord {code}', { code })}</h2>
       </div>
       {children}
     </div>
@@ -48,8 +49,8 @@ function Page({ code, children }: { code: string; children: preact.ComponentChil
 }
 
 const STATUS_TEXT: Partial<Record<TableStatus, string>> = {
-  tappad: 'Anslutningen bröts. Försöker igen…',
-  'server-borta': 'Servern svarar inte. Försöker igen…',
+  tappad: t('Anslutningen bröts. Försöker igen…'),
+  'server-borta': t('Servern svarar inte. Försöker igen…'),
 };
 
 function TableView({ code, name, url }: { code: string; name: string; url: string }) {
@@ -114,10 +115,10 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
     const playing = lobby?.started;
     // Vid öppna bord kan man titta på och ta en ledig plats när partiet är slut (se takeSeat).
     const text = !playing
-      ? 'Lämna bordet?'
+      ? t('Lämna bordet?')
       : lobby?.open
-        ? 'Lämna bordet? AI:n spelar resten av partiet åt dig. Du kan titta på och ta en ledig plats igen när partiet är slut.'
-        : 'Lämna bordet? AI:n spelar resten av partiet åt dig, och du kan inte komma tillbaka till platsen.';
+        ? t('Lämna bordet? AI:n spelar resten av partiet åt dig. Du kan titta på och ta en ledig plats igen när partiet är slut.')
+        : t('Lämna bordet? AI:n spelar resten av partiet åt dig, och du kan inte komma tillbaka till platsen.');
     if (!confirm(text)) return;
     client.leave();
     remove(tableTokenKey(code));
@@ -132,9 +133,9 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
   if (status.value === 'saknas') {
     return (
       <Page code={code}>
-        {client.error.value && <p class="info">{client.error.value}</p>}
-        <p class="fel" role="alert">Bordet finns inte längre. Det kan ha stängts eller aldrig funnits.</p>
-        <button class="btn btn-primar btn-bred" onClick={() => go('ga-med')}>Gå med i ett annat</button>
+        {client.error.value && <p class="info">{translateMessage(client.error.value)}</p>}
+        <p class="fel" role="alert">{t('Bordet finns inte längre. Det kan ha stängts eller aldrig funnits.')}</p>
+        <button class="btn btn-primar btn-bred" onClick={() => go('ga-med')}>{t('Gå med i ett annat')}</button>
       </Page>
     );
   }
@@ -144,12 +145,12 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
     <p class="fel" role="alert">{statusText}</p>
   ) : closing && minutesLeft !== null ? (
     <p class="fel" role="alert">
-      Bordet stängs om {minutesLeft === 1 ? 'en minut' : `${minutesLeft} minuter`}, eftersom det har funnits i {closing.maxAgeHours} timmar.
+      {t('Bordet stängs om {time}, eftersom det har funnits i {hours} timmar.', { time: minutesLeft === 1 ? t('en minut') : pick(`${minutesLeft} minuter`, `${minutesLeft} minutes`), hours: closing.maxAgeHours })}
     </p>
   ) : newHost ? (
-    <p class="info" role="status">Du är värd nu. {lobby?.started ? 'Du kan ta partiet tillbaka till lobbyn när det är slut.' : 'Du styr lobbyn och startar partiet.'}</p>
+    <p class="info" role="status">{t('Du är värd nu.')} {lobby?.started ? t('Du kan ta partiet tillbaka till lobbyn när det är slut.') : t('Du styr lobbyn och startar partiet.')}</p>
   ) : client.error.value ? (
-    <p class="info" role="status">{client.error.value}</p>
+    <p class="info" role="status">{translateMessage(client.error.value)}</p>
   ) : null;
 
   const extras: Extras = { clock: client.clock.value, seats: lobby?.seats ?? null, lastAuto: client.lastAuto.value, onTakeBack: () => client.takeBack() };
@@ -172,13 +173,13 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
           <>
             {banner}
             {view.phase === 'gameOver' && isHost && (
-              <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>Tillbaka till lobbyn</button>
+              <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>{t('Tillbaka till lobbyn')}</button>
             )}
             {canTakeSeat && (
-              <button class="btn btn-primar" onClick={() => client.takeSeat()}>Ta en bots plats i nästa parti</button>
+              <button class="btn btn-primar" onClick={() => client.takeSeat()}>{t('Ta en bots plats i nästa parti')}</button>
             )}
             {you && (
-              <button class="btn btn-diskret" onClick={leaveTable}>Lämna bordet</button>
+              <button class="btn btn-diskret" onClick={leaveTable}>{t('Lämna bordet')}</button>
             )}
           </>
         }
@@ -190,7 +191,7 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
     return (
       <Page code={code}>
         {banner}
-        <p class="status" aria-live="polite">Ansluter till bordet…</p>
+        <p class="status" aria-live="polite">{t('Ansluter till bordet…')}</p>
       </Page>
     );
   }
@@ -203,6 +204,7 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
       controls={savingControls(controls, lobby)}
       onLeave={leave}
       onLeaveTable={leaveTable}
+      onTakeSeat={() => client.takeSeat()}
       banner={banner}
     />
   );

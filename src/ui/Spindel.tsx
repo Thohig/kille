@@ -18,6 +18,7 @@ import {
   type Rules as SpindelRules,
   type State,
 } from '../games/spindel';
+import { pick, t } from '../i18n';
 import { Card } from './Card';
 import { PatienceShell, useBoardScale, usePatience, type PatienceDef } from './patiensKit';
 import { load, save } from './storage';
@@ -25,9 +26,9 @@ import { load, save } from './storage';
 type Suits = SpindelRules['suits'];
 const SUITS_KEY = 'kille.patiens.spindel.farger';
 const LEVELS: { suits: Suits; name: string }[] = [
-  { suits: 1, name: 'En färg' },
-  { suits: 2, name: 'Två färger' },
-  { suits: 4, name: 'Fyra färger' },
+  { suits: 1, name: t('En färg') },
+  { suits: 2, name: t('Två färger') },
+  { suits: 4, name: t('Fyra färger') },
 ];
 
 function loadSuits(): Suits {
@@ -118,7 +119,7 @@ function Board({ suits, onSuits }: { suits: Suits; onSuits(s: Suits): void }) {
     setSelected(null);
     if (!m) {
       setMark(null);
-      setMessage(stuck(state) ? 'Inga drag kvar. Ångra eller lägg en ny giv.' : 'Inga drag som hjälper. Ångra eller lägg en ny giv.');
+      setMessage(stuck(state) ? t('Inga drag kvar. Ångra eller lägg en ny giv.') : t('Inga drag som hjälper. Ångra eller lägg en ny giv.'));
       return;
     }
     setMessage(null);
@@ -130,11 +131,11 @@ function Board({ suits, onSuits }: { suits: Suits; onSuits(s: Suits): void }) {
 
   return (
     <PatienceShell
-      title={`Spindelharpan`}
+      title={t('Spindelharpan')}
       game={game}
       rules={<Rules />}
       message={message}
-      status={`${level.name.toLowerCase()} · ${state.done.length} av ${RUNS} följder`}
+      status={`${level.name.toLowerCase()} · ${t('{done} av {total} följder', { done: state.done.length, total: RUNS })}`}
       onUndo={() => {
         game.undo();
         reset();
@@ -143,9 +144,9 @@ function Board({ suits, onSuits }: { suits: Suits; onSuits(s: Suits): void }) {
         game.deal(d);
         reset();
       }}
-      action={<button class="btn btn-diskret" onClick={showHint}>Tips</button>}
+      action={<button class="btn btn-diskret" onClick={showHint}>{t('Tips')}</button>}
       extra={
-        <div class="knapprad pat-niva" role="group" aria-label="Svårighet">
+        <div class="knapprad pat-niva" role="group" aria-label={t('Svårighet')}>
           {LEVELS.map((l) => (
             <button key={l.suits} class={`btn btn-diskret ${l.suits === suits ? 'aktiv' : ''}`} aria-pressed={l.suits === suits} onClick={() => onSuits(l.suits)}>
               {l.name}
@@ -160,7 +161,7 @@ function Board({ suits, onSuits }: { suits: Suits; onSuits(s: Suits): void }) {
             class={`pat-plats pat-lek pat-spindel-lek ${mark?.stock ? 'tips' : ''}`}
             onClick={onStock}
             disabled={state.won || deals === 0}
-            aria-label={deals ? `Ge tio kort (${deals} givar kvar)` : 'Alla kort är utgivna'}
+            aria-label={deals ? t('Ge tio kort ({n} givar kvar)', { n: deals }) : t('Alla kort är utgivna')}
           >
             {Array.from({ length: deals }, (_, i) => (
               <span class="pat-kort pat-stilla" key={i} style={`left:calc(${i} * var(--pat-w) * 0.18)`}>
@@ -171,7 +172,7 @@ function Board({ suits, onSuits }: { suits: Suits; onSuits(s: Suits): void }) {
           {Array.from({ length: RUNS }, (_, i) => {
             const run = state.done[i];
             return (
-              <div class="pat-plats pat-klar" key={i} aria-label={run ? 'Färdig följd' : 'Plats för en färdig följd'}>
+              <div class="pat-plats pat-klar" key={i} aria-label={run ? t('Färdig följd') : t('Plats för en färdig följd')}>
                 {run && (
                   <div class="pat-kort pat-stilla">
                     <Card card={run[0]} size="md" />
@@ -215,7 +216,7 @@ function Board({ suits, onSuits }: { suits: Suits; onSuits(s: Suits): void }) {
             ];
             const height = `calc(${Math.max(0, y - (col.up.length ? step : 0.08))} * var(--pat-h) + var(--pat-h))`;
             return (
-              <div class={`pat-hog ${mark?.to === ci ? 'tips' : ''}`} key={ci} style={`height:${height}`} onClick={() => onColumn(ci)} aria-label={`Hög ${ci + 1}`}>
+              <div class={`pat-hog ${mark?.to === ci ? 'tips' : ''}`} key={ci} style={`height:${height}`} onClick={() => onColumn(ci)} aria-label={t('Hög {n}', { n: ci + 1 })}>
                 {items.length === 0 && <div class="pat-plats" />}
                 {items}
               </div>
@@ -224,7 +225,7 @@ function Board({ suits, onSuits }: { suits: Suits; onSuits(s: Suits): void }) {
         </div>
       </div>
       {!state.won && !canDeal(state) && state.stock.length > 0 && state.tableau.some((c) => c.up.length === 0) && (
-        <p class="dampad liten pat-status">Fyll de tomma högarna innan du ger.</p>
+        <p class="dampad liten pat-status">{t('Fyll de tomma högarna innan du ger.')}</p>
       )}
     </PatienceShell>
   );
@@ -234,15 +235,18 @@ function Rules() {
   return (
     <>
       <p>
-        <strong>Målet</strong> är att bygga åtta följder från kung till ess i samma färg. En färdig följd läggs undan av sig själv.
+        {pick(
+          <><strong>Målet</strong> är att bygga åtta följder från kung till ess i samma färg. En färdig följd läggs undan av sig själv.</>,
+          <><strong>The goal</strong> is to build eight runs from king down to ace in the same suit. A completed run is cleared away by itself.</>,
+        )}
       </p>
       <ul>
-        <li>104 kort (två lekar). Tio högar, där bara det översta kortet är öppet. Resten ges ut tio åt gången.</li>
-        <li>Man bygger nedåt oavsett färg: en sexa på vilken sjua som helst.</li>
-        <li>Flera kort får flyttas tillsammans bara om de ligger i följd i samma färg.</li>
-        <li>Vilket kort som helst får läggas på en tom hög. När ett dolt kort blir överst vänds det.</li>
-        <li>Tryck på leken för att ge ett kort till varje hög. Det går bara när ingen hög är tom.</li>
-        <li>Välj svårighet nederst: en, två eller fyra färger. Varje svårighet har sitt eget parti och sin egen statistik.</li>
+        <li>{t('104 kort (två lekar). Tio högar, där bara det översta kortet är öppet. Resten ges ut tio åt gången.')}</li>
+        <li>{t('Man bygger nedåt oavsett färg: en sexa på vilken sjua som helst.')}</li>
+        <li>{t('Flera kort får flyttas tillsammans bara om de ligger i följd i samma färg.')}</li>
+        <li>{t('Vilket kort som helst får läggas på en tom hög. När ett dolt kort blir överst vänds det.')}</li>
+        <li>{t('Tryck på leken för att ge ett kort till varje hög. Det går bara när ingen hög är tom.')}</li>
+        <li>{t('Välj svårighet nederst: en, två eller fyra färger. Varje svårighet har sitt eget parti och sin egen statistik.')}</li>
       </ul>
     </>
   );

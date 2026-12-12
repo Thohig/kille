@@ -1,11 +1,12 @@
 import { playerRange } from './texts';
 import { GAMES, type GameId } from '../games';
+import { t } from '../i18n';
 
 /** Val av spel, som en lista med radioknappar. */
 export function GamePicker({ value, onChange }: { value: GameId; onChange?: (g: GameId) => void }) {
   return (
-    <section class="kort-ruta" aria-label="Välj spel">
-      <h3>Spel</h3>
+    <section class="kort-ruta" aria-label={t('Välj spel')}>
+      <h3>{t('Spel')}</h3>
       <div class="lek-lista">
         {GAMES.map((g) => (
           <button
