@@ -1,8 +1,9 @@
 # Arkitektur
 
-Kille är en statisk webbapp (Vite, TypeScript, Preact) utan egen server. All spellogik körs i
-webbläsaren hos den som är **värd** för partiet. Den här sidan beskriver lagren, hur ett drag
-går från knapp till vy, och var saker finns.
+Kille är en statisk webbapp (Vite, TypeScript, Preact). Spellogiken körs hos den som är **värd**
+för partiet: i webbläsaren för partier på en enhet och rum i fliken, eller i bordstjänsten
+(`server/`, Node) för bord på servern. Samma `GameHost` körs på båda ställena. Den här sidan
+beskriver lagren, hur ett drag går från knapp till vy, och var saker finns.
 
 ## Lager
 
@@ -11,15 +12,17 @@ src/
   engine/   Regelmotor för Enkortskille och Gnav. Kortlekarna (cards.ts) och seedad slump (rng.ts).
   games/    Ett GameDef per spel: kille.ts (Enkortskille, Gnav), femkortskille/, krypkille/, hjarter/.
   bots/     Botarna för Enkortskille och Gnav. Stickspelen har sina botar i games/<spel>/bot.ts.
-  net/      GameHost, GameClient, protokollet och transporterna (lokal och WebRTC).
+  net/      GameHost, GameClient, protokollet och transporterna (lokal, WebRTC och WebSocket).
   themes/   Kortlekarnas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
   ui/       Preact-komponenter, ljud, lagring och navigering.
   dev/      Utvecklingssidan /teman/ (byggs inte med).
+server/     Bordstjänsten: Tables, WebSocket-servern och lagring per bord. Se server.md.
 scripts/    gravyr.mjs, som gör om design/gravyr/*.svg till kod.
 design/     Originalfilerna till gravyrlekarna.
 ```
 
-Beroenden går bara nedåt: `ui → net → games → engine`. `themes` används bara av `ui`. Ett test i
+Beroenden går bara nedåt: `ui → net → games → engine`, och `server → net`. `themes` används bara
+av `ui`. `server/` importerar aldrig `ui/`, `themes/` eller `net/webrtc.ts`. Ett test i
 [`src/themes/themes.test.ts`](../src/themes/themes.test.ts) kontrollerar att regelmotor, botar
 och nätverk aldrig importerar något från `themes/`.
 
@@ -92,14 +95,24 @@ Värden, timern, AI:n, rummen och spelväljaren känner bara till `GameDef`.
 `apply`. Ett drag går till så här:
 
 1. Spelaren trycker på en knapp. UI:t skickar `{ t: 'act', action }` via sin `GameClient`.
+   Värdens knappar i lobbyn skickar på samma sätt `{ t: 'cmd', cmd }`, även i fliken.
 2. Värden lägger till vem som skickade (`player`) och jämför med `legal()`. Ett otillåtet drag
    ger `{ t: 'error' }` och ändrar ingenting.
-3. Värden anropar `apply`, räknar upp `seq` och sparar partiet i `localStorage`.
+3. Värden anropar `apply`, räknar upp `seq` och sparar partiet (i `localStorage`, eller i en fil
+   per bord på servern).
 4. Varje ansluten spelare får sin egen `view(state, spelare)`. Åskådare får åskådarvyn.
 5. Botar är vanliga klienter (`runBot`) som svarar på sina vyer när det är deras tur.
 
 Värden sköter också platserna (människor, botar, åskådare), lobbyn, inställningarna och
 återanslutning med token. Se [natverk.md](natverk.md).
+
+Alternativ i `HostOptions` som bordstjänsten slår på, men inte rum i fliken:
+
+| Alternativ | Betydelse |
+|---|---|
+| `hostTransfer` | Värdskapet flyttar till nästa anslutna människa när värden varit borta i `HOST_AWAY_MS` (60 s) eller lämnar. |
+| `anyoneAdvances` | Alla spelare får ge `nextRound` och `restart`, inte bara värden. |
+| `storage` | Var partiet sparas. `storage: undefined` betyder ingen lagring (Node 25+ har ett eget `localStorage`). |
 
 ## Timer och AI
 
@@ -110,6 +123,7 @@ Inställningar (`HostSettings`): `turnSeconds` (0, 15, 30 eller 60) och `takeove
 | `TIMEOUTS_BEFORE_TAKEOVER` | 2 | Timeouts i rad innan AI:n tar över platsen. |
 | `DISCONNECT_GRACE_MS` | 10 000 | Frist för en frånkopplad spelare vars tur det är. |
 | `AUTO_NEXT_ROUND_MS` | 8 000 | Paus innan nästa runda startar av sig själv (när timern är på). |
+| `HOST_AWAY_MS` | 60 000 | Hur länge värden får vara borta innan värdskapet flyttar (med `hostTransfer`). |
 
 - När tiden går ut gör värden draget med den **beräknande** botens logik och skickar
   `{ t: 'auto', reason }`, så att alla ser vad som hände.
@@ -122,7 +136,9 @@ Inställningar (`HostSettings`): `turnSeconds` (0, 15, 30 eller 60) och `takeove
   klockor på olika enheter inte spelar någon roll.
 - **Mot botar** kan man välja tid per drag (standard: ingen). När tiden går ut görs draget
   automatiskt, men AI:n tar aldrig över platsen (`takeover: false`). **På samma enhet** med flera
-  människor finns ingen timer. **I rum** är 30 sekunder och AI-övertagande standard.
+  människor finns ingen timer. **I rum och på bord** är 30 sekunder och AI-övertagande standard.
+- I bordstjänsten har borden ingen egen klocka (`manualClock`); en gemensam klocka anropar
+  `tick()` på alla bord var 500:e millisekund.
 
 Testerna styr klockan själva (`now` och `manualClock` i `HostOptions`).
 
@@ -142,23 +158,28 @@ Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
 
 ## Sparade partier
 
-- **Värden** sparar ett snapshot (version 2: spel, platser, regler, inställningar, state) i
-  `localStorage` efter varje ändring: `kille.parti.lokalt` för partier på den här enheten och
-  `kille.rum.<KOD>` för rum. `GameHost.restore` läser in det igen.
-- **Klienter** i ett rum sparar sin token i `kille.token.<KOD>` och får tillbaka sin plats med den.
+- **Värden** sparar ett snapshot (version 3: spel, platser, regler, inställningar, state och när
+  partiet skapades) efter varje ändring: `kille.parti.lokalt` för partier på den här enheten,
+  `kille.rum.<KOD>` för rum, och `<KILLE_DATA>/<KOD>.json` för bord på servern.
+  `GameHost.restore` läser in det igen, även version 1 och 2.
+- **Klienter** sparar sin token i `kille.token.<KOD>` (rum) eller `kille.bordtoken.<KOD>` (bord)
+  och får tillbaka sin plats med den.
 
 Alla nycklar finns i [granssnitt.md](granssnitt.md#lagring).
 
 ## Tester
 
-`npm test` kör Vitest (119 tester i 9 filer). De viktigaste:
+`npm test` kör Vitest (171 tester i 12 filer). De viktigaste:
 
 | Fil | Täcker |
 |---|---|
 | `engine/game.test.ts`, `engine/gnav.test.ts` | Giv, byte, givens byte med leken, reaktioner, utslagning, partiets slut. 200 slumpade partier där `viewFor` aldrig får läcka. |
 | `games/*/engine.test.ts` | Stickspelens regler, poäng och läckage, och att botarnas drag alltid är tillåtna. |
 | `bots/bot.test.ts` | Botarnas beslut i Enkortskille. |
-| `net/host.test.ts` | Värden: validering, återanslutning, timer, AI-övertagande, sparning. |
+| `net/host.test.ts` | Värden: validering, återanslutning, timer, AI-övertagande, sparning, värdkommandon och rättigheter, flytt av värdskap, att lämna. |
+| `server/tables.test.ts` | Skapa bord, kontroller, taket för antalet bord, stängning av tomma och gamla bord. |
+| `server/fileStorage.test.ts` | Fördröjd och säker skrivning, rättigheter, återställning efter omstart. |
+| `server/ws.test.ts` | Hela vägen över riktiga WebSockets: ett helt parti, värden som lämnar, återanslutning, omstart av tjänsten, origin, gränser och felaktiga meddelanden. |
 | `themes/themes.test.ts` | Alla kort i alla lekar (snapshot), kontrast minst 4.5:1, parkerade lekar, importskydd. |
 | `ui/newEvents.test.ts` | Att ljuden hittar nya händelser även när vyns logg är kapad. |
 

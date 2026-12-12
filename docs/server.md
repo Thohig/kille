@@ -1,7 +1,8 @@
-# Bord på servern (förslag)
+# Bord på servern
 
-Status: **förslag, inget är byggt.** Skrivet 2026-12-12. Besluten är tagna samma dag (se
-[Beslut](#beslut)).
+Status: **byggt och provat lokalt (steg 1–7), inte utlagt på Hetzner ännu (steg 8).** Förslaget
+skrevs 2026-12-12 och besluten togs samma dag (se [Beslut](#beslut)). Där bygget avvek från
+förslaget står det under [Steg](#steg-i-den-ordning-de-byggs).
 
 Målet är nivå 3: bord som körs i en bordstjänst på en server, så att partiet lever vidare när
 värden stänger sin flik. Det förbereder nivå 4 (öppna bord och snabbspel). Servern blir en
@@ -337,27 +338,28 @@ förbindelsen. Namn kortas och rensas med `cleanName` som idag.
 
 ## Prova lokalt
 
-Nya skript i `package.json` (förslag):
+Skript i `package.json`:
 
 ```json
 "bord": "tsx watch server/main.ts",
 "bord:build": "vite build --ssr server/main.ts --outDir dist-server"
 ```
 
-`tsx` blir ett nytt utvecklingsberoende, `ws` ett nytt beroende som bara tjänsten använder.
+`tsx` är ett utvecklingsberoende, `ws` ett beroende som bara tjänsten använder. Alla
+miljövariabler finns i [utveckling.md](utveckling.md#bordstjänstens-inställningar).
 
 **Två terminaler:**
 
 ```bash
-KILLE_PORT=8787 KILLE_ORIGINS=http://localhost:5173 npm run bord
+KILLE_ORIGINS=http://localhost:5173 npm run bord
 ```
 
 ```bash
-VITE_BORD_URL=ws://localhost:8787 npm run dev
+VITE_BORD_URL=ws://localhost:8787/kille npm run dev
 ```
 
-**Saker att prova för hand**, i två olika webbläsare eller ett privat fönster (flikar i samma
-webbläsare delar token):
+**Saker att prova för hand**, i två flikar (bordets token ligger i `sessionStorage`, så varje flik
+blir en egen spelare) eller två webbläsare:
 
 1. Skapa ett bord, gå med från den andra webbläsaren, fyll en plats med bot, starta.
 2. Stäng värdens flik mitt i partiet. Partiet fortsätter, AI:n spelar åt värden efter 10 s och
@@ -449,6 +451,7 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
    `KILLE_ORIGINS=http://localhost:5173 npm run bord` och sidan med
    `VITE_BORD_URL=ws://localhost:8787/kille npm run dev`.
 7. **Dokumentation.** `natverk.md`, `utveckling.md`, `beslut.md` och README.
+   *Byggt.* Även `arkitektur.md` och `granssnitt.md`. Miljövariablerna står i `utveckling.md`.
 8. **Hetzner.** Se först hur Caddy och reläet för Midsommarnattens tjuv är uppsatta, särskilt
    certifikatet för IP-adressen. Sedan bygge med `bord:build`, systemd-tjänst under en egen
    användare, datamapp, sökvägen `/kille` i Caddy med `wss` och hemligheten `VITE_BORD_URL` i

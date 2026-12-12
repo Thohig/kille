@@ -1,8 +1,13 @@
-# Nätverk och rum
+# Nätverk, rum och bord
 
-Spel med vänner går direkt mellan webbläsarna med WebRTC. Det finns ingen egen server:
-[Trystero](https://github.com/dmotz/trystero) hittar de andra i rummet via publika
-Nostr-reläer, och sedan går all trafik direkt mellan webbläsarna.
+Spel med vänner finns på två sätt:
+
+- **Bord på servern** (`#bord=KOD`): partiet körs i bordstjänsten och fortsätter även när den som
+  skapade bordet stänger sin flik. Finns bara när sidan byggs med `VITE_BORD_URL`. Se
+  [Bord på servern](#bord-på-servern) nedan och [server.md](server.md).
+- **Rum i fliken** (`#rum=KOD`): partiet körs i värdens flik och går direkt mellan webbläsarna med
+  WebRTC. [Trystero](https://github.com/dmotz/trystero) hittar de andra i rummet via publika
+  Nostr-reläer. Rum fungerar alltid, även när servern ligger nere.
 
 ## Transporter
 
@@ -18,8 +23,8 @@ Värden och klienterna pratar genom två gränssnitt i
 | WebRTC | [`net/webrtc.ts`](../src/net/webrtc.ts) | Rum med vänner. |
 | WebSocket | [`net/ws.ts`](../src/net/ws.ts) | Bord i bordstjänsten (`server/`), länken `#bord=KOD`. Bara när sidan byggs med `VITE_BORD_URL`; se [server.md](server.md). |
 
-`GameHost` vet inte vilken transport en klient använder. Botar är alltid lokala klienter, även i
-ett rum, och körs i värdens flik.
+`GameHost` vet inte vilken transport en klient använder. Botar är alltid lokala klienter: i värdens
+flik i ett rum, och i bordstjänsten för ett bord.
 
 ## Protokollet
 
@@ -41,11 +46,11 @@ förbindelsen.
 | Meddelande | Betydelse |
 |---|---|
 | `{ t: 'welcome', seat, token }` | Din plats och din token (spara den). `seat: null` betyder åskådare. |
-| `{ t: 'lobby', lobby }` | Spel, platser (anslutna, botar, AI), husregler, inställningar, om partiet har börjat. |
+| `{ t: 'lobby', lobby }` | Spel, platser (anslutna, värd, botar, AI, lämnade), husregler, inställningar, om partiet har börjat. |
 | `{ t: 'view', view, seq }` | Din vy av partiet. `seq` räknas upp vid varje ändring. |
 | `{ t: 'clock', clock }` | Vems drag som tidsätts och hur många millisekunder som är kvar; när nästa runda startar. |
 | `{ t: 'auto', seat, reason, seq }` | Värden gjorde ett drag åt någon (`timeout`, `ai` eller `disconnected`). |
-| `{ t: 'error', message }` | Ett drag avvisades, rummet är fullt eller partiet har redan börjat. Texten är på svenska. |
+| `{ t: 'error', message }` | Ett drag eller kommando avvisades, rummet är fullt, partiet har redan börjat eller bordet stängs. Texten är på svenska. |
 
 ## Rum
 
@@ -82,14 +87,39 @@ påverkas inte. Trystero laddas först när man går in i ett rum, så startsida
   flikar inte kan styra samma plats.
 - **Värden försvinner.** Klienterna visar "Värden har tappat anslutningen" efter ungefär 8 sekunder.
   Värden sparar partiet i `kille.rum.<KOD>`; öppnar värden rummet igen fortsätter partiet där det
-  var, och klienterna kopplar upp sig på nytt. Flytt av värdskap finns inte.
+  var, och klienterna kopplar upp sig på nytt. I ett rum flyttar värdskapet aldrig; på ett bord
+  gör det det (se nedan).
 - **Två flikar i samma webbläsare** delar `localStorage`. Om värdfliken stängs blir nästa flik som
   öppnar länken värd. På olika enheter spelar det ingen roll.
+
+## Bord på servern
+
+Samma `GameHost` och samma protokoll som i ett rum, men värden körs i bordstjänsten
+([`server/`](../server)) och alla webbläsare, även den som skapade bordet, är klienter. Hela
+beskrivningen, gränserna och besluten finns i [server.md](server.md).
+
+1. **Skapa bord.** "Skapa rum" frågar först om servern svarar (`<adress>/halsa`, inom 3 s). Då är
+   **På servern** förvalt. Sidan skickar `{ t: 'skapa', name, game, rules, settings }` och får
+   tillbaka kod och token, sparar token i `kille.bordtoken.<KOD>` och går till `#bord=KOD`.
+2. **Gå med.** Varje förbindelse börjar med `{ t: 'bord', code }`. Svaret är `bord-ok`, och
+   sedan går vanliga `ClientMsg` och `HostMsg`, eller `bord-saknas`. En kod utan länk provas
+   först som bord och sedan som rum.
+3. **Återanslutning.** Webbläsaren återansluter själv (1, 2, 4 … högst 15 s) och skickar `hello`
+   med sin token igen. Efter 30 s visas "Servern svarar inte".
+4. **Värdskapet flyttar.** Är värden borta i 60 s, eller trycker **Lämna bordet**, blir nästa
+   anslutna människa värd och får bannern "Du är värd nu". Den förra värden får tillbaka sin
+   plats men inte värdskapet. Alla spelare får trycka **Nästa runda** och **Spela igen**.
+5. **Lämna bordet** (`{ t: 'leave' }`). I lobbyn tas platsen bort; under partiet spelar AI:n
+   resten och token slutar gälla.
+6. **Stängning.** Bord utan anslutna spelare stängs efter 10 minuter och alla bord efter
+   12 timmar. Borden sparas som filer och överlever att tjänsten startas om.
 
 ## Säkerhet och integritet
 
 - Andras dolda kort skickas aldrig. Varje spelare får bara sin egen vy, och testerna kontrollerar
   det för alla spel (även vad andra ger bort i Hjärter).
 - Kortlekens utseende väljs lokalt och skickas aldrig över nätverket.
-- Värden är betrodd: den håller hela statet. Ett spel om pengar mellan främlingar skulle kräva en
-  annan modell.
+- I ett rum är värdens flik betrodd: den håller hela statet och kan se allas kort i
+  utvecklarverktygen. På ett bord håller tjänsten statet, och ingen spelare ser mer än sin egen
+  vy. Mer om token, gränser och delad origin i [server.md](server.md#säkerhet).
+- Ett spel om pengar mellan främlingar skulle kräva en annan modell.

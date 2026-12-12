@@ -13,13 +13,27 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 | `#botar` | Spela mot botar: välj spel, namn, botar, tid per drag, husregler | `Setup.tsx` |
 | `#samma-enhet` | Spela på samma enhet: flera namn, botar, husregler | `Setup.tsx` |
 | `#spel` | Pågående parti på den här enheten | `LocalGame.tsx` |
-| `#skapa-rum` | Skapar ett rum och går till lobbyn | `Room.tsx` |
-| `#ga-med` | Skriv in en rumskod | `Room.tsx` |
-| `#rum=KOD` | Lobby och parti i ett rum | `Room.tsx` |
+| `#skapa-rum` | Namn och "På servern" eller "I din flik"; skapar ett bord eller ett rum | `Room.tsx` |
+| `#ga-med` | Skriv in en kod eller länk. En ensam kod provas först som bord, sedan som rum | `Room.tsx` |
+| `#rum=KOD` | Lobby och parti i ett rum i fliken | `Room.tsx` |
+| `#bord=KOD` | Lobby och parti vid ett bord på servern | `Bord.tsx` |
 | `#kortleken` | Korten förklarade | `Deck.tsx` |
 
 **Startsidan** har knapparna Fortsätt pågående parti (om det finns ett), Spela mot botar, Spela på
 samma enhet, Skapa rum, Gå med i rum, Korten förklarade och Välj kortlek.
+
+**Rum och bord** delar lobbyn ([`Lobby.tsx`](../src/ui/Lobby.tsx)). Värdens knappar går via
+[`hostControls.ts`](../src/ui/hostControls.ts) som kommandon, och visas för den vars plats är värd
+just nu. Vid ett bord finns dessutom:
+
+- valet **På servern** (förvalt när servern svarar, se [`server.ts`](../src/ui/server.ts)) eller
+  **I din flik** i Skapa rum;
+- banners för "Anslutningen bröts. Försöker igen…", "Servern svarar inte", "Du är värd nu" och
+  bord som stängs;
+- **Nästa runda** och **Spela igen** för alla spelare, och **Lämna bordet** (med en fråga först);
+- en egen sida när bordet inte finns.
+
+`Bord.tsx` laddas för sig och drar inte in Trystero. Utan `VITE_BORD_URL` visas bara rum.
 
 ## Spelborden
 
@@ -154,6 +168,7 @@ fel, till exempel i privat läge).
 | `kille.parti.lokalt` | Pågående parti på den här enheten (värdens snapshot) |
 | `kille.rum.<KOD>` | Värdens snapshot för ett rum |
 | `kille.token.<KOD>` | Din token i ett rum, för att få tillbaka din plats |
+| `kille.bordtoken.<KOD>` | Din token vid ett bord på servern (även i `sessionStorage`, så att två flikar blir två spelare) |
 
 ## Tillgänglighet
 

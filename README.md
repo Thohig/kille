@@ -2,7 +2,8 @@
 
 Svenska Kille och dess släktingar i webbläsaren: **Enkortskille**, **Gnav**, **Femkortskille**
 och **Krypkille** med killeleken, och **Hjärter** med vanlig kortlek. Spela mot botar, flera på
-samma enhet eller med vänner via en länk. Allt körs statiskt på GitHub Pages, utan egen server.
+samma enhet eller med vänner via en länk. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
+dessutom köras i en liten bordstjänst på en egen server.
 
 **Spela:** https://thohig.github.io/kille/
 
@@ -24,9 +25,13 @@ partiet som spelas finns också i spelet bakom knappen **?**.
 - **Spela mot botar** med tre personligheter: försiktig, slumpartad och beräknande. Botarna ser
   bara det en spelare får se.
 - **Spela på samma enhet** med en "Lämna över till …"-skärm mellan turerna.
-- **Rum med vänner** via länken `…/#rum=KOD`, med WebRTC direkt mellan webbläsarna. Värden kan
-  fylla tomma platser med botar. Den som tappar anslutningen får tillbaka sin plats via samma länk.
-- **Tid per drag** (15, 30 eller 60 sekunder) och **AI som tar över** vid inaktivitet i rum.
+- **Bord på servern** via länken `…/#bord=KOD`. Partiet fortsätter även när den som skapade bordet
+  stänger fliken: värdskapet går vidare till nästa spelare, och borden överlever att tjänsten
+  startas om. Finns när sidan byggs med `VITE_BORD_URL` ([docs/server.md](docs/server.md)).
+- **Rum i fliken** via länken `…/#rum=KOD`, med WebRTC direkt mellan webbläsarna. Fungerar alltid,
+  även när servern ligger nere. Den som tappar anslutningen får tillbaka sin plats via samma länk.
+  Värden kan fylla tomma platser med botar, både i rum och på bord.
+- **Tid per drag** (15, 30 eller 60 sekunder) och **AI som tar över** vid inaktivitet i rum och på bord.
 - **Två kortlekar i gravyrstil:** Medeltiden (standard) och Svenskt 1700-tal. Valet gäller bara på
   din skärm. Fem äldre lekar är parkerade men finns kvar i koden.
 - **Regelpanel** bredvid spelet, **Korten förklarade** från startsidan och **ljudeffekter** som
@@ -46,6 +51,13 @@ npm test           # alla tester
 npm run build      # typkontroll och bygge till dist/
 ```
 
+Med bord på servern, i två terminaler:
+
+```bash
+KILLE_ORIGINS=http://localhost:5173 npm run bord
+VITE_BORD_URL=ws://localhost:8787/kille npm run dev
+```
+
 Varje push till `main` testas, byggs och publiceras till GitHub Pages med
 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). Mer om utveckling, deploy och
 TURN: [docs/utveckling.md](docs/utveckling.md).
@@ -56,7 +68,8 @@ TURN: [docs/utveckling.md](docs/utveckling.md).
 |---|---|
 | [docs/regler.md](docs/regler.md) | Reglerna för alla spel och husreglernas standardvärden |
 | [docs/arkitektur.md](docs/arkitektur.md) | Regelmotorn, `GameDef`, värden, timer och AI, botar, tester |
-| [docs/natverk.md](docs/natverk.md) | Protokollet, rum, WebRTC och återanslutning |
+| [docs/natverk.md](docs/natverk.md) | Protokollet, rum, bord, WebRTC och återanslutning |
+| [docs/server.md](docs/server.md) | Bordstjänsten: hur den är byggd, gränser, säkerhet och utläggning |
 | [docs/kortlekar.md](docs/kortlekar.md) | Kortlekarna, gravyrskriptet och den vanliga kortleken |
 | [docs/granssnitt.md](docs/granssnitt.md) | Skärmar, spelborden, kortstorlekar, ljud och lagring |
 | [docs/utveckling.md](docs/utveckling.md) | Köra lokalt, deploy, arbetssätt och kända begränsningar |
@@ -69,9 +82,10 @@ src/
   engine/   Regelmotor för Enkortskille och Gnav, kortlekarna och seedad slump
   games/    Ett GameDef per spel: kille.ts, femkortskille/, krypkille/, hjarter/
   bots/     Botarna för Enkortskille och Gnav
-  net/      Värden, klienten, protokollet, lokal transport och WebRTC (Trystero)
+  net/      Värden, klienten, protokollet och transporterna: lokal, WebRTC (Trystero) och WebSocket
   themes/   Kortlekarnas utseende (används bara av ui/)
   ui/       Preact-komponenter, ljud, lagring och navigering
+server/     Bordstjänsten (Node): bord, WebSocket och lagring per bord
 design/     Originalfilerna till gravyrlekarna
 scripts/    gravyr.mjs gör om design/gravyr/ till kod
 docs/       Dokumentationen

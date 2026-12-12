@@ -18,6 +18,34 @@ npm run preview    # visa det byggda resultatet
   parkerade. Det byggs inte med till Pages.
 - **Rum med två flikar:** skapa ett rum i den ena fliken och öppna länken i den andra. Låt
   värdfliken vara öppen; flikarna delar `localStorage` (se [natverk.md](natverk.md)).
+- **Bord på servern lokalt**, i två terminaler:
+
+  ```bash
+  KILLE_ORIGINS=http://localhost:5173 npm run bord
+  ```
+
+  ```bash
+  VITE_BORD_URL=ws://localhost:8787/kille npm run dev
+  ```
+
+  Utan `VITE_BORD_URL` visar sidan bara rum i fliken. Två flikar i samma webbläsare blir två
+  spelare, eftersom bordets token också ligger i `sessionStorage`. Vad som är värt att prova står i
+  [server.md](server.md#prova-lokalt).
+
+### Bordstjänstens inställningar
+
+[`server/main.ts`](../server/main.ts) läser miljövariabler:
+
+| Variabel | Standard | Betydelse |
+|---|---|---|
+| `KILLE_PORT` | `8787` | Port |
+| `KILLE_HOST` | `127.0.0.1` | Adress att lyssna på. Bakom Caddy räcker `127.0.0.1`. |
+| `KILLE_PATH` | `/kille` | Sökväg för WebSocket; hälsan ligger på `<sökväg>/halsa` |
+| `KILLE_ORIGINS` | `https://thohig.github.io` | Tillåtna origins, kommaseparerade |
+| `KILLE_MAX_BORD` | `200` | Högsta antal bord samtidigt |
+| `KILLE_TOM_MIN` | `10` | Minuter utan anslutna spelare innan ett bord stängs |
+| `KILLE_MAX_TIMMAR` | `12` | Hur länge ett bord får finnas |
+| `KILLE_DATA` | `./data/bord` | Mapp med en fil per bord (`data/` ligger i `.gitignore`) |
 
 ## Teknik
 
@@ -26,7 +54,8 @@ npm run preview    # visa det byggda resultatet
 | Bygge | Vite 8, TypeScript 7 (`tsc --noEmit` i `npm run build`) |
 | UI | Preact 11 och `@preact/signals` |
 | Tester | Vitest 5, tidsgräns 60 s per test (fuzz-testerna tar tid på en belastad dator) |
-| Nätverk | Trystero 0.27 med Nostr, laddas först i ett rum |
+| Nätverk | Trystero 0.27 med Nostr, laddas först i ett rum. WebSocket mot bordstjänsten |
+| Bordstjänst | Node med `ws` 8; `tsx` under utveckling, `vite build --ssr` till `dist-server/` |
 | Typsnitt | Google Fonts: Young Serif och Inter för appen, IM Fell English och IM Fell English SC för gravyrlekarna |
 
 `vite.config.ts` sätter `base` från `VITE_BASE` (repots namn i GitHub Actions, annars `/kille/`).
@@ -45,6 +74,11 @@ VITE_TURN_URLS="turn:turn.example.com:3478" VITE_TURN_USERNAME="…" VITE_TURN_C
 ```
 
 I GitHub Actions läggs värdena in som secrets och skickas som `env` till byggsteget.
+
+**Bord på servern.** Sidan visar bara bord när den byggs med `VITE_BORD_URL` (till exempel
+`wss://<ip>/kille`). Adressen får aldrig stå i repot: den läggs in som secret i GitHub och skickas
+till byggsteget på samma sätt som TURN-värdena. Utan den byggs sidan precis som förut. Själva
+tjänsten och utläggningen beskrivs i [server.md](server.md).
 
 ## Arbetssätt i projektet
 
