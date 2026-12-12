@@ -1,6 +1,6 @@
 # Öppna bord och snabbspel
 
-Status: **byggt, utom Dagens parti (steg 7).** Förslaget skrevs 2026-12-12 och besluten togs samma
+Status: **byggt och utlagt, utom Dagens parti (steg 7).** Förslaget skrevs 2026-12-12 och besluten togs samma
 dag (se [Beslut](#beslut)): ägaren valde alla rekommenderade alternativ. Varje steg har en
 *Byggt*-anteckning om vad som blev annorlunda.
 
@@ -263,4 +263,6 @@ Varje steg går att prova för sig och lämnar privata bord och rum orörda.
 7. **Dagens parti** byggs senare, som en egen uppgift (beslut 7).
 8. **Dokumentation och utläggning.** `natverk.md`, `granssnitt.md`, README. Utläggningen sker av sig
    själv vid push till `main`; ingen ändring på servern behövs.
-   *Byggt.* Också `arkitektur.md` (snapshot version 4) och gränserna i `server.md`.
+   *Byggt.* Också `arkitektur.md` (snapshot version 4) och gränserna i `server.md`. Utlagt
+   2026-12-12: bygget, sidan och bordstjänsten gick igenom i arbetsflödet, och ett snabbspel på
+   thohig.github.io/kille fungerade mot den riktiga servern.
