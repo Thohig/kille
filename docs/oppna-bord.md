@@ -229,6 +229,24 @@ Varje steg går att prova för sig och lämnar privata bord och rum orörda.
      pågående.
 5. **Gränssnittet.** Startsidans del Spela med andra, valet Öppet, nedräkning och märken. Provas i
    webbläsaren mot en lokal tjänst.
+   *Byggt.* Detaljer:
+   - Startsidan har delen Spela med andra (`src/ui/Andra.tsx`) mellan spellägena och Korten
+     förklarade. Den laddas för sig och bara när `VITE_BORD_URL` finns, och visas bara när tjänsten
+     svarar; byggd utan tjänst finns den inte alls. Delen har spelväljaren och Snabbspel (som
+     minns spelet), Öppna bord med Sätt dig, och Pågår just nu med Titta.
+   - Listan hämtas var 5:e sekund, men inte när fliken är dold.
+   - Skapa rum har "Vem får vara med?" med Privat och Öppet när partiet ska köras på servern. Vid
+     Öppet döljs namnrutan.
+   - Den som går till ett öppet bord från startsidan får ingen fråga om namn
+     (`openTableKey` i sessionStorage), eftersom tjänsten ger namnet.
+   - Lobbyn vid snabbbord visar nedräkningen (räknas vidare lokalt från `startsInMs`) och de fasta
+     reglerna, och döljer spelväljaren, timern och husreglerna. Vid öppna bord står det att bordet
+     syns för alla och att alla får ett slumpat namn. Antalet platser följer `maxSeats`.
+   - Provat i webbläsaren med tre flikar: snabbspel i Hjärter, en andra flik som satte sig från
+     listan utan namnfråga, start med två botar efter nedräkningen, en tredje flik som tittade
+     utan att se några kort, och ett öppet bord från Skapa rum. Inga fel i konsolen.
+   - Ett gammalt test (helt parti med två människor) kunde slå fel om Bos välkomstmeddelande kom
+     efter lobbyn; det väntar nu på båda.
 6. **Botplats mellan partier.** En åskådare vid ett öppet bord tar en botplats vid "Spela igen".
 7. **Dagens parti** byggs senare, som en egen uppgift (beslut 7).
 8. **Dokumentation och utläggning.** `natverk.md`, `granssnitt.md`, README. Utläggningen sker av sig

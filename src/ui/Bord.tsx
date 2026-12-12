@@ -10,12 +10,13 @@ import { GameTable } from './GameTable';
 import { commandControls } from './hostControls';
 import { Lobby, NameField, savingControls } from './Lobby';
 import { go, showThemePicker } from './router';
-import { BORD_URL, tableTokenKey } from './server';
+import { BORD_URL, openTableKey, tableTokenKey } from './server';
 import { load, loadName, loadSession, remove, save, saveName, saveSession } from './storage';
 
 export function TableScreen({ code }: { code: string }) {
   const [name, setName] = useState(loadName());
-  const [named, setNamed] = useState(!!loadName());
+  // Vid öppna bord ger tjänsten namnet, och med en token har man redan en plats.
+  const [named, setNamed] = useState(() => !!loadName() || !!loadSession(openTableKey(code)) || !!loadSession(tableTokenKey(code)));
   if (!BORD_URL) {
     return (
       <Page code={code}>
@@ -31,7 +32,7 @@ export function TableScreen({ code }: { code: string }) {
       </Page>
     );
   }
-  return <TableView code={code} name={name.trim()} url={BORD_URL} />;
+  return <TableView code={code} name={name.trim() || 'Spelare'} url={BORD_URL} />;
 }
 
 function Page({ code, children }: { code: string; children: preact.ComponentChildren }) {

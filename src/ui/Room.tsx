@@ -11,7 +11,7 @@ import { GameTable } from './GameTable';
 import { commandControls } from './hostControls';
 import { Lobby, NameField, savingControls } from './Lobby';
 import { go, showThemePicker } from './router';
-import { BORD_URL, checkServer, serverState, tableTokenKey } from './server';
+import { BORD_URL, checkServer, openTableKey, serverState, tableTokenKey } from './server';
 import { loadGameChoice, loadRules } from './Setup';
 import { load, loadName, loadSession, save, saveName, saveSession } from './storage';
 
@@ -22,12 +22,15 @@ const tokenKey = (code: string) => `kille.token.${code}`;
 export function CreateRoom() {
   const [name, setName] = useState(loadName());
   const [where, setWhere] = useState<'server' | 'flik' | null>(null);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => void checkServer(), []);
   const server = serverState.value;
   // "På servern" är förvalt när servern svarar och har plats.
   const choice = where ?? (server === 'ja' ? 'server' : 'flik');
+  // Vid öppna bord ger tjänsten ett slumpat namn, så då behövs inget.
+  const isOpen = choice === 'server' && open;
 
   const createInTab = () => {
     const code = newRoomCode();
@@ -45,7 +48,8 @@ export function CreateRoom() {
     setError(null);
     try {
       const game = loadGameChoice();
-      const { code, token } = await createTable(BORD_URL!, { name: name.trim(), game, rules: loadRules(game), settings: { turnSeconds: 30, takeover: true } });
+      const { code, token } = await createTable(BORD_URL!, { name: name.trim(), game, rules: loadRules(game), settings: { turnSeconds: 30, takeover: true }, open: isOpen });
+      if (isOpen) saveSession(openTableKey(code), '1');
       saveSession(tableTokenKey(code), token);
       save(tableTokenKey(code), token);
       go(`bord=${code}`);
@@ -55,7 +59,7 @@ export function CreateRoom() {
     }
   };
   const create = () => {
-    saveName(name);
+    if (name.trim()) saveName(name);
     if (choice === 'server') void createOnServer();
     else createInTab();
   };
@@ -66,7 +70,7 @@ export function CreateRoom() {
         <button class="btn btn-ikon" onClick={() => go('')} aria-label="Tillbaka">←</button>
         <h2>Skapa rum</h2>
       </div>
-      <NameField value={name} onInput={setName} />
+      {!isOpen && <NameField value={name} onInput={setName} />}
       {BORD_URL && (
         <fieldset class="kort-ruta val">
           <legend>Var ska partiet köras?</legend>
@@ -96,10 +100,31 @@ export function CreateRoom() {
           </label>
         </fieldset>
       )}
+      {BORD_URL && choice === 'server' && (
+        <fieldset class="kort-ruta val">
+          <legend>Vem får vara med?</legend>
+          <label class="kryss">
+            <input type="radio" name="vem" checked={!open} onChange={() => setOpen(false)} />
+            <span>
+              <strong>Privat</strong>
+              <br />
+              <span class="dampad liten">Bara de som får länken eller koden.</span>
+            </span>
+          </label>
+          <label class="kryss">
+            <input type="radio" name="vem" checked={open} onChange={() => setOpen(true)} />
+            <span>
+              <strong>Öppet</strong>
+              <br />
+              <span class="dampad liten">Bordet syns på startsidan, så att vem som helst kan sätta sig. Alla får ett slumpat namn.</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
       {!BORD_URL && <p class="dampad">Du blir värd. Din webbläsare håller partiet, så låt fliken vara öppen medan ni spelar.</p>}
       {error && <p class="fel" role="alert">{error}</p>}
-      <button class="btn btn-primar btn-bred" disabled={!name.trim() || busy} onClick={create}>
-        {busy ? 'Skapar…' : choice === 'server' ? 'Skapa bord' : 'Skapa rum'}
+      <button class="btn btn-primar btn-bred" disabled={(!isOpen && !name.trim()) || busy} onClick={create}>
+        {busy ? 'Skapar…' : isOpen ? 'Skapa öppet bord' : choice === 'server' ? 'Skapa bord' : 'Skapa rum'}
       </button>
     </div>
   );

@@ -89,7 +89,8 @@ describe('bordstjänsten', () => {
     const anna = join(url, code, 'Anna', token);
     await waitFor(() => anna.client.seat.value !== null);
     const bo = join(url, code, 'Bo');
-    await waitFor(() => (anna.client.lobby.value?.seats.length ?? 0) === 2);
+    // Bos välkomstmeddelande kan komma efter lobbyn som Anna får.
+    await waitFor(() => (anna.client.lobby.value?.seats.length ?? 0) === 2 && bo.client.seat.value !== null);
     expect(bo.client.seat.value).toBe('s2');
 
     anna.client.command({ type: 'addBot' });

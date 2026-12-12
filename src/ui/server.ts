@@ -42,3 +42,8 @@ export async function checkServer(): Promise<void> {
 }
 
 export const tableTokenKey = (code: string) => `kille.bordtoken.${code}`;
+/**
+ * Satt (i sessionStorage) när man går till ett öppet bord från startsidan. Där ger tjänsten
+ * namnet, så sidan frågar inte efter något.
+ */
+export const openTableKey = (code: string) => `kille.oppet.${code}`;
