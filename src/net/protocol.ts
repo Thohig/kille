@@ -29,7 +29,9 @@ export type ClientMsg =
   | { t: 'act'; action: ActionMsg }
   /** Ta tillbaka kontrollen från AI:n. */
   | { t: 'takeBack' }
-  | { t: 'cmd'; cmd: HostCommand };
+  | { t: 'cmd'; cmd: HostCommand }
+  /** Lämna platsen för gott: i lobbyn tas den bort, under partiet spelar AI:n resten. */
+  | { t: 'leave' };
 
 export interface SeatInfo {
   id: string;
@@ -40,6 +42,8 @@ export interface SeatInfo {
   isHost: boolean;
   /** AI spelar åt en frånvarande människa. */
   ai: boolean;
+  /** Människan har lämnat partiet; AI:n spelar resten. */
+  left: boolean;
 }
 
 export interface HostSettings {

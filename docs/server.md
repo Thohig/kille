@@ -409,7 +409,8 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
    kommandon genom sin egen förbindelse, och `loadRules` släpper nycklar som spelet inte känner
    till, så att äldre sparade regler inte avvisas.
 3. **Värdskap som flyttar och `leave`.** I `GameHost`, avstängt för rum i fliken, med tester och
-   falsk klocka.
+   falsk klocka. *Byggt:* `hostTransfer` (av som standard), `HOST_AWAY_MS` = 60 s, `leave` och
+   `left` i `SeatInfo`. Bannern "Du är värd nu" och knappen "Lämna bordet" kommer i steg 6.
 4. **`ws.ts` och bordstjänsten utan lagring.** `hostLinkFromSocket`, `openTable`, `createTable`,
    `server/main.ts`, `Tables` med gemensam klocka, origin och gränser. `npm run bord`.
    `server/ws.test.ts` spelar ett helt parti.

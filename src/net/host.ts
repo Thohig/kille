@@ -14,6 +14,8 @@ export interface Seat {
   isHost?: boolean;
   /** AI spelar åt en frånvarande människa. */
   ai?: boolean;
+  /** Människan har lämnat partiet; AI:n spelar resten och token gäller inte längre. */
+  left?: boolean;
   /** Timeouts i rad. */
   timeouts?: number;
 }
@@ -36,6 +38,8 @@ export const DISCONNECT_GRACE_MS = 10_000;
 export const TIMEOUTS_BEFORE_TAKEOVER = 2;
 /** Paus innan nästa runda startar av sig själv (när timern är på). */
 export const AUTO_NEXT_ROUND_MS = 8_000;
+/** Hur länge värden får vara frånkopplad innan värdskapet flyttar (med hostTransfer). */
+export const HOST_AWAY_MS = 60_000;
 
 export const DEFAULT_SETTINGS: HostSettings = { turnSeconds: 0, takeover: true };
 /** Tillåtna val för tid per drag (sekunder). */
@@ -60,6 +64,11 @@ export interface HostOptions {
   manualClock?: boolean;
   /** Alla spelare får gå vidare till nästa runda och spela igen, inte bara värden. */
   anyoneAdvances?: boolean;
+  /**
+   * Värdskapet flyttar till nästa anslutna människa när värden är borta i
+   * HOST_AWAY_MS eller lämnar. Av i rum i fliken, där värden håller partiet.
+   */
+  hostTransfer?: boolean;
 }
 
 type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
@@ -148,6 +157,7 @@ export class GameHost {
         connected: s.kind === 'bot' || this.isConnected(s.id),
         isHost: !!s.isHost,
         ai: !!s.ai,
+        left: !!s.left,
       })),
       rules: structuredClone(this.rules),
       settings: { ...this.settings },
@@ -220,7 +230,7 @@ export class GameHost {
     if (this.seats.length < d.minPlayers) throw new Error(`${d.name} kräver minst ${d.minPlayers} spelare.`);
     if (this.seats.length > d.maxPlayers) throw new Error(`${d.name} kan spelas av högst ${d.maxPlayers} spelare.`);
     for (const s of this.seats) {
-      s.ai = false;
+      s.ai = !!s.left;
       s.timeouts = 0;
     }
     this.state = d.create(
@@ -237,11 +247,12 @@ export class GameHost {
     this.start();
   }
 
-  /** Tillbaka till lobbyn (behåller platserna). */
+  /** Tillbaka till lobbyn (behåller platserna utom för dem som har lämnat). */
   backToLobby(): void {
     this.state = null;
     this.pending = null;
     this.nextRoundAt = null;
+    this.seats = this.seats.filter((s) => !s.left);
     this.changedState();
   }
 
@@ -321,6 +332,9 @@ export class GameHost {
         this.takeBack(bound);
       } else if (msg.t === 'cmd') {
         const error = this.command(bound, msg.cmd);
+        if (error) link.send({ t: 'error', message: error });
+      } else if (msg.t === 'leave') {
+        const error = this.leave(bound);
         if (error) link.send({ t: 'error', message: error });
       }
     });
@@ -417,10 +431,40 @@ export class GameHost {
     }
   }
 
+  /**
+   * En människa lämnar sin plats för gott. I lobbyn tas platsen bort; under
+   * partiet blir den kvar och AI:n spelar resten. Token slutar gälla.
+   * Värden lämnar bara om värdskapet kan flytta.
+   */
+  leave(seatId: string): string | null {
+    const seat = this.seats.find((s) => s.id === seatId);
+    if (!seat || seat.kind !== 'human' || seat.left) return null;
+    if (seat.isHost) {
+      if (!this.opts.hostTransfer) return 'Värden kan inte lämna rummet.';
+      seat.isHost = false;
+      this.assignHost(seatId);
+    }
+    for (const link of this.links.get(seatId) ?? []) {
+      link.send({ t: 'welcome', seat: null, token: null });
+      // Stäng efter att meddelandet har levererats (den lokala länken släpper köade meddelanden vid close).
+      queueMicrotask(() => link.close());
+    }
+    this.links.delete(seatId);
+    delete seat.token;
+    if (this.state) {
+      seat.left = true;
+      seat.ai = true;
+    } else {
+      this.seats = this.seats.filter((s) => s.id !== seatId);
+    }
+    this.changedState();
+    return null;
+  }
+
   /** Spelaren tar tillbaka kontrollen från AI:n. */
   takeBack(seatId: string): void {
     const seat = this.seats.find((s) => s.id === seatId);
-    if (!seat?.ai) return;
+    if (!seat?.ai || seat.left) return;
     seat.ai = false;
     seat.timeouts = 0;
     this.schedule();
@@ -429,6 +473,7 @@ export class GameHost {
 
   /** Kontrollerar klockan. Anropas av den inbyggda intervallet, vid visibilitychange, eller av tester. */
   tick(): void {
+    this.checkHost();
     if (!this.state) return;
     const now = this.now();
     if (this.nextRoundAt !== null && now >= this.nextRoundAt) {
@@ -472,6 +517,47 @@ export class GameHost {
 
   private isConnected(seatId: string): boolean {
     return (this.links.get(seatId)?.size ?? 0) > 0;
+  }
+
+  private hostAwaySince: number | null = null;
+
+  /** Flyttar värdskapet om värden har varit borta för länge, eller om ingen är värd. */
+  private checkHost(): void {
+    if (!this.opts.hostTransfer) return;
+    const host = this.seats.find((s) => s.isHost);
+    if (!host) {
+      this.hostAwaySince = null;
+      if (this.assignHost()) this.broadcast();
+      return;
+    }
+    if (this.isConnected(host.id)) {
+      this.hostAwaySince = null;
+      return;
+    }
+    const now = this.now();
+    this.hostAwaySince ??= now;
+    if (now - this.hostAwaySince < HOST_AWAY_MS) return;
+    host.isHost = false;
+    if (this.assignHost(host.id)) {
+      this.hostAwaySince = null;
+      this.broadcast();
+    } else {
+      // Ingen annan är ansluten: behåll värdskapet tills någon kommer.
+      host.isHost = true;
+    }
+  }
+
+  /**
+   * Gör nästa anslutna människa i platsordning (efter `after`) till värd.
+   * Returnerar false om ingen sådan finns.
+   */
+  private assignHost(after?: string): boolean {
+    const start = after ? this.seats.findIndex((s) => s.id === after) + 1 : 0;
+    const order = [...this.seats.slice(start), ...this.seats.slice(0, start)];
+    const next = order.find((s) => s.kind === 'human' && !s.left && s.id !== after && this.isConnected(s.id));
+    if (!next) return false;
+    next.isHost = true;
+    return true;
   }
 
   private applyFor(seatId: string, msg: ActionMsg): string | null {

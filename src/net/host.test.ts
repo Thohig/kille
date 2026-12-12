@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerView } from '../engine/types';
-import { AUTO_NEXT_ROUND_MS, DISCONNECT_GRACE_MS, GameHost, MAX_SEATS } from './host';
+import { AUTO_NEXT_ROUND_MS, DISCONNECT_GRACE_MS, GameHost, HOST_AWAY_MS, MAX_SEATS } from './host';
 import { createLocalLink } from './local';
 import type { HostCommand, HostMsg } from './protocol';
 import { sanitizeRules } from './sanitize';
@@ -411,5 +411,195 @@ describe('sanitizeRules', () => {
     expect(sanitizeRules(current, { map: [] })).toBeNull();
     expect(sanitizeRules(current, JSON.parse('{"__proto__": {"lives": 1}}'))).toBeNull();
     expect(sanitizeRules(current, null)).toBeNull();
+  });
+});
+
+describe('värdskap som flyttar och att lämna', () => {
+  function setup(opts: { hostTransfer?: boolean } = { hostTransfer: true }) {
+    const clock = fakeClock();
+    const host = new GameHost({ botDelay: 0, manualClock: true, now: clock.now, ...opts });
+    const a = host.addHuman('Anna', true);
+    host.addBot();
+    const b = host.addHuman('Bo');
+    const c = host.addHuman('Cia');
+    const conns = { a: connect(host, a.id), b: connect(host, b.id), c: connect(host, c.id) };
+    const hostId = () => host.seats.find((s) => s.isHost)?.id;
+    return { host, clock, a, b, c, conns, hostId };
+  }
+  const away = async (x: { client: { close(): void } }) => {
+    x.client.close();
+    await tick();
+  };
+
+  it('värdskapet flyttar till nästa anslutna människa efter 60 s', async () => {
+    const { host, clock, a, b, conns, hostId } = setup();
+    await away(conns.a);
+    host.tick();
+    clock.advance(HOST_AWAY_MS - 1);
+    host.tick();
+    expect(hostId()).toBe(a.id);
+    clock.advance(1);
+    host.tick();
+    // Boten hoppas över.
+    expect(hostId()).toBe(b.id);
+    await tick();
+    const lobby = [...conns.b.inbox].reverse().find((m) => m.t === 'lobby');
+    expect(lobby?.t === 'lobby' && lobby.lobby.seats.find((s) => s.id === b.id)?.isHost).toBe(true);
+    host.dispose();
+  });
+
+  it('flyttar även under partiet, och den förra värden får bara tillbaka sin plats', async () => {
+    const { host, clock, a, b, conns, hostId } = setup();
+    host.start(4);
+    const token = host.seats.find((s) => s.id === a.id)!.token!;
+    await away(conns.a);
+    host.tick();
+    clock.advance(HOST_AWAY_MS);
+    host.tick();
+    expect(hostId()).toBe(b.id);
+    const back = connect(host);
+    back.client.send({ t: 'hello', name: 'Anna', token });
+    await tick();
+    const w = back.inbox.find((m) => m.t === 'welcome');
+    expect(w?.t === 'welcome' && w.seat).toBe(a.id);
+    host.tick();
+    expect(hostId()).toBe(b.id);
+    expect(host.command(a.id, { type: 'backToLobby' })).toBe('Bara värden kan göra det.');
+    host.dispose();
+  });
+
+  it('räknar om från början om värden kommer tillbaka i tid', async () => {
+    const { host, clock, a, conns, hostId } = setup();
+    const token = host.seats.find((s) => s.id === a.id)!.token!;
+    await away(conns.a);
+    host.tick();
+    clock.advance(HOST_AWAY_MS - 1000);
+    host.tick();
+    const back = connect(host);
+    back.client.send({ t: 'hello', name: 'Anna', token });
+    await tick();
+    host.tick();
+    await away(back);
+    host.tick();
+    clock.advance(HOST_AWAY_MS - 1000);
+    host.tick();
+    expect(hostId()).toBe(a.id);
+    host.dispose();
+  });
+
+  it('behåller värdskapet när ingen annan är ansluten och flyttar när någon kommer', async () => {
+    const { host, clock, a, c, conns, hostId } = setup();
+    const tokenC = host.seats.find((s) => s.id === c.id)!.token!;
+    await away(conns.a);
+    await away(conns.b);
+    await away(conns.c);
+    host.tick();
+    clock.advance(HOST_AWAY_MS * 3);
+    host.tick();
+    expect(hostId()).toBe(a.id);
+    const back = connect(host);
+    back.client.send({ t: 'hello', name: 'Cia', token: tokenC });
+    await tick();
+    host.tick();
+    expect(hostId()).toBe(c.id);
+    host.dispose();
+  });
+
+  it('flyttar inte värdskapet i ett rum i fliken', async () => {
+    const { host, clock, a, conns, hostId } = setup({});
+    await away(conns.a);
+    host.tick();
+    clock.advance(HOST_AWAY_MS * 10);
+    host.tick();
+    expect(hostId()).toBe(a.id);
+    expect(host.leave(a.id)).toBe('Värden kan inte lämna rummet.');
+    expect(host.seats.find((s) => s.id === a.id)).toBeDefined();
+    host.dispose();
+  });
+
+  it('i lobbyn tas platsen bort när man lämnar', async () => {
+    const { host, b, conns } = setup();
+    conns.b.client.send({ t: 'leave' });
+    await tick();
+    expect(host.seats.some((s) => s.id === b.id)).toBe(false);
+    const w = [...conns.b.inbox].reverse().find((m) => m.t === 'welcome');
+    expect(w?.t === 'welcome' && w.seat).toBe(null);
+    host.dispose();
+  });
+
+  it('värden som lämnar ger värdskapet vidare direkt', async () => {
+    const { host, a, b, conns, hostId } = setup();
+    conns.a.client.send({ t: 'leave' });
+    await tick();
+    expect(host.seats.some((s) => s.id === a.id)).toBe(false);
+    expect(hostId()).toBe(b.id);
+    host.dispose();
+  });
+
+  it('under partiet spelar AI:n resten och token slutar gälla', async () => {
+    const { host, b, conns } = setup();
+    host.setSettings({ takeover: true });
+    host.start(6);
+    const token = host.seats.find((s) => s.id === b.id)!.token!;
+    conns.b.client.send({ t: 'leave' });
+    await tick();
+    const seat = () => host.seats.find((s) => s.id === b.id)!;
+    expect(seat()).toMatchObject({ left: true, ai: true });
+    expect(seat().token).toBeUndefined();
+    expect(host.lobby().seats.find((s) => s.id === b.id)).toMatchObject({ left: true, ai: true, connected: false });
+    host.takeBack(b.id);
+    expect(seat().ai).toBe(true);
+
+    const back = connect(host);
+    back.client.send({ t: 'hello', name: 'Bo', token });
+    await tick();
+    const w = back.inbox.find((m) => m.t === 'welcome');
+    expect(w?.t === 'welcome' && w.seat).toBe(null);
+
+    host.restart();
+    expect(seat().ai).toBe(true);
+    host.backToLobby();
+    expect(host.seats.some((s) => s.id === b.id)).toBe(false);
+    host.dispose();
+  });
+
+  it('AI:n spelar åt den som lämnat tills partiet är slut', async () => {
+    const clock = fakeClock();
+    const host = new GameHost({ botDelay: 0, manualClock: true, now: clock.now, hostTransfer: true, anyoneAdvances: true });
+    const a = host.addHuman('Anna', true);
+    const b = host.addHuman('Bo');
+    connect(host, a.id);
+    const cb = connect(host, b.id);
+    host.start(8);
+    cb.client.send({ t: 'leave' });
+    await tick();
+    for (let i = 0; i < 5000 && host.phase() !== 'gameOver'; i++) {
+      if (host.phase() === 'roundOver') host.nextRound();
+      else if (host.def.current(host.state) === a.id) host.act(a.id, 'keep');
+      else {
+        clock.advance(1);
+        host.tick();
+      }
+    }
+    expect(host.phase()).toBe('gameOver');
+    host.dispose();
+  });
+
+  it('sparar värdskap och lämnade platser', async () => {
+    const storage = memoryStorage();
+    const clock = fakeClock();
+    const host = new GameHost({ storageKey: 'k', storage, botDelay: 0, manualClock: true, now: clock.now, hostTransfer: true });
+    const a = host.addHuman('Anna', true);
+    const b = host.addHuman('Bo');
+    connect(host, a.id);
+    const cb = connect(host, b.id);
+    host.start(2);
+    cb.client.send({ t: 'leave' });
+    await tick();
+    const restored = GameHost.restore({ storageKey: 'k', storage, botDelay: 0, manualClock: true, hostTransfer: true })!;
+    expect(restored.seats.find((s) => s.id === b.id)).toMatchObject({ left: true, ai: true });
+    expect(restored.seats.find((s) => s.id === a.id)?.isHost).toBe(true);
+    host.dispose();
+    restored.dispose();
   });
 });
