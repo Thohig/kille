@@ -15,3 +15,8 @@ Val som är svåra att ändra eller som har bestämts av projektets ägare, med 
 | 2026-12-11 | **Gravyrlekarna** Medeltiden och Svenskt 1700-tal tillagda från `design/gravyr/` | Nya motiv från ägaren. Mappen `design/` ligger i det publika repot på ägarens begäran. |
 | 2026-12-11 | **Hjärter** med fyra spelare och standardregler först | Varianter (3 eller 5 spelare, ruter knekt) kan läggas till som husregler senare. |
 | 2026-12-11 | **Parkerade lekar:** bara Medeltiden och Svenskt 1700-tal går att välja; Medeltiden är standard | Ägaren: "parkera alla lekar förutom medeltiden och svenskt 1700-tal". Koden finns kvar. |
+| 2026-12-12 | **Bord på servern** (nivå 3) planeras enligt [server.md](server.md): en bordstjänst i Node med WebSocket, länken `#bord=KOD`, rum i fliken finns kvar | Partiet ska fortsätta när värden stänger fliken, och det förbereder öppna bord och snabbspel. |
+| 2026-12-12 | **Värdskapet på servern** följer platsens token, flyttar efter 60 s frånvaro eller vid "Lämna", och går inte tillbaka till den förra värden. Alla spelare får trycka "Nästa runda" och "Spela igen" | Ägaren valde de rekommenderade alternativen. En egen värdnyckel ger inget extra skydd. |
+| 2026-12-12 | **Gränser för bord:** åskådare håller inte ett bord öppet; "På servern" är förvalt; bordskoden har samma form som rumskoden; `ws` och `tsx` får läggas till | Ägaren valde de rekommenderade alternativen. |
+| 2026-12-12 | **Servern nås på Hetzners fasta IP-adress**, utan domän | Ägaren har ingen domän. Kräver ett IP-certifikat för `wss://`. |
+| 2026-12-12 | **Bordstjänsten läggs ut med GitHub Actions över SSH**, med en låst nyckel och en egen användare för utläggningen | Ägaren valde Actions framför utläggning för hand. |

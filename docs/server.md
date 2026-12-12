@@ -1,0 +1,420 @@
+# Bord på servern (förslag)
+
+Status: **förslag, inget är byggt.** Skrivet 2026-12-12. Besluten är tagna samma dag (se
+[Beslut](#beslut)).
+
+Målet är nivå 3: bord som körs i en bordstjänst på en server, så att partiet lever vidare när
+värden stänger sin flik. Det förbereder nivå 4 (öppna bord och snabbspel). Servern blir en
+Hetzner CX23, men allt byggs och provas först lokalt mot `localhost`.
+
+Rum i fliken med WebRTC (`#rum=KOD`) finns kvar och fungerar som idag, även när servern ligger
+nere.
+
+## Utgångsläget i koden
+
+Det här är läst ur `src/net/` och `src/ui/Room.tsx` och styr förslaget:
+
+| Iakttagelse | Följd |
+|---|---|
+| `GameHost` använder bara `document` och `localStorage` bakom kontroller och tar emot egen `storage`. Regelmotorn, spelen och botarna har inga webbläsarberoenden. `crypto.getRandomValues` och `structuredClone` finns i Node 22. | `GameHost` kan köras i Node utan ändringar för att *starta*. |
+| Värdens kommandon (`setGame`, `addBot`, `removeSeat`, `setRules`, `setSettings`, `start`, `restart`, `backToLobby`, `nextRound`) anropas **direkt** på `GameHost` i värdens flik (`HostRoomView`). De finns inte i protokollet. | Protokollet behöver värdkommandon. Det är den största ändringen. |
+| Värden kopplar in sig själv med `attach(link, seatId)` och slipper `hello`. | På servern går värden in med `hello` och token som alla andra. |
+| Värdskapet är flaggan `isHost` på en plats. `removeSeat` vägrar ta bort värdens plats. Det finns ingen flytt och inget sätt att lämna en plats. | Flytt av värdskap och "lämna" måste läggas till. |
+| `nextRound` och `restart` kan bara värden göra. Med timer på startar nästa runda av sig själv efter 8 s, utan timer står partiet still tills värden trycker. | Partiet kan fastna om värden är borta, även på servern, om inte värdskapet flyttar. |
+| Varje `GameHost` har en egen `setInterval` på 500 ms. `save()` skriver hela partiet vid varje `broadcast`. | 200 bord ger 200 intervall och många skrivningar. Bordstjänsten bör ha en gemensam klocka och skriva till fil med fördröjning. |
+| `tsconfig.json` har `moduleResolution: Bundler` och importer utan filändelse. | Node kan inte köra `src/` direkt. Tjänsten behöver ett bygge eller `tsx`. |
+| Node 22 har en inbyggd `WebSocket`-*klient* men ingen server. | Tjänsten behöver paketet `ws` (litet, inga egna beroenden). Testerna kan använda Nodes egen klient. |
+
+`CLAUDE.md` finns inte i repot. Arbetssättet står i [utveckling.md](utveckling.md#arbetssätt-i-projektet)
+och gäller även här: svensk text, ren regelmotor, inga läckor av dolda kort.
+
+## Översikt
+
+```
+Webbläsare                                 Bordstjänsten (Node, en process)
+──────────                                 ──────────────────────────────────
+GameClient ── ClientLink (ws.ts) ══ WSS ══ HostLink (ws.ts) ── GameHost (bord K7PQ2M)
+                                                                ├─ botar: lokala klienter
+                                                                └─ FileStorage → data/bord/K7PQ2M.json
+                                           Tables: kod → GameHost, gränser, gemensam klocka
+```
+
+- **En process, många bord.** `Tables` håller högst 200 `GameHost` i minnet.
+- **Botarna** körs i tjänsten som lokala klienter (`createLocalLink`), precis som i värdens flik
+  idag. Ingen ändring behövs.
+- **Samma protokoll.** `ClientMsg` och `HostMsg` går oförändrade över WebSocket. Två saker läggs
+  till: ett tunt kuvert för att skapa och välja bord, och värdkommandon.
+
+## ws.ts: den tredje transporten
+
+`src/net/ws.ts` ligger bredvid `local.ts` och `webrtc.ts` och importerar **inte** paketet `ws`.
+Det gör att filen kan byggas in i webbläsaren och ändå användas på servern.
+
+```ts
+/** Det som behövs av en WebSocket. Både webbläsarens och paketet ws uppfyller det. */
+interface SocketLike {
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  addEventListener(type: 'message' | 'close' | 'open' | 'error', cb: (e: any) => void): void;
+  readyState: number;
+}
+
+/** Serverns sida: en ansluten WebSocket blir en HostLink. */
+export function hostLinkFromSocket(socket: SocketLike): HostLink;
+
+/** Webbläsarens sida: ansluter till ett bord och återansluter själv. */
+export function openTable(url: string, code: string): TableConnection;
+
+interface TableConnection {
+  link: ClientLink;
+  onStatus(cb: (s: TableStatus) => void): Unsubscribe;
+  close(): void;
+}
+type TableStatus = 'ansluter' | 'ansluten' | 'tappad' | 'saknas' | 'server-borta';
+
+/** Skapar ett bord. Svarar med kod och token, eller ett fel. */
+export function createTable(url: string, req: CreateRequest): Promise<{ code: string; token: string }>;
+```
+
+### Kuvertet
+
+Före spelprotokollet skickas ett av två meddelanden. Sedan är förbindelsen en vanlig länk till
+bordet.
+
+| Riktning | Meddelande | Betydelse |
+|---|---|---|
+| → | `{ t: 'skapa', name, game, rules, settings }` | Skapa ett bord med mig som värd. |
+| ← | `{ t: 'skapat', code, token }` | Bordet finns. Förbindelsen stängs; klienten går till `#bord=KOD`. |
+| → | `{ t: 'bord', code }` | Anslut till ett bord. |
+| ← | `{ t: 'bord-ok' }` eller `{ t: 'bord-saknas' }` | Efter `bord-ok` skickar klienten `hello` med sin token, som i ett rum. |
+| ← | `{ t: 'fel', message }` | Servern är full, för många försök, felaktigt meddelande. Svensk text. |
+
+Skapandet följer samma mönster som `CreateRoom` idag: skapa, spara token, byt adress.
+
+### Livstecken och återanslutning
+
+- Servern skickar WebSocket-`ping` var 20:e sekund och stänger förbindelser som inte svarat på
+  två. Då anropas `onClose` och `GameHost` räknar platsen som frånkopplad, med AI-övertagande
+  efter 10 sekunder som idag.
+- Klienten återansluter själv med 1, 2, 4 … högst 15 sekunders väntan och skickar `bord` och
+  `hello` med samma token. Status `tappad` under tiden, `server-borta` efter ungefär 30 sekunder.
+- `bord-saknas` (bordet har stängts eller servern startades om utan bordet) är slutgiltigt. Då
+  visas en text och en knapp tillbaka till startsidan.
+
+## Bordstjänsten
+
+Ny mapp `server/`, utanför `src/` så att den aldrig byggs in i sidan:
+
+```
+server/
+  main.ts          Startar HTTP + WebSocket, läser miljövariabler, laddar sparade bord
+  tables.ts        Tables: kod → bord, gränser, gemensam klocka, städning
+  fileStorage.ts   Lagring per bord som en fil
+  tables.test.ts   Gränser och städning med falsk klocka
+  ws.test.ts       Hela vägen: riktig server på slumpad port, Nodes egen WebSocket som klient
+  tsconfig.json    Utan DOM, med Node-typer
+```
+
+### Tables
+
+| Ansvar | Hur |
+|---|---|
+| Skapa | Ny kod med `newRoomCode()` (flyttas från `webrtc.ts` till en egen fil), kontroll att koden är ledig. `GameHost` med `manualClock: true`, värdens plats, spel, regler och inställningar som i `CreateRoom`. |
+| Klocka | En `setInterval` på 500 ms anropar `tick()` på alla bord, i stället för en per bord. |
+| Ansluta | `bord`-meddelandet slår upp koden och kör `host.attach(hostLinkFromSocket(socket))`. |
+| Gränser | Se tabellen nedan. |
+| Städning | Varje minut: stäng bord utan anslutna människor sedan 10 minuter och alla bord äldre än 12 timmar. Stänga = skicka `fel` med förklaring, `dispose()`, ta bort filen. |
+| Hälsa | `GET /halsa` svarar `{ ok: true, bord: 17 }`. Används av sidan för att avgöra om servern går att använda. |
+
+### Gränser
+
+| Gräns | Värde | Kommentar |
+|---|---|---|
+| Bord | högst 200 | Därefter `fel`: "Servern är full just nu. Skapa ett rum i fliken i stället." |
+| Bord utan människor | stängs efter 10 min | Botar räknas inte. Åskådare räknas inte (förslag). |
+| Bordets livslängd | 12 h från skapandet | Varning i spelet 10 minuter innan. |
+| Origin | `https://thohig.github.io` | Lista i `KILLE_ORIGINS`. Lokalt `http://localhost:5173`. |
+| Meddelandestorlek | 4 kB | Större stänger förbindelsen. `maxPayload` i `ws`. |
+| Meddelanden | 20 per sekund och förbindelse | Därefter stängs förbindelsen. |
+| Förbindelser per bord | 30 | Tio platser och åskådare. |
+| Förbindelser per IP | 20 | Skydd mot en enskild flik eller ett skript som öppnar många. |
+| Nya bord per IP | 10 per timme | |
+| Okända koder per IP | 20 per minut | Gör det dyrt att gissa koder. |
+
+Origin-kontrollen stoppar andra webbplatser, inte skript utanför en webbläsare som sätter egen
+`Origin`. Gränserna per IP är skyddet mot dem. Bakom Caddy hämtas IP från `X-Forwarded-For`, bara
+om förbindelsen kommer från `127.0.0.1`.
+
+### Lagring per bord
+
+`FileStorage` uppfyller `Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>`, så `GameHost` märker
+ingen skillnad:
+
+- `setItem` lägger värdet i minnet och skriver till fil efter högst 500 ms (sista värdet vinner).
+  Skrivningen går till `<KOD>.json.tmp` och byter sedan namn, så att en krasch aldrig lämnar en
+  halv fil.
+- Filerna ligger i `KILLE_DATA` (standard `./data/bord`, som läggs i `.gitignore`), med rättigheter
+  `600`. De innehåller spelarnas tokens.
+- Vid avslut (`SIGTERM`) skrivs alla väntande filer innan processen slutar.
+- Vid start läses alla filer. Bord äldre än 12 timmar tas bort. Övriga återställs med
+  `GameHost.restore`, och alla människor räknas som frånkopplade tills de ansluter igen.
+
+Snapshot-formatet får version 3 med `createdAt` och värdskapets fält. Version 1 och 2 läses som
+idag.
+
+## Ändringar i GameHost
+
+Alla ändringar gäller även rum i fliken och testas i `host.test.ts` utan nätverk.
+
+### 1. Värdkommandon i protokollet
+
+```ts
+type HostCommand =
+  | { type: 'setGame'; game: GameId }
+  | { type: 'addBot'; personality?: Personality }
+  | { type: 'removeSeat'; seat: string }
+  | { type: 'setRules'; rules: Record<string, unknown> }
+  | { type: 'setSettings'; settings: Partial<HostSettings> }
+  | { type: 'start' }
+  | { type: 'restart' }
+  | { type: 'backToLobby' }
+  | { type: 'nextRound' };
+
+// ClientMsg får ett nytt fall:
+| { t: 'cmd'; cmd: HostCommand }
+```
+
+- `attach` tar emot `cmd` och kör kommandot **bara** om förbindelsens plats har `isHost`. Annars
+  `error`: "Bara värden kan göra det."
+- Varje fält kontrolleras: känt spel, känd personlighet, `turnSeconds` i {0, 15, 30, 60}, `rules`
+  genom spelets `withDefaults`. Fel som idag kastas (`assertLobby`, för få spelare) fångas och
+  skickas som `error`.
+- `start` tar inte emot en seed från klienten. Servern väljer.
+
+### 2. Värdskapet följer platsen och flyttar
+
+- Värdskapet är `isHost` på en plats, som idag. Den som har platsens token har rättigheterna.
+- **Flytt:** är värden frånkopplad i 60 sekunder eller lämnar sin plats, går `isHost` till nästa
+  anslutna människa i platsordning. Alla får en ny `lobby` där det syns, och den nya värden ser en
+  kort banner: "Du är värd nu."
+- Finns ingen ansluten människa behålls `isHost` där det är, och flytten görs när någon ansluter.
+- **Den förra värden** får tillbaka sin plats med sin token, men inte värdskapet.
+- **Nästa runda och Spela igen** får göras av alla anslutna spelare på servern, inte bara av
+  värden (alternativ `anyoneAdvances: true`). Då står partiet aldrig still medan värdskapet
+  flyttar. Övriga värdkommandon, även "Tillbaka till lobbyn", är bara för värden.
+- Kontrollen görs i `tick()`, så den fungerar i både fliken och tjänsten.
+- I ett rum i fliken är värden alltid den som håller partiet. Där stängs flytten av med ett
+  alternativ (`hostTransfer: false`).
+
+### 3. Lämna en plats
+
+```ts
+| { t: 'leave' }
+```
+
+- **I lobbyn:** platsen tas bort (som `removeSeat`, även för värden; värdskapet flyttar först).
+- **Under partiet:** platsen blir kvar och AI:n spelar resten av partiet. Token slutar gälla, så
+  att samma plats inte kan tas tillbaka med en gammal flik.
+- Knappen "Lämna bordet" i spelet skickar `leave`. Pilen tillbaka gör det inte: den bara kopplar
+  ner, så att man kan komma tillbaka.
+
+### 4. Övrigt
+
+| Ändring | Varför |
+|---|---|
+| `humansConnected(): number` och `lastHumanAt: number` | Tables behöver dem för att stänga tomma bord. |
+| `createdAt` i snapshot | 12-timmarsgränsen överlever en omstart. |
+| Texter: "Rummet är fullt" blir neutralt, t.ex. "Bordet är fullt" via ett alternativ `label: 'rum' \| 'bord'` | Samma kod används för båda. |
+| `Snapshot` version 3 | Se ovan. |
+
+Inget av detta rör regelmotorn eller spelen.
+
+## Ändringar i gränssnittet
+
+| Del | Ändring |
+|---|---|
+| `router.ts` | Ny route `{ name: 'bord', code }` för `#bord=KOD`, bredvid `rum`. |
+| Startsidan och "Skapa rum" | Två val när `VITE_BORD_URL` finns och `/halsa` svarar inom 3 s: **"På servern"** (standard; partiet fortsätter om du stänger fliken) och **"I din flik"** (dagens rum). Svarar servern inte visas bara "I din flik", med en rad om att servern inte nås. Utan `VITE_BORD_URL` ser allt ut som idag. |
+| "Gå med" | Tar emot både `#rum=` och `#bord=` och kod med eller utan länk. En ensam kod provas först som bord, sedan som rum. |
+| `Lobby` | Värdens knappar anropar ett `HostControls`-gränssnitt i stället för `GameHost` direkt. I fliken pekar det på `GameHost`, på servern skickar det `cmd`. Samma komponent för båda. `isHost` räknas ut från lobbyn (`seats.find(s => s.id === you)?.isHost`), så knapparna dyker upp hos den som får värdskapet. |
+| `TableView` (ny, i `Room.tsx` eller egen fil) | Som `ClientRoomView`, men med `openTable` och värdkontroller när man är värd. Banners för `tappad`, `server-borta`, `saknas` och "Bordet stängs om 10 minuter". |
+| `GameTable` | `host`-propen (Nästa runda, Spela igen) skickas för den som är värd, via `HostControls`. |
+| Lagring | Token per bord i `kille.bordtoken.<KOD>` (localStorage och sessionStorage, som för rum). Inget parti sparas i webbläsaren för bord. |
+| Delningslänken | `…/#bord=KOD`. |
+
+## Serverns adress
+
+- Servern har ingen domän. Tjänsten nås på Hetzners fasta IP-adress, till exempel
+  `wss://<ip-adress>/kille`, bakom samma Caddy som reläet för Midsommarnattens tjuv.
+- Sidan på GitHub Pages körs över `https`, och då tillåter webbläsaren bara `wss://`, inte `ws://`.
+  Caddy behöver alltså ett certifikat för IP-adressen. Let's Encrypt utfärdar sådana sedan januari
+  2026, men bara som kortlivade certifikat (ungefär sex dagar) som Caddy måste förnya själv. Hur
+  reläet för Midsommarnattens tjuv redan löser det är inte undersökt; troligen kan Kille dela samma
+  block i Caddyfile och bara lägga till sökvägen `/kille`.
+- Adressen läses vid bygget från `VITE_BORD_URL`.
+- I GitHub Actions kommer den från en hemlighet med samma namn, som skickas till byggsteget i
+  `deploy.yml` (`VITE_BORD_URL: ${{ secrets.VITE_BORD_URL }}`), som TURN-variablerna.
+- Lokalt sätts den på kommandoraden eller i `.env.local` (redan utesluten genom `*.local` i
+  `.gitignore`).
+- **Viktigt:** hemligheten håller adressen borta från repot, men den byggs in i JavaScript-filen på
+  GitHub Pages, och webbläsaren ansluter till den öppet. Vem som helst som öppnar sidan kan se den.
+  Skyddet mot missbruk är gränserna ovan, inte att adressen är hemlig.
+
+## Utläggning med GitHub Actions
+
+Nya versioner av tjänsten läggs ut från GitHub Actions över SSH. Jobbet byggs så att en läckt
+nyckel kan göra så lite som möjligt:
+
+- **Eget jobb** i `deploy.yml` (eller en egen workflow), som körs efter att testerna gått igenom och
+  bara när något under `server/`, `src/net/`, `src/games/`, `src/engine/` eller `src/bots/` har
+  ändrats.
+- **Bygget görs i Actions** med `npm run bord:build`. Till servern skickas bara den färdiga filen
+  (`dist-server/`) och `package.json` med låsfilen. Servern behöver varken `git` eller källkoden.
+- **Egen användare för utläggningen** (t.ex. `kille-deploy`), skild från användaren som kör
+  tjänsten. Den får bara skriva i tjänstens programmapp och starta om tjänsten.
+- **SSH-nyckeln är låst** i `authorized_keys` med `command="…"` och `restrict`, så att den bara kan
+  köra ett utläggningsskript på servern: packa upp i en ny mapp, `npm ci --omit=dev`, byt en
+  symbolisk länk till den nya mappen och `systemctl restart kille-bord`. Den förra mappen sparas
+  så att man kan gå tillbaka.
+- **Serverns värdnyckel** ligger i en hemlighet (`KILLE_SSH_KNOWN_HOSTS`) så att jobbet vägrar
+  ansluta till fel maskin.
+- **Hemligheterna** (`KILLE_SSH_KEY`, `KILLE_SSH_KNOWN_HOSTS`, `KILLE_SSH_HOST`) ligger i en
+  GitHub-*environment* (t.ex. `bordstjanst`) som bara `main` får använda. IP-adressen står alltså
+  inte i repot här heller.
+- **Kontroll efteråt:** jobbet anropar `/halsa` och misslyckas om tjänsten inte svarar.
+- **Data rörs aldrig:** `data/bord/` ligger utanför programmappen. Tjänsten sparar alla bord vid
+  `SIGTERM`, så pågående partier överlever en utläggning (klienterna återansluter själva).
+
+Första uppsättningen (användare, systemd-enhet, mappar, Caddy, nyckel) görs för hand en gång och
+beskrivs i `utveckling.md` när den är gjord.
+
+## Säkerhet
+
+Inget spel om pengar, och det enda personliga är namnet man skriver. Målet är att ingen ska kunna
+se andras kort, ta någons plats eller lägga ner tjänsten.
+
+**Vem som är betrodd.** I ett rum i fliken håller värdens webbläsare hela partiet, och värden kan
+se allas kort i utvecklarverktygen. På servern håller tjänsten partiet. Varje spelare, även värden,
+får bara sin egen vy. Värdens rättigheter gäller lobbyn och kommandona i `HostCommand`, aldrig
+korten.
+
+**Token.** Varje plats har en token på 96 slumpbitar. Den är nyckeln till platsen och, för
+värdplatsen, till värdskapet. Att gissa en är i praktiken omöjligt.
+
+| Var token kan läcka | Skydd |
+|---|---|
+| Webbläsarens lagring (`kille.bordtoken.<KOD>`) | Inget utöver webbläsaren. Se delad origin nedan. |
+| På vägen | Bara `wss://` utanför localhost. Tjänsten lyssnar på `127.0.0.1` och Caddy sköter TLS. |
+| Länken | Token står aldrig i länken; den skickas i `hello`. Länken ger bara en ny plats eller en åskådarplats. |
+| Filerna på servern | Rättigheter `600`, egen användare för tjänsten. Den som tar sig in på servern kan ändå allt. |
+| Loggar | Tjänsten loggar aldrig innehållet i `hello` eller `skapat`. |
+
+En stulen värdtoken ger platsen och värdskapet vid ett enda bord, högst 12 timmar. `leave` gör
+token ogiltig.
+
+**Delad origin.** Alla projekt under `https://thohig.github.io/` delar origin och därmed
+localStorage. En sårbarhet eller främmande kod i ett annat projekt där kan läsa Killes tokens.
+Det gäller redan dagens rum. En egen domän för sidan tar bort risken; det är ett eget beslut och
+inte en del av nivå 3.
+
+**Bordskoden** är lättare att gissa än en token men ger bara en ny plats i lobbyn eller en
+åskådarplats. Gränsen för okända koder per IP gör gissning dyr.
+
+**Missbruk av tjänsten.** Serverns adress syns i sidans JavaScript, så skyddet är gränserna (se
+tabellen ovan): antal bord, förbindelser och nya bord per IP, meddelandestorlek och -takt.
+Origin-kontrollen stoppar andra webbplatser men inte skript utanför en webbläsare.
+
+**Indata.** Allt från klienten kontrolleras: drag mot spelets `legal()` (som idag), värdkommandon
+mot kända värden och regler genom `withDefaults`. Felaktig JSON eller okänd typ stänger
+förbindelsen. Namn kortas och rensas med `cleanName` som idag.
+
+## Prova lokalt
+
+Nya skript i `package.json` (förslag):
+
+```json
+"bord": "tsx watch server/main.ts",
+"bord:build": "vite build --ssr server/main.ts --outDir dist-server"
+```
+
+`tsx` blir ett nytt utvecklingsberoende, `ws` ett nytt beroende som bara tjänsten använder.
+
+**Två terminaler:**
+
+```bash
+KILLE_PORT=8787 KILLE_ORIGINS=http://localhost:5173 npm run bord
+```
+
+```bash
+VITE_BORD_URL=ws://localhost:8787 npm run dev
+```
+
+**Saker att prova för hand**, i två olika webbläsare eller ett privat fönster (flikar i samma
+webbläsare delar token):
+
+1. Skapa ett bord, gå med från den andra webbläsaren, fyll en plats med bot, starta.
+2. Stäng värdens flik mitt i partiet. Partiet fortsätter, AI:n spelar åt värden efter 10 s och
+   värdskapet flyttar efter 60 s.
+3. Öppna länken igen som den förra värden: platsen kommer tillbaka, värdskapet inte.
+4. Stoppa tjänsten med Ctrl-C och starta den igen. Båda webbläsarna återansluter och partiet
+   fortsätter där det var.
+5. Stoppa tjänsten och ladda om startsidan: bara "I din flik" erbjuds, och rum med WebRTC
+   fungerar som idag.
+6. Starta tjänsten med `KILLE_MAX_BORD=2 KILLE_TOM_MIN=1` och se att gränserna och städningen
+   slår till.
+
+**Automatiska tester** (`npm test`, inga ändringar i CI):
+
+- `host.test.ts`: värdkommandon, rättigheter, flytt av värdskap, `leave`, version 3 av snapshot.
+- `server/tables.test.ts`: gränser, städning, återställning från filer i en tillfällig mapp.
+- `server/ws.test.ts`: riktig tjänst på port 0, klienter med Nodes egen `WebSocket`. Ett helt parti
+  med botar, återanslutning med token, origin som avvisas, för stora meddelanden, att ingen vy
+  innehåller andras dolda kort.
+
+## Beslut
+
+Tagna av ägaren 2026-12-12.
+
+| # | Fråga | Beslut |
+|---|---|---|
+| 1 | Värdnyckel | Värdplatsens token är nyckeln. Rättigheterna följer platsen (`isHost`); ingen egen hemlighet. |
+| 2 | När räknas värden som borta? | Efter 60 sekunder utan anslutning, eller direkt vid `leave`. |
+| 3 | Får den förra värden tillbaka värdskapet? | Nej, bara sin plats. |
+| 4 | Vem får trycka "Nästa runda" och "Spela igen"? | Alla anslutna spelare, på servern. |
+| 5 | Räknas åskådare för 10-minutersgränsen? | Nej, bara anslutna spelare på en plats. |
+| 6 | Är "På servern" förvalt när servern svarar? | Ja. "I din flik" finns kvar som val och som reserv. |
+| 7 | Adress på Hetzner | Den fasta IP-adressen, ingen domän. `wss://` med IP-certifikat i Caddy (se [Serverns adress](#serverns-adress)). |
+| 8 | Hur läggs tjänsten ut på servern? | GitHub Actions över SSH (se [Utläggning](#utläggning-med-github-actions)). |
+| 9 | Nya beroenden | Ja: `ws` för tjänsten och `tsx` för utveckling. |
+| 10 | Bordskodens form | Samma som rumskoden: 6 tecken, slumpas på servern. |
+
+Inte undersökt ännu: hur Caddy och reläet för Midsommarnattens tjuv är uppsatta (portar,
+certifikat för IP-adressen, användare). Det behövs först i steg 8.
+
+## Steg i den ordning de byggs
+
+Varje steg går att testa för sig och lämnar rum i fliken orörda.
+
+1. **Värdkommandon i protokollet.** `HostCommand`, `cmd` i `attach` med kontroll av rättigheter,
+   tester. Rum i fliken fortsätter anropa `GameHost` direkt.
+2. **`HostControls` i gränssnittet.** `Lobby` och `GameTable` går via gränssnittet. Rum i fliken
+   ser likadana ut och fungerar som förut (provspelas).
+3. **Värdskap som flyttar och `leave`.** I `GameHost`, avstängt för rum i fliken, med tester och
+   falsk klocka.
+4. **`ws.ts` och bordstjänsten utan lagring.** `hostLinkFromSocket`, `openTable`, `createTable`,
+   `server/main.ts`, `Tables` med gemensam klocka, origin och gränser. `npm run bord`.
+   `server/ws.test.ts` spelar ett helt parti.
+5. **Lagring per bord.** `FileStorage`, snapshot version 3, återställning vid start, städning.
+   Tester med tillfällig mapp.
+6. **Gränssnittet för bord.** Route `#bord=KOD`, valet i "Skapa rum", "Gå med", `TableView`,
+   banners, `/halsa` och fallback till rum. Provas lokalt enligt listan ovan.
+7. **Dokumentation.** `natverk.md`, `utveckling.md`, `beslut.md` och README.
+8. **Hetzner.** Se först hur Caddy och reläet för Midsommarnattens tjuv är uppsatta, särskilt
+   certifikatet för IP-adressen. Sedan bygge med `bord:build`, systemd-tjänst under en egen
+   användare, datamapp, sökvägen `/kille` i Caddy med `wss` och hemligheten `VITE_BORD_URL` i
+   GitHub. Sist jobbet som lägger ut tjänsten över SSH (se
+   [Utläggning](#utläggning-med-github-actions)).
+
+Inför nivå 4 håller `Tables` redan reda på alla bord. Öppna bord blir en flagga per bord och en
+lista över bord med lediga platser. Snabbspel blir ett nytt kuvertmeddelande (`{ t: 'snabbspel',
+game }`) som väljer eller skapar ett bord. Inget i stegen ovan behöver göras om för det.
