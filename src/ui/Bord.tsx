@@ -112,7 +112,12 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
   const leave = () => go('');
   const leaveTable = () => {
     const playing = lobby?.started;
-    const text = playing ? 'Lämna bordet? AI:n spelar resten av partiet åt dig, och du kan inte komma tillbaka till platsen.' : 'Lämna bordet?';
+    // Vid öppna bord kan man titta på och ta en ledig plats när partiet är slut (se takeSeat).
+    const text = !playing
+      ? 'Lämna bordet?'
+      : lobby?.open
+        ? 'Lämna bordet? AI:n spelar resten av partiet åt dig. Du kan titta på och ta en ledig plats igen när partiet är slut.'
+        : 'Lämna bordet? AI:n spelar resten av partiet åt dig, och du kan inte komma tillbaka till platsen.';
     if (!confirm(text)) return;
     client.leave();
     remove(tableTokenKey(code));
