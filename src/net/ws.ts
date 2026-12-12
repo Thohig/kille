@@ -5,7 +5,7 @@
 //
 // Varje förbindelse börjar med ett kuvert (ServiceRequest): skapa ett bord eller
 // anslut till ett. Efter `bord-ok` går vanliga ClientMsg och HostMsg i JSON.
-import type { GameId } from '../games';
+import { GAMES, type GameId } from '../games';
 import { Emitter } from './emitter';
 import type { ClientLink, ClientMsg, HostLink, HostMsg, HostSettings, Unsubscribe } from './protocol';
 
@@ -16,6 +16,73 @@ export interface CreateRequest {
   settings?: Partial<HostSettings>;
   /** Öppet bord: syns i listan för alla. Standard: privat. */
   open?: boolean;
+}
+
+/** Ett öppet bord i lobbyn med lediga platser. */
+export interface ListedLobby {
+  code: string;
+  game: GameId;
+  players: number;
+  max: number;
+  turnSeconds: number;
+  quick: boolean;
+  /** Husreglerna avviker från spelets standard. */
+  customRules: boolean;
+}
+
+/** Ett öppet bord vars parti har börjat. */
+export interface ListedGame {
+  code: string;
+  game: GameId;
+  players: number;
+  /** Människor vid bordet (inte botar). */
+  humans: number;
+}
+
+export interface Listing {
+  lobby: ListedLobby[];
+  pagar: ListedGame[];
+  /** Pågående partier per spel, alla bord (även privata). */
+  antal: Partial<Record<GameId, number>>;
+}
+
+/** HTTP-adressen bredvid WebSocket-adressen, t.ex. wss://x/kille + /lista → https://x/kille/lista. */
+export function serviceUrl(wsUrl: string, path: '/halsa' | '/lista'): string {
+  return `${wsUrl.replace(/^ws/, 'http').replace(/\/$/, '')}${path}`;
+}
+
+const isGame = (v: unknown): v is GameId => GAMES.some((g) => g.id === v);
+const isCode = (v: unknown): v is string => typeof v === 'string' && /^[A-Z0-9]{4,12}$/.test(v);
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1000;
+
+/**
+ * Kontrollerar listan från servern. Rader som inte stämmer hoppas över, så att en nyare
+ * server med fler fält eller spel inte bryter sidan. Fel form ger null.
+ */
+export function parseListing(value: unknown): Listing | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (!Array.isArray(v.lobby) || !Array.isArray(v.pagar)) return null;
+  const rows = (list: unknown[]) => list.filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null);
+  const lobby: ListedLobby[] = rows(v.lobby)
+    .filter((r) => isCode(r.code) && isGame(r.game) && isCount(r.players) && isCount(r.max) && isCount(r.turnSeconds))
+    .map((r) => ({
+      code: r.code as string,
+      game: r.game as GameId,
+      players: r.players as number,
+      max: r.max as number,
+      turnSeconds: r.turnSeconds as number,
+      quick: r.quick === true,
+      customRules: r.customRules === true,
+    }));
+  const pagar: ListedGame[] = rows(v.pagar)
+    .filter((r) => isCode(r.code) && isGame(r.game) && isCount(r.players) && isCount(r.humans))
+    .map((r) => ({ code: r.code as string, game: r.game as GameId, players: r.players as number, humans: r.humans as number }));
+  const antal: Listing['antal'] = {};
+  if (typeof v.antal === 'object' && v.antal !== null) {
+    for (const [game, n] of Object.entries(v.antal)) if (isGame(game) && isCount(n)) antal[game] = n;
+  }
+  return { lobby, pagar, antal };
 }
 
 export type ServiceRequest = ({ t: 'skapa' } & CreateRequest) | { t: 'bord'; code: string };

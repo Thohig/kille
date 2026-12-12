@@ -125,14 +125,27 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
     log(`bord ${reason === 'avslut' ? 'avslutat' : 'stängt'} (${reason}), ${tables.size} kvar`);
   });
 
+  /** Listan räknas om högst en gång per sekund, hur många som än frågar. */
+  let listCache: { at: number; body: string } | null = null;
+  const listBody = () => {
+    const t = now();
+    if (!listCache || t - listCache.at >= 1000) listCache = { at: t, body: JSON.stringify(tables.listing()) };
+    return listCache.body;
+  };
+
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (req.method === 'GET' && url.pathname === `${config.path}/halsa`) {
+    const json = (cache: string, body: string) => {
       const origin = req.headers.origin;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Origin' };
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Cache-Control': cache, Vary: 'Origin' };
       if (allowed(origin)) headers['Access-Control-Allow-Origin'] = origin!;
-      res.writeHead(200, headers).end(JSON.stringify({ ok: true, bord: tables.size, max: config.maxTables }));
-      return;
+      res.writeHead(200, headers).end(body);
+    };
+    if (req.method === 'GET' && url.pathname === `${config.path}/halsa`) {
+      return json('no-store', JSON.stringify({ ok: true, bord: tables.size, max: config.maxTables }));
+    }
+    if (req.method === 'GET' && url.pathname === `${config.path}/lista`) {
+      return json('max-age=2', listBody());
     }
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Finns inte');
   });

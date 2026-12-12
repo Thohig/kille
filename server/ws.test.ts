@@ -5,7 +5,7 @@ import { getGame } from '../src/games';
 import { GameClient } from '../src/net/client';
 import { DISCONNECT_GRACE_MS, HOST_AWAY_MS } from '../src/net/host';
 import { cardsVisibleIn } from '../src/net/testHelpers';
-import { createTable, openTable, type SocketLike, type TableStatus } from '../src/net/ws';
+import { createTable, openTable, parseListing, serviceUrl, type SocketLike, type TableStatus } from '../src/net/ws';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -288,5 +288,61 @@ describe('bordstjänsten', () => {
     const seen: TableStatus[] = [];
     conn.onStatus((s) => seen.push(s));
     expect(seen).toEqual(['ansluten']);
+  });
+});
+
+describe('listan över öppna bord', () => {
+  it('visar öppna bord för tillåten origin, räknas om högst en gång per sekund', async () => {
+    const clock = fakeClock();
+    const { url, http } = await start({ now: clock.now });
+    const a = await createTable(url, { name: 'Anna', game: 'hjarter', open: true }, { createSocket });
+    await createTable(url, { name: 'Bo', game: 'gnav' }, { createSocket });
+    const anna = join(url, a.code, 'Anna', a.token);
+    await waitFor(() => anna.statuses.includes('ansluten') && !!anna.client.lobby.value);
+
+    const get = () => fetch(`${http}/lista`, { headers: { Origin: ORIGIN } });
+    const res = await get();
+    expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    expect(res.headers.get('cache-control')).toBe('max-age=2');
+    const list = await res.json();
+    expect(list).toEqual({
+      lobby: [{ code: a.code, game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false }],
+      pagar: [],
+      antal: {},
+    });
+    expect(JSON.stringify(list)).not.toMatch(/Anna|Bo|token/);
+
+    // Ett nytt öppet bord syns först när sekunden har gått.
+    const c = await createTable(url, { name: 'Cia', game: 'gnav', open: true }, { createSocket });
+    const cia = join(url, c.code, 'Cia', c.token);
+    await waitFor(() => !!cia.client.lobby.value);
+    expect((await (await get()).json()).lobby).toHaveLength(1);
+    clock.advance(1000);
+    expect((await (await get()).json()).lobby).toHaveLength(2);
+
+    const other = await fetch(`${http}/lista`, { headers: { Origin: 'https://example.com' } });
+    expect(other.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('serviceUrl och parseListing', () => {
+    expect(serviceUrl('wss://x.sslip.io/kille', '/lista')).toBe('https://x.sslip.io/kille/lista');
+    expect(serviceUrl('ws://localhost:8787/kille/', '/halsa')).toBe('http://localhost:8787/kille/halsa');
+    expect(parseListing(null)).toBeNull();
+    expect(parseListing({ lobby: 'x', pagar: [] })).toBeNull();
+    expect(
+      parseListing({
+        lobby: [
+          { code: 'ABC123', game: 'gnav', players: 2, max: 10, turnSeconds: 30, customRules: true, extra: 1 },
+          { code: '<script>', game: 'gnav', players: 1, max: 10, turnSeconds: 30 },
+          { code: 'ABC124', game: 'poker', players: 1, max: 10, turnSeconds: 30 },
+        ],
+        pagar: [{ code: 'XYZ789', game: 'hjarter', players: 4, humans: 2 }, { code: 'XYZ780', game: 'hjarter', players: -1, humans: 0 }],
+        antal: { hjarter: 1, poker: 3, gnav: 'många' },
+      }),
+    ).toEqual({
+      lobby: [{ code: 'ABC123', game: 'gnav', players: 2, max: 10, turnSeconds: 30, quick: false, customRules: true }],
+      pagar: [{ code: 'XYZ789', game: 'hjarter', players: 4, humans: 2 }],
+      antal: { hjarter: 1 },
+    });
   });
 });

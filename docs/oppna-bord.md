@@ -199,6 +199,12 @@ Varje steg går att prova för sig och lämnar privata bord och rum orörda.
    - Snapshot version 4 läses och skrivs; version 1–3 blir privata bord.
    - 179 tester (8 nya).
 2. **Listan.** `GET /kille/lista` med cache och origin. Tester i `server/ws.test.ts`.
+   *Byggt.* Svaret räknas om högst en gång per sekund och har `Cache-Control: max-age=2`. Som för
+   `/halsa` får bara tillåtna origins CORS-huvudet; andra får svaret men webbläsaren släpper inte
+   fram det. Typerna (`Listing`) och kontrollen av svaret (`parseListing`) ligger i
+   `src/net/ws.ts`, så att sidan och tjänsten delar dem; rader som inte stämmer hoppas över, så att
+   en nyare server inte bryter en äldre sida. Sidan hämtar listan med `fetchListing()` i
+   `src/ui/server.ts` (används först i steg 5). 181 tester (2 nya).
 3. **Slumpade namn.** `server/names.ts` och namn från servern vid öppna bord. Tester.
 4. **Snabbspel i tjänsten.** `quickPlay`, nedräkning, botar och start i `tick()`, kuvertet
    `snabbspel`, gränser. Ett test där tre klienter trycker på snabbspel och hamnar vid samma bord.

@@ -2,7 +2,7 @@
 import { GAMES, getGame, type GameId } from '../src/games';
 import { newRoomCode } from '../src/net/code';
 import { GameHost, type HostOptions } from '../src/net/host';
-import type { CreateRequest } from '../src/net/ws';
+import type { CreateRequest, ListedGame, ListedLobby, Listing } from '../src/net/ws';
 import type { FileStorage } from './fileStorage';
 
 export interface TablesConfig {
@@ -28,34 +28,6 @@ export interface Table {
 }
 
 export type CloseReason = 'tom' | 'gammal' | 'avslut';
-
-/** Ett öppet bord i lobbyn med lediga platser. */
-export interface ListedLobby {
-  code: string;
-  game: GameId;
-  players: number;
-  max: number;
-  turnSeconds: number;
-  quick: boolean;
-  /** Husreglerna avviker från spelets standard. */
-  customRules: boolean;
-}
-
-/** Ett öppet bord vars parti har börjat. */
-export interface ListedGame {
-  code: string;
-  game: GameId;
-  players: number;
-  /** Människor vid bordet (inte botar). */
-  humans: number;
-}
-
-export interface Listing {
-  lobby: ListedLobby[];
-  pagar: ListedGame[];
-  /** Pågående partier per spel, alla bord (även privata). */
-  antal: Partial<Record<GameId, number>>;
-}
 
 export const LIST_LOBBY_MAX = 20;
 export const LIST_GAMES_MAX = 10;

@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { parseListing, serviceUrl, type Listing } from '../net/ws';
 
 /**
  * Bordstjänstens adress, t.ex. wss://<server>/kille. Sätts vid bygget från
@@ -8,7 +9,18 @@ export const BORD_URL: string | null = ((import.meta.env.VITE_BORD_URL as string
 
 /** Hälsan ligger på samma adress som WebSocket, under /halsa. */
 export function healthUrl(wsUrl: string): string {
-  return `${wsUrl.replace(/^ws/, 'http').replace(/\/$/, '')}/halsa`;
+  return serviceUrl(wsUrl, '/halsa');
+}
+
+/** Öppna bord och pågående partier från servern, eller null om den inte svarar. */
+export async function fetchListing(signal?: AbortSignal): Promise<Listing | null> {
+  if (!BORD_URL) return null;
+  try {
+    const res = await fetch(serviceUrl(BORD_URL, '/lista'), { signal: signal ?? AbortSignal.timeout(3000) });
+    return res.ok ? parseListing(await res.json()) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 'ja': servern svarar och har plats för fler bord. */
