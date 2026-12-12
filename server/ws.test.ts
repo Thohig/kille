@@ -9,7 +9,7 @@ import { createTable, openTable, parseListing, quickPlay, serviceUrl, type Socke
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_LIMITS, startServer, type Limits, type RunningServer } from './app';
+import { DEFAULT_LIMITS, ipKey, startServer, type Limits, type RunningServer } from './app';
 import { FileStorage } from './fileStorage';
 
 const ORIGIN = 'http://test.local';
@@ -240,6 +240,40 @@ describe('bordstjänsten', () => {
     server.tables.close(server.tables.get(a.code)!, 'tom');
     await createTable(url, req, { createSocket });
     expect(server.tables.all().filter((t) => t.host.open)).toHaveLength(2);
+  });
+
+  it('har en gräns för bord per IP; tomma egna bord stängs för att ge plats', async () => {
+    const { url, server } = await start({ limits: { tablesPerIp: 2 } });
+    const req = { name: 'Anna', game: 'gnav' as const };
+    const a = await createTable(url, req, { createSocket });
+    const b = await createTable(url, req, { createSocket });
+    // Ingen sitter vid a eller b, så det äldsta stängs och ett nytt får plats.
+    const c = await createTable(url, req, { createSocket });
+    expect(server.tables.get(a.code)).toBeUndefined();
+    expect(server.tables.size).toBe(2);
+
+    const players = [join(url, b.code, 'Anna', b.token), join(url, c.code, 'Anna', c.token)];
+    await waitFor(() => server.tables.all().every((t) => server.tables.hasPlayers(t)));
+    await expect(createTable(url, req, { createSocket })).rejects.toThrow('Du har redan många bord igång.');
+    await expect(quickPlay(url, 'gnav', { createSocket })).rejects.toThrow('Du har redan många bord igång.');
+    expect(server.tables.size).toBe(2);
+
+    // När en spelare går ger det bordet plats för ett nytt.
+    players[0].client.close();
+    await waitFor(() => server.tables.all().filter((t) => server.tables.hasPlayers(t)).length === 1);
+    await quickPlay(url, 'gnav', { createSocket });
+    expect(server.tables.get(b.code)).toBeUndefined();
+    expect(server.tables.all().filter((t) => t.host.quick)).toHaveLength(1);
+  });
+
+  it('räknar IPv6 per /64', () => {
+    expect(ipKey('1.2.3.4')).toBe('1.2.3.4');
+    expect(ipKey('::ffff:1.2.3.4')).toBe('1.2.3.4');
+    expect(ipKey('2a01:4f8:c17:1234:abcd::1')).toBe('2a01:4f8:c17:1234::/64');
+    expect(ipKey('2a01:4f8:c17:1234:ffff:ffff:ffff:ffff')).toBe('2a01:4f8:c17:1234::/64');
+    expect(ipKey('2a01:4f8::1')).toBe('2a01:4f8:0:0::/64');
+    expect(ipKey('[2A01:04F8:0C17:1234::9]')).toBe('2a01:4f8:c17:1234::/64');
+    expect(ipKey('::1')).toBe('0:0:0:0::/64');
   });
 
   it('gör det dyrt att gissa bordskoder', async () => {

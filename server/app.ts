@@ -5,7 +5,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { GameId } from '../src/games';
 import type { HostMsg } from '../src/net/protocol';
 import { hostLinkFromSocket, parseMessage, type CreateRequest, type ServiceReply, type SocketLike } from '../src/net/ws';
-import { Tables, type CloseReason, type TablesConfig } from './tables';
+import { TOO_MANY_TABLES, Tables, type CloseReason, type TablesConfig } from './tables';
 
 export interface Limits {
   /** Största meddelande i byte. */
@@ -22,6 +22,11 @@ export interface Limits {
   unknownPerMin: number;
   /** Öppna bord samtidigt per IP (bara de som skapats sedan start). */
   openPerIp: number;
+  /**
+   * Bord samtidigt per IP, privata, öppna och snabbbord (bara de som skapats sedan start).
+   * Den som skapat ett snabbbord räknas för det, också när andra sitter där.
+   */
+  tablesPerIp: number;
   /** Snabbspel per IP och timme. */
   quickPerHour: number;
 }
@@ -49,6 +54,7 @@ export const DEFAULT_LIMITS: Limits = {
   createsPerHour: 10,
   unknownPerMin: 20,
   openPerIp: 2,
+  tablesPerIp: 5,
   quickPerHour: 30,
 };
 
@@ -90,15 +96,34 @@ function limiter(max: number, windowMs: number, now: () => number) {
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
-/** Klientens IP. X-Forwarded-For används bara när förbindelsen kommer från Caddy på samma maskin. */
+/**
+ * Klientens IP. X-Forwarded-For används bara när förbindelsen kommer från Caddy på samma maskin.
+ * IPv6 räknas per /64, eftersom en enda maskin ofta har ett helt /64-nät.
+ */
 function clientIp(req: http.IncomingMessage): string {
   const remote = req.socket.remoteAddress ?? 'okänd';
   const forwarded = req.headers['x-forwarded-for'];
   if (LOOPBACK.has(remote) && typeof forwarded === 'string' && forwarded.trim()) {
     const parts = forwarded.split(',');
-    return parts[parts.length - 1].trim();
+    return ipKey(parts[parts.length - 1].trim());
   }
-  return remote;
+  return ipKey(remote);
+}
+
+/**
+ * Nyckeln för gränserna per IP: IPv4 som den är, IPv6 som sina fyra första grupper (/64).
+ * IPv4 i IPv6-form (::ffff:1.2.3.4) blir vanlig IPv4.
+ */
+export function ipKey(ip: string): string {
+  const addr = ip.replace(/^\[|\]$/g, '').replace(/%.*$/, '').toLowerCase();
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(addr);
+  if (mapped) return mapped[1];
+  if (!addr.includes(':')) return addr;
+  const [head, tail] = addr.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/64`;
 }
 
 export function startServer(config: ServerConfig): Promise<RunningServer> {
@@ -114,13 +139,28 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   const unknown = limiter(limits.unknownPerMin, 60_000, now);
   const quick = limiter(limits.quickPerHour, 3_600_000, now);
   const allowed = (origin: string | undefined) => !!origin && config.origins.includes(origin);
-  /** Vem som skapade varje öppet bord, för gränsen openPerIp. */
-  const openBy = new Map<string, string>();
+  /** Vem som skapade varje bord, för gränserna openPerIp och tablesPerIp. */
+  const createdBy = new Map<string, { ip: string; open: boolean }>();
+  const ownedBy = (ip: string) => [...createdBy].filter(([, o]) => o.ip === ip);
+  /**
+   * Får ip skapa ett bord till? Är gränsen nådd stängs först ip:s egna bord där ingen spelare är
+   * ansluten (t.ex. ett parti man just lämnat), så att den som spelar igen inte stoppas av dem.
+   */
+  const roomFor = (ip: string) => {
+    let own = ownedBy(ip).map(([code]) => tables.get(code)!);
+    for (const t of own) {
+      if (own.length < limits.tablesPerIp) break;
+      if (tables.hasPlayers(t)) continue;
+      tables.close(t, 'tom');
+      own = own.filter((o) => o !== t);
+    }
+    return own.length < limits.tablesPerIp;
+  };
   /** Har förbindelsen svarat på senaste pingen? */
   const alive = new WeakMap<WebSocket, boolean>();
 
   tables.onClose((t, reason) => {
-    openBy.delete(t.code);
+    createdBy.delete(t.code);
     const text = CLOSE_TEXT[reason];
     for (const ws of sockets.get(t.code) ?? []) {
       if (text) ws.send(JSON.stringify({ t: 'error', message: text } satisfies HostMsg));
@@ -205,13 +245,17 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           return ws.close(1008);
         }
         const open = msg.open === true;
-        if (open && [...openBy.values()].filter((o) => o === ip).length >= limits.openPerIp) {
+        if (open && ownedBy(ip).filter(([, o]) => o.open).length >= limits.openPerIp) {
           reply({ t: 'fel', message: `Du har redan ${limits.openPerIp} öppna bord. Skapa ett privat bord i stället.` });
+          return ws.close(1000);
+        }
+        if (!roomFor(ip)) {
+          reply({ t: 'fel', message: TOO_MANY_TABLES });
           return ws.close(1000);
         }
         try {
           const { code, token } = tables.create(msg as unknown as CreateRequest);
-          if (open) openBy.set(code, ip);
+          createdBy.set(code, { ip, open });
           log(`${open ? 'öppet ' : ''}bord skapat, ${tables.size} totalt`);
           reply({ t: 'skapat', code, token });
         } catch (e) {
@@ -225,9 +269,12 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           return ws.close(1008);
         }
         try {
-          const before = tables.size;
-          const { code, token } = tables.quickPlay(msg.game as GameId);
-          if (tables.size > before) log(`snabbbord skapat, ${tables.size} totalt`);
+          const { code, token, created } = tables.quickPlay(msg.game as GameId, () => roomFor(ip));
+          if (created) {
+            // Snabbbord räknas inte mot openPerIp, bara mot tablesPerIp.
+            createdBy.set(code, { ip, open: false });
+            log(`snabbbord skapat, ${tables.size} totalt`);
+          }
           reply({ t: 'skapat', code, token });
         } catch (e) {
           reply({ t: 'fel', message: e instanceof Error ? e.message : 'Snabbspelet gick inte att starta.' });

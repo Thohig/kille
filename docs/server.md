@@ -143,12 +143,14 @@ server/
 | Nya bord per IP | 10 per timme | |
 | Okända koder per IP | 20 per minut | Gör det dyrt att gissa koder. |
 | Öppna bord per IP | 2 samtidigt | Se [oppna-bord.md](oppna-bord.md). |
+| Bord per IP | 5 samtidigt | Privata, öppna och snabbbord som IP:n skapat. Är gränsen nådd stängs först IP:ns egna bord där ingen spelare är ansluten; sitter det spelare vid alla blir det `fel`: "Du har redan många bord igång. …". Gör att ett skript behöver omkring 40 adresser för att fylla servern. |
 | Snabbspel per IP | 30 per timme | |
 | Listan | räknas om högst en gång per sekund | `Cache-Control: max-age=2`. |
 
 Origin-kontrollen stoppar andra webbplatser, inte skript utanför en webbläsare som sätter egen
-`Origin`. Gränserna per IP är skyddet mot dem. Bakom Caddy hämtas IP från `X-Forwarded-For`, bara
-om förbindelsen kommer från `127.0.0.1`.
+`Origin`. Gränserna per IP är skyddet mot dem. IPv6 räknas per /64, eftersom en maskin ofta har
+ett helt /64-nät. Bakom Caddy hämtas IP från `X-Forwarded-For`, bara om förbindelsen kommer från
+`127.0.0.1`.
 
 ### Lagring per bord
 

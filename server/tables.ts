@@ -30,6 +30,8 @@ export interface Table {
 
 export type CloseReason = 'tom' | 'gammal' | 'avslut';
 
+export const TOO_MANY_TABLES = 'Du har redan många bord igång. Vänta en stund och försök igen.';
+
 export const LIST_LOBBY_MAX = 20;
 export const LIST_GAMES_MAX = 10;
 
@@ -88,8 +90,9 @@ export class Tables {
   /**
    * Snabbspel: en plats vid det snabbbord för spelet som väntat längst och har en ledig plats,
    * eller vid ett nytt. Snabbbord har standardregler, 30 s per drag och AI som tar över.
+   * canCreate frågas bara när ett nytt bord behövs; svarar den nej kastas TOO_MANY_TABLES.
    */
-  quickPlay(game: GameId): { code: string; token: string } {
+  quickPlay(game: GameId, canCreate: () => boolean = () => true): { code: string; token: string; created: boolean } {
     if (!GAMES.some((g) => g.id === game)) throw new Error('Okänt spel.');
     let table = [...this.tables.values()]
       .filter((t) => {
@@ -97,8 +100,10 @@ export class Tables {
         return h.quick && h.state === null && h.game === game && h.seats.length < h.maxSeats && h.seats.some((s) => s.kind === 'human' && !s.left);
       })
       .sort((a, b) => a.createdAt - b.createdAt)[0];
+    const created = !table;
     if (!table) {
       if (this.tables.size >= this.config.maxTables) throw new Error('Servern är full just nu. Försök igen om en stund.');
+      if (!canCreate()) throw new Error(TOO_MANY_TABLES);
       let code = newRoomCode();
       while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
       const host = new GameHost({ ...this.hostOptions(code), quick: true });
@@ -109,7 +114,7 @@ export class Tables {
     }
     const seat = table.host.addHuman('', false);
     table.lastHumanAt = this.now();
-    return { code: table.code, token: seat.token! };
+    return { code: table.code, token: seat.token!, created };
   }
 
   /**
@@ -193,11 +198,16 @@ export class Tables {
     for (const t of this.tables.values()) t.host.tick();
   }
 
+  /** Sitter någon ansluten människa vid bordet? Botar och åskådare räknas inte. */
+  hasPlayers(t: Table): boolean {
+    return t.host.lobby().seats.some((s) => s.kind === 'human' && s.connected);
+  }
+
   /** Stänger tomma och gamla bord. */
   sweep(): void {
     const now = this.now();
     for (const t of [...this.tables.values()]) {
-      if (t.host.lobby().seats.some((s) => s.kind === 'human' && s.connected)) t.lastHumanAt = now;
+      if (this.hasPlayers(t)) t.lastHumanAt = now;
       if (now - t.createdAt >= this.config.maxAgeMs) this.close(t, 'gammal');
       else if (now - t.lastHumanAt >= this.config.emptyMs) this.close(t, 'tom');
     }
