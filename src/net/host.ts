@@ -1,8 +1,9 @@
 import { PERSONALITIES, PERSONALITY_KEYS, type Personality } from '../bots/bot';
-import { getGame, type AnyGameDef, type BaseView, type GameId } from '../games';
+import { GAMES, getGame, type AnyGameDef, type BaseView, type GameId } from '../games';
 import { Emitter } from './emitter';
 import { createLocalLink } from './local';
-import type { ActionMsg, ClientLink, ClientMsg, ClockInfo, HostLink, HostMsg, HostSettings, LobbyInfo } from './protocol';
+import type { ActionMsg, ClientLink, ClientMsg, ClockInfo, HostCommand, HostLink, HostMsg, HostSettings, LobbyInfo } from './protocol';
+import { sanitizeRules } from './sanitize';
 
 export interface Seat {
   id: string;
@@ -37,6 +38,8 @@ export const TIMEOUTS_BEFORE_TAKEOVER = 2;
 export const AUTO_NEXT_ROUND_MS = 8_000;
 
 export const DEFAULT_SETTINGS: HostSettings = { turnSeconds: 0, takeover: true };
+/** Tillåtna val för tid per drag (sekunder). */
+export const TURN_SECONDS = [0, 15, 30, 60];
 
 const BOT_NAMES = ['Greta', 'Sixten', 'Majken', 'Ture', 'Elvira', 'Harald', 'Signe', 'Valdemar', 'Ingrid', 'Folke'];
 
@@ -55,6 +58,8 @@ export interface HostOptions {
   now?: () => number;
   /** Starta inte den inbyggda klockan (tester anropar tick själva). */
   manualClock?: boolean;
+  /** Alla spelare får gå vidare till nästa runda och spela igen, inte bara värden. */
+  anyoneAdvances?: boolean;
 }
 
 type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
@@ -167,6 +172,7 @@ export class GameHost {
 
   addBot(personality?: Personality): Seat {
     this.assertLobby();
+    if (this.seats.length >= MAX_SEATS) throw new Error('Det finns inga lediga platser.');
     const p = personality ?? PERSONALITY_KEYS[this.seats.filter((s) => s.kind === 'bot').length % PERSONALITY_KEYS.length];
     const used = new Set(this.seats.map((s) => s.name));
     const name = BOT_NAMES.find((n) => !used.has(n)) ?? `Bot ${this.nextSeat}`;
@@ -313,6 +319,9 @@ export class GameHost {
         if (error) link.send({ t: 'error', message: error });
       } else if (msg.t === 'takeBack') {
         this.takeBack(bound);
+      } else if (msg.t === 'cmd') {
+        const error = this.command(bound, msg.cmd);
+        if (error) link.send({ t: 'error', message: error });
       }
     });
 
@@ -338,6 +347,74 @@ export class GameHost {
     }
     this.changedState();
     return null;
+  }
+
+  /**
+   * Ett värdkommando från en klient. Kontrollerar rättigheter och varje fält,
+   * eftersom kommandot kommer över nätverket. Returnerar ett felmeddelande
+   * om kommandot inte får eller kan utföras.
+   */
+  command(seatId: string, cmd: unknown): string | null {
+    const seat = this.seats.find((s) => s.id === seatId);
+    if (!seat || seat.kind !== 'human') return 'Bara värden kan göra det.';
+    if (!isPlainObject(cmd) || typeof cmd.type !== 'string') return 'Okänt kommando.';
+    const c = cmd as HostCommand;
+    const advance = c.type === 'nextRound' || c.type === 'restart';
+    if (!seat.isHost && !(advance && this.opts.anyoneAdvances)) return 'Bara värden kan göra det.';
+    try {
+      switch (c.type) {
+        case 'setGame':
+          if (!GAMES.some((g) => g.id === c.game)) return 'Okänt spel.';
+          this.setGame(c.game);
+          return null;
+        case 'addBot':
+          if (c.personality !== undefined && !PERSONALITY_KEYS.includes(c.personality)) return 'Okänd personlighet.';
+          this.addBot(c.personality);
+          return null;
+        case 'removeSeat':
+          if (typeof c.seat !== 'string') return 'Okänd plats.';
+          this.removeSeat(c.seat);
+          return null;
+        case 'setRules': {
+          const rules = sanitizeRules(this.rules, c.rules);
+          if (!rules) return 'Ogiltiga husregler.';
+          this.setRules(rules);
+          return null;
+        }
+        case 'setSettings': {
+          const s = c.settings as unknown;
+          if (!isPlainObject(s)) return 'Ogiltiga inställningar.';
+          const next: Partial<HostSettings> = {};
+          for (const [key, value] of Object.entries(s)) {
+            if (key === 'turnSeconds' && TURN_SECONDS.includes(value as number)) next.turnSeconds = value as number;
+            else if (key === 'takeover' && typeof value === 'boolean') next.takeover = value;
+            else return 'Ogiltiga inställningar.';
+          }
+          this.setSettings(next);
+          return null;
+        }
+        case 'start':
+          if (this.state) return 'Partiet har redan börjat.';
+          this.start();
+          return null;
+        case 'restart':
+          if (this.phase() !== 'gameOver') return 'Partiet är inte slut.';
+          this.restart();
+          return null;
+        case 'backToLobby':
+          if (!this.state) return null;
+          this.backToLobby();
+          return null;
+        case 'nextRound':
+          if (this.phase() !== 'roundOver') return 'Rundan är inte slut.';
+          this.nextRound();
+          return null;
+        default:
+          return 'Okänt kommando.';
+      }
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Kommandot gick inte att utföra.';
+    }
   }
 
   /** Spelaren tar tillbaka kontrollen från AI:n. */
@@ -534,6 +611,10 @@ export function runBot(link: ClientLink, choose: (view: never) => ActionMsg, del
     unsub();
     link.close();
   };
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function cleanName(name: string): string {

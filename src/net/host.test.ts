@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerView } from '../engine/types';
-import { AUTO_NEXT_ROUND_MS, DISCONNECT_GRACE_MS, GameHost } from './host';
+import { AUTO_NEXT_ROUND_MS, DISCONNECT_GRACE_MS, GameHost, MAX_SEATS } from './host';
 import { createLocalLink } from './local';
-import type { HostMsg } from './protocol';
+import type { HostCommand, HostMsg } from './protocol';
+import { sanitizeRules } from './sanitize';
 import { cardsVisibleIn } from './testHelpers';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -225,5 +226,190 @@ describe('timer och AI-övertagande', () => {
     clock.advance(AUTO_NEXT_ROUND_MS);
     host.tick();
     expect(host.phase()).toBe('playing');
+  });
+});
+
+describe('värdkommandon', () => {
+  function setup(opts: { anyoneAdvances?: boolean } = {}) {
+    const host = new GameHost({ botDelay: 0, manualClock: true, ...opts });
+    const a = host.addHuman('Anna', true);
+    const b = host.addHuman('Bo');
+    const ca = connect(host, a.id);
+    const cb = connect(host, b.id);
+    const cmd = (c: { client: { send: (m: never) => void } }, command: unknown) =>
+      c.client.send({ t: 'cmd', cmd: command } as never);
+    const lastError = (c: { inbox: HostMsg[] }) => {
+      const m = [...c.inbox].reverse().find((x) => x.t === 'error');
+      return m?.t === 'error' ? m.message : null;
+    };
+    return { host, a, b, ca, cb, cmd, lastError };
+  }
+
+  /** Spelar tills rundan eller partiet är slut. */
+  function playUntil(host: GameHost, phase: 'roundOver' | 'gameOver') {
+    for (let i = 0; i < 5000 && host.phase() !== phase; i++) {
+      if (host.phase() === 'roundOver') host.nextRound();
+      else host.act(host.def.current(host.state)!, (host.def.legal(host.state, host.def.current(host.state)!)[0] as { type: string }).type);
+    }
+    expect(host.phase()).toBe(phase);
+  }
+
+  it('värden styr lobbyn och startar partiet över protokollet', async () => {
+    const { host, ca, cmd } = setup();
+    const commands: HostCommand[] = [
+      { type: 'setGame', game: 'krypkille' },
+      { type: 'addBot', personality: 'forsiktig' },
+      { type: 'setRules', rules: { startingLives: 2, mustHead: true } },
+      { type: 'setSettings', settings: { turnSeconds: 30, takeover: false } },
+      { type: 'start' },
+    ];
+    for (const c of commands) cmd(ca, c);
+    await tick();
+    expect(host.game).toBe('krypkille');
+    expect(host.seats.map((s) => s.kind)).toEqual(['human', 'human', 'bot']);
+    expect(host.rules).toMatchObject({ startingLives: 2, mustHead: true });
+    expect(host.settings).toEqual({ turnSeconds: 30, takeover: false });
+    expect(host.phase()).toBe('playing');
+    expect(ca.inbox.some((m) => m.t === 'error')).toBe(false);
+    host.dispose();
+  });
+
+  it('andra spelare får inte ge värdkommandon', async () => {
+    const { host, cb, cmd, lastError } = setup();
+    for (const c of [
+      { type: 'setGame', game: 'gnav' },
+      { type: 'addBot' },
+      { type: 'setSettings', settings: { turnSeconds: 15 } },
+      { type: 'start' },
+    ]) cmd(cb, c);
+    await tick();
+    expect(host.game).toBe('enkortskille');
+    expect(host.seats).toHaveLength(2);
+    expect(host.settings.turnSeconds).toBe(0);
+    expect(host.state).toBeNull();
+    expect(lastError(cb)).toBe('Bara värden kan göra det.');
+    host.dispose();
+  });
+
+  it('avvisar okända och felaktiga värden', () => {
+    const { host, a } = setup();
+    const bad: [unknown, string][] = [
+      [null, 'Okänt kommando.'],
+      [{ type: 'hacka' }, 'Okänt kommando.'],
+      [{ type: 'setGame', game: 'poker' }, 'Okänt spel.'],
+      [{ type: 'addBot', personality: 'elak' }, 'Okänd personlighet.'],
+      [{ type: 'removeSeat', seat: 7 }, 'Okänd plats.'],
+      [{ type: 'setSettings', settings: { turnSeconds: 7 } }, 'Ogiltiga inställningar.'],
+      [{ type: 'setSettings', settings: { takeover: 'ja' } }, 'Ogiltiga inställningar.'],
+      [{ type: 'setSettings', settings: { annat: 1 } }, 'Ogiltiga inställningar.'],
+      [{ type: 'setRules', rules: { okand: 1 } }, 'Ogiltiga husregler.'],
+      [{ type: 'setRules', rules: { startingLives: 'tre' } }, 'Ogiltiga husregler.'],
+      [{ type: 'setRules', rules: { startingLives: 1e9 } }, 'Ogiltiga husregler.'],
+      [{ type: 'setRules', rules: { startingLives: 2.5 } }, 'Ogiltiga husregler.'],
+      [JSON.parse('{"type":"setRules","rules":{"__proto__":{"x":1},"startingLives":2}}'), 'Ogiltiga husregler.'],
+      [{ type: 'setRules', rules: 'allt' }, 'Ogiltiga husregler.'],
+      [{ type: 'nextRound' }, 'Rundan är inte slut.'],
+      [{ type: 'restart' }, 'Partiet är inte slut.'],
+    ];
+    const before = JSON.stringify(host.lobby());
+    for (const [c, message] of bad) expect([c, host.command(a.id, c)]).toEqual([c, message]);
+    expect(JSON.stringify(host.lobby())).toBe(before);
+    host.dispose();
+  });
+
+  it('fel från värden skickas som error i stället för att kastas', async () => {
+    const { host, ca, cmd, lastError } = setup();
+    cmd(ca, { type: 'setGame', game: 'hjarter' });
+    cmd(ca, { type: 'start' });
+    await tick();
+    expect(host.state).toBeNull();
+    expect(lastError(ca)).toMatch(/minst 4 spelare/);
+    host.dispose();
+  });
+
+  it('start tar inte emot en seed från klienten', () => {
+    const { host, a } = setup();
+    expect(host.command(a.id, { type: 'start', seed: 'fusk' })).toBeNull();
+    const other = new GameHost({ botDelay: 0, manualClock: true });
+    other.addHuman('Anna', true);
+    other.addHuman('Bo');
+    other.start('fusk');
+    expect(host.state).not.toEqual(other.state);
+    host.dispose();
+    other.dispose();
+  });
+
+  it('fyller högst alla platser med botar', () => {
+    const { host, a } = setup();
+    while (host.seats.length < MAX_SEATS) expect(host.command(a.id, { type: 'addBot' })).toBeNull();
+    expect(host.command(a.id, { type: 'addBot' })).toBe('Det finns inga lediga platser.');
+    expect(host.seats).toHaveLength(MAX_SEATS);
+    host.dispose();
+  });
+
+  it('åskådare och botar kan inte ge kommandon', async () => {
+    const { host, a, cmd } = setup();
+    host.start(1);
+    const watcher = connect(host);
+    watcher.client.send({ t: 'hello', name: 'Titt' });
+    await tick();
+    cmd(watcher, { type: 'backToLobby' });
+    await tick();
+    expect(host.state).not.toBeNull();
+    host.backToLobby();
+    const bot = host.addBot();
+    expect(host.command(bot.id, { type: 'start' })).toBe('Bara värden kan göra det.');
+    expect(host.command('s99', { type: 'start' })).toBe('Bara värden kan göra det.');
+    expect(host.command(a.id, { type: 'start' })).toBeNull();
+    host.dispose();
+  });
+
+  it('utan anyoneAdvances går bara värden vidare', () => {
+    const { host, a, b } = setup();
+    host.start(2);
+    playUntil(host, 'roundOver');
+    expect(host.command(b.id, { type: 'nextRound' })).toBe('Bara värden kan göra det.');
+    expect(host.command(a.id, { type: 'nextRound' })).toBeNull();
+    host.dispose();
+  });
+
+  it('med anyoneAdvances får alla spelare gå vidare och spela igen, men inte mer', () => {
+    const { host, b } = setup({ anyoneAdvances: true });
+    host.start(2);
+    playUntil(host, 'roundOver');
+    expect(host.command(b.id, { type: 'nextRound' })).toBeNull();
+    expect(host.phase()).toBe('playing');
+    expect(host.command(b.id, { type: 'restart' })).toBe('Partiet är inte slut.');
+    playUntil(host, 'gameOver');
+    expect(host.command(b.id, { type: 'backToLobby' })).toBe('Bara värden kan göra det.');
+    expect(host.command(b.id, { type: 'restart' })).toBeNull();
+    expect(host.phase()).toBe('playing');
+    host.dispose();
+  });
+});
+
+describe('sanitizeRules', () => {
+  const current = { lives: 3, open: false, deck: 'kille', fool: null as string | null, list: ['a'], map: { kille: 'refuse' } };
+
+  it('släpper igenom ändringar med samma form', () => {
+    expect(sanitizeRules(current, { lives: 5, fool: 'narr', list: [], map: { gok: 'stop' } })).toEqual({
+      lives: 5,
+      fool: 'narr',
+      list: [],
+      map: { gok: 'stop' },
+    });
+    expect(sanitizeRules(current, {})).toEqual({});
+  });
+
+  it('avvisar fel form', () => {
+    expect(sanitizeRules(current, { lives: -1 })).toBeNull();
+    expect(sanitizeRules(current, { open: 1 })).toBeNull();
+    expect(sanitizeRules(current, { deck: 'x'.repeat(41) })).toBeNull();
+    expect(sanitizeRules(current, { list: [1] })).toBeNull();
+    expect(sanitizeRules(current, { list: Array(41).fill('a') })).toBeNull();
+    expect(sanitizeRules(current, { map: { gok: { djup: 1 } } })).toBeNull();
+    expect(sanitizeRules(current, { map: [] })).toBeNull();
+    expect(sanitizeRules(current, JSON.parse('{"__proto__": {"lives": 1}}'))).toBeNull();
+    expect(sanitizeRules(current, null)).toBeNull();
   });
 });

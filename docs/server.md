@@ -190,6 +190,13 @@ type HostCommand =
   genom spelets `withDefaults`. Fel som idag kastas (`assertLobby`, för få spelare) fångas och
   skickas som `error`.
 - `start` tar inte emot en seed från klienten. Servern väljer.
+- **Byggt (steg 1).** Husreglerna kontrolleras mot formen på spelets nuvarande regler
+  (`src/net/sanitize.ts`): kända nycklar, samma typ, heltal 0–1000, korta strängar. Vilka
+  strängar som är giltiga (t.ex. `tieRule`) kontrolleras inte, eftersom spelen inte beskriver det.
+  En värd kan alltså bara ställa till det för sitt eget bord. Därför måste tjänsten fånga fel per
+  meddelande i steg 4, så att ett trasigt bord aldrig tar ner processen.
+- **Node 25 och senare har ett eget `localStorage`.** `GameHost` väljer det om ingen `storage`
+  anges. Bordstjänsten måste därför alltid skicka med sin egen lagring.
 
 ### 2. Värdskapet följer platsen och flyttar
 

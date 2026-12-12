@@ -9,11 +9,27 @@ export interface ActionMsg {
   [key: string]: unknown;
 }
 
+/**
+ * Kommandon som bara värden får ge (utom nextRound och restart när värden
+ * tillåter alla spelare att gå vidare). Värden kontrollerar varje fält.
+ */
+export type HostCommand =
+  | { type: 'setGame'; game: GameId }
+  | { type: 'addBot'; personality?: Personality }
+  | { type: 'removeSeat'; seat: string }
+  | { type: 'setRules'; rules: Record<string, unknown> }
+  | { type: 'setSettings'; settings: Partial<HostSettings> }
+  | { type: 'start' }
+  | { type: 'restart' }
+  | { type: 'backToLobby' }
+  | { type: 'nextRound' };
+
 export type ClientMsg =
   | { t: 'hello'; name: string; token?: string }
   | { t: 'act'; action: ActionMsg }
   /** Ta tillbaka kontrollen från AI:n. */
-  | { t: 'takeBack' };
+  | { t: 'takeBack' }
+  | { t: 'cmd'; cmd: HostCommand };
 
 export interface SeatInfo {
   id: string;
