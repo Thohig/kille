@@ -119,6 +119,9 @@ och fritext i namn är det enda någon kan skriva till andra.
 Dagens knappar (Spela mot botar, Samma enhet, Skapa rum, Gå med) finns kvar. Svarar servern inte
 syns inte den nya delen, och resten fungerar som idag.
 
+*Ändrat 2026-12-12:* Snabbspel är nu det enda läget på startsidan, och listan Öppna bord och de
+andra knapparna är borttagna. Se [granssnitt.md](granssnitt.md) och [beslut.md](beslut.md).
+
 **Vid bordet:** nedräkningen i lobbyn för snabbbord, märket "Öppet" i lobbyn, och för snabbbord
 ingen värdpanel (bara Lämna bordet).
 

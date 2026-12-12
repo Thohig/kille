@@ -19,19 +19,19 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 | `#bord=KOD` | Lobby och parti vid ett bord på servern | `Bord.tsx` |
 | `#kortleken` | Korten förklarade | `Deck.tsx` |
 
-**Startsidan** har knapparna Fortsätt pågående parti (om det finns ett), Spela mot botar, Spela på
-samma enhet, Skapa rum, Gå med i rum, Korten förklarade och Välj kortlek.
+**Startsidan** har ett enda läge, **Snabbspel**: en spelväljare (som minns spelet) och knappen
+**Spela**. Därunder finns bara Korten förklarade och Välj kortlek.
 
-När bordstjänsten svarar finns dessutom delen **Spela med andra**
-([`Andra.tsx`](../src/ui/Andra.tsx)) mellan Gå med i rum och Korten förklarade:
+- När servern svarar och har plats ger Spela en plats vid ett snabbbord på servern.
+- Annars (ingen `VITE_BORD_URL`, servern svarar inte eller är full) startar Spela ett parti mot
+  botar i fliken: lika många spelare som vid ett snabbbord, standardregler och 30 s per drag.
+  En rad under knappen säger vilket det blir.
+- När servern svarar visas dessutom ([`Andra.tsx`](../src/ui/Andra.tsx)) hur många partier som
+  pågår i det valda spelet och **Pågår just nu** med knappen **Titta**. Listan hämtas var 5:e
+  sekund medan fliken syns, och delen laddas för sig.
 
-- en spelväljare (som minns spelet) och **Snabbspel**;
-- **Öppna bord** med spel, antal spelare, tid per drag och märkena Snabbspel och Egna regler,
-  och knappen **Sätt dig**;
-- **Pågår just nu** med antal spelare och människor, och knappen **Titta**.
-
-Listan hämtas var 5:e sekund medan fliken syns. Delen laddas för sig och bara när sidan byggs med
-`VITE_BORD_URL`.
+Knapparna Fortsätt pågående parti, Spela mot botar, Spela på samma enhet, Skapa rum och Gå med i
+rum är borttagna, liksom listan Öppna bord. Skärmarna finns kvar bakom sina adresser ovan.
 
 **Rum och bord** delar lobbyn ([`Lobby.tsx`](../src/ui/Lobby.tsx)). Värdens knappar går via
 [`hostControls.ts`](../src/ui/hostControls.ts) som kommandon, och visas för den vars plats är värd

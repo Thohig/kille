@@ -26,19 +26,25 @@ export async function fetchListing(signal?: AbortSignal): Promise<Listing | null
 /** 'ja': servern svarar och har plats för fler bord. */
 export const serverState = signal<'okand' | 'kollar' | 'ja' | 'full' | 'nej'>(BORD_URL ? 'okand' : 'nej');
 let checkedAt = 0;
+let checking: Promise<void> | null = null;
 
-/** Frågar servern om den svarar (högst var 30:e sekund, svar inom 3 s). */
-export async function checkServer(): Promise<void> {
-  if (!BORD_URL || serverState.value === 'kollar' || Date.now() - checkedAt < 30_000) return;
+/** Frågar servern om den svarar (högst var 30:e sekund, svar inom 3 s). Väntar på en pågående fråga. */
+export function checkServer(): Promise<void> {
+  if (checking) return checking;
+  if (!BORD_URL || Date.now() - checkedAt < 30_000) return Promise.resolve();
   serverState.value = 'kollar';
-  try {
-    const res = await fetch(healthUrl(BORD_URL), { signal: AbortSignal.timeout(3000), cache: 'no-store' });
-    const h = (await res.json()) as { ok?: boolean; bord?: number; max?: number };
-    serverState.value = !h.ok ? 'nej' : (h.bord ?? 0) >= (h.max ?? Infinity) ? 'full' : 'ja';
-  } catch {
-    serverState.value = 'nej';
-  }
-  checkedAt = Date.now();
+  checking = (async () => {
+    try {
+      const res = await fetch(healthUrl(BORD_URL), { signal: AbortSignal.timeout(3000), cache: 'no-store' });
+      const h = (await res.json()) as { ok?: boolean; bord?: number; max?: number };
+      serverState.value = !h.ok ? 'nej' : (h.bord ?? 0) >= (h.max ?? Infinity) ? 'full' : 'ja';
+    } catch {
+      serverState.value = 'nej';
+    }
+    checkedAt = Date.now();
+    checking = null;
+  })();
+  return checking;
 }
 
 export const tableTokenKey = (code: string) => `kille.bordtoken.${code}`;

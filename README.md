@@ -1,8 +1,8 @@
 # Kille
 
 Svenska Kille och dess släktingar i webbläsaren: **Enkortskille**, **Gnav**, **Femkortskille**
-och **Krypkille** med killeleken, och **Hjärter** med vanlig kortlek. Spela mot botar, flera på
-samma enhet eller med vänner via en länk. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
+och **Krypkille** med killeleken, och **Hjärter** med vanlig kortlek. Startsidan har ett enda läge,
+**Snabbspel**: ett bord på servern med andra, och ett parti mot botar när servern inte svarar. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
 dessutom köras i en liten bordstjänst på en egen server.
 
 **Spela:** https://thohig.github.io/kille/
@@ -22,19 +22,22 @@ partiet som spelas finns också i spelet bakom knappen **?**.
 
 ## Funktioner
 
-- **Spela mot botar** med tre personligheter: försiktig, slumpartad och beräknande. Botarna ser
+- **Spela mot botar** (`#botar`) och **på samma enhet** (`#samma-enhet`) finns kvar bakom sina
+  adresser men har inga knappar på startsidan. Botarna har tre personligheter: försiktig, slumpartad och beräknande. Botarna ser
   bara det en spelare får se.
-- **Spela på samma enhet** med en "Lämna över till …"-skärm mellan turerna.
+  Samma enhet visar en "Lämna över till …"-skärm mellan turerna.
 - **Bord på servern** via länken `…/#bord=KOD`. Partiet fortsätter även när den som skapade bordet
   stänger fliken: värdskapet går vidare till nästa spelare, och borden överlever att tjänsten
   startas om. Finns när sidan byggs med `VITE_BORD_URL` ([docs/server.md](docs/server.md)).
-- **Spela med andra** på startsidan när servern svarar: **Snabbspel** sätter dig vid ett bord med
-  andra som väntar, och efter 20 sekunder fyller botar de tomma platserna. Där finns också
-  **öppna bord** att sätta sig vid och partier att titta på. Vid öppna bord får alla ett slumpat
+- **Snabbspel** är det enda läget på startsidan. När servern svarar sätter det dig vid ett bord med
+  andra som väntar, och efter 20 sekunder fyller botar de tomma platserna. Under knappen finns
+  partier att titta på. Svarar servern inte, eller är den full, blir det i stället ett parti mot
+  botar i fliken med samma antal spelare, standardregler och 30 sekunder per drag. Vid öppna bord får alla ett slumpat
   namn, och en åskådare kan ta en bots plats när partiet är slut
   ([docs/oppna-bord.md](docs/oppna-bord.md)).
 - **Rum i fliken** via länken `…/#rum=KOD`, med WebRTC direkt mellan webbläsarna. Det är en
-  reserv: Skapa rum gör ett rum bara när servern inte svarar eller är full. Den som tappar
+  reserv: Skapa rum (`#skapa-rum`, ingen knapp på startsidan) gör ett rum bara när servern inte
+  svarar eller är full. Den som tappar
   anslutningen får tillbaka sin plats via samma länk. Värden kan fylla tomma platser med botar, både i rum och på bord.
 - **Tid per drag** (15, 30 eller 60 sekunder) och **AI som tar över** vid inaktivitet i rum och på bord.
 - **Två kortlekar i gravyrstil:** Medeltiden (standard) och Svenskt 1700-tal. Valet gäller bara på
