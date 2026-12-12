@@ -31,7 +31,9 @@ export type ClientMsg =
   | { t: 'takeBack' }
   | { t: 'cmd'; cmd: HostCommand }
   /** Lämna platsen för gott: i lobbyn tas den bort, under partiet spelar AI:n resten. */
-  | { t: 'leave' };
+  | { t: 'leave' }
+  /** En åskådare vid ett öppet bord tar en bots plats när partiet är slut. */
+  | { t: 'takeSeat' };
 
 export interface SeatInfo {
   id: string;

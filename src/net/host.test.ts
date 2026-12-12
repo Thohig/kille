@@ -779,3 +779,88 @@ describe('snabbbord', () => {
   });
 });
 
+describe('botplats mellan partier', () => {
+  function playToEnd(host: GameHost) {
+    for (let i = 0; i < 5000 && host.phase() !== 'gameOver'; i++) {
+      if (host.phase() === 'roundOver') host.nextRound();
+      else host.act(host.def.current(host.state)!, (host.def.legal(host.state, host.def.current(host.state)!)[0] as { type: string }).type);
+    }
+    expect(host.phase()).toBe('gameOver');
+  }
+
+  function setup(open: boolean) {
+    let n = 0;
+    // Botarna väntar länge, så att testet själv spelar partiet.
+    const host = new GameHost({ storage: undefined, botDelay: 60_000, manualClock: true, open, anyoneAdvances: true, nameFor: () => `Slump ${++n}` });
+    host.setGame('enkortskille');
+    host.addHuman('Anna', true);
+    host.addBot();
+    host.addBot();
+    host.start(3);
+    const spectator = connect(host);
+    spectator.client.send({ t: 'hello', name: 'Cilla' });
+    const lastError = () => [...spectator.inbox].reverse().find((m) => m.t === 'error');
+    return { host, spectator, lastError };
+  }
+
+  it('en åskådare tar en bots plats när partiet är slut och spelar i nästa', async () => {
+    const { host, spectator, lastError } = setup(true);
+    await tick();
+    expect(spectator.inbox.find((m) => m.t === 'welcome')).toMatchObject({ seat: null });
+
+    spectator.client.send({ t: 'takeSeat' });
+    await tick();
+    expect(lastError()).toMatchObject({ message: 'Vänta tills partiet är slut.' });
+
+    playToEnd(host);
+    const bot = host.seats.find((s) => s.kind === 'bot')!;
+    spectator.client.send({ t: 'takeSeat' });
+    await tick();
+    const welcome = [...spectator.inbox].reverse().find((m) => m.t === 'welcome');
+    expect(welcome).toMatchObject({ seat: bot.id });
+    expect(welcome?.t === 'welcome' && welcome.token).toBeTruthy();
+    const seat = host.seats.find((s) => s.id === bot.id)!;
+    expect(seat).toMatchObject({ kind: 'human', name: 'Slump 2', ai: false });
+    expect(seat.personality).toBeUndefined();
+    expect(host.seats.filter((s) => s.kind === 'bot')).toHaveLength(1);
+
+    // Nästa parti: platsen är en människa som spelar själv.
+    spectator.client.send({ t: 'cmd', cmd: { type: 'restart' } });
+    await tick();
+    expect(host.phase()).toBe('playing');
+    expect(host.seats.find((s) => s.id === bot.id)).toMatchObject({ kind: 'human', ai: false });
+    expect(spectator.lastView()?.you).toBe(bot.id);
+    host.dispose();
+  });
+
+  it('platsen efter någon som lämnat kan också tas', async () => {
+    const { host, spectator } = setup(true);
+    playToEnd(host);
+    // Som om botarnas platser hade varit människor som lämnade under partiet.
+    for (const s of host.seats.slice(1)) Object.assign(s, { kind: 'human', left: true, ai: true });
+    spectator.client.send({ t: 'takeSeat' });
+    await tick();
+    expect(host.seats[1]).toMatchObject({ kind: 'human', ai: false, name: 'Slump 2' });
+    expect(host.seats[1]).not.toHaveProperty('left');
+    expect(host.seats[2]).toMatchObject({ left: true });
+    host.dispose();
+  });
+
+  it('inte vid privata bord, och inte när ingen plats finns', async () => {
+    const priv = setup(false);
+    playToEnd(priv.host);
+    priv.spectator.client.send({ t: 'takeSeat' });
+    await tick();
+    expect(priv.lastError()).toMatchObject({ message: 'Bara vid öppna bord.' });
+    priv.host.dispose();
+
+    const full = setup(true);
+    playToEnd(full.host);
+    for (const s of full.host.seats) s.kind = 'human';
+    full.spectator.client.send({ t: 'takeSeat' });
+    await tick();
+    expect(full.lastError()).toMatchObject({ message: 'Det finns ingen ledig plats.' });
+    full.host.dispose();
+  });
+});
+

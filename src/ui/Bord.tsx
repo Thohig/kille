@@ -134,6 +134,9 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
 
   const extras: Extras = { clock: client.clock.value, seats: lobby?.seats ?? null, lastAuto: client.lastAuto.value, onTakeBack: () => client.takeBack() };
 
+  // Vid öppna bord kan en åskådare ta en bots plats när partiet är slut.
+  const canTakeSeat = !you && !!lobby?.open && view?.phase === 'gameOver' && lobby.seats.some((s) => s.kind === 'bot' || s.left);
+
   if (view && lobby?.started) {
     return (
       <GameTable
@@ -150,6 +153,9 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
             {banner}
             {view.phase === 'gameOver' && isHost && (
               <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>Tillbaka till lobbyn</button>
+            )}
+            {canTakeSeat && (
+              <button class="btn btn-primar" onClick={() => client.takeSeat()}>Ta en bots plats i nästa parti</button>
             )}
             {you && (
               <button class="btn btn-diskret" onClick={leaveTable}>Lämna bordet</button>

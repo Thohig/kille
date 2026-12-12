@@ -347,6 +347,7 @@ export class GameHost {
   attach(link: HostLink, seatId?: string): void {
     let bound: string | null = null;
     let spectator = false;
+    let helloName = '';
 
     const bind = (id: string) => {
       bound = id;
@@ -361,6 +362,7 @@ export class GameHost {
     link.onMessage((msg: ClientMsg) => {
       if (msg.t === 'hello') {
         if (bound || spectator) return;
+        helloName = msg.name;
         const known = msg.token ? this.seats.find((s) => s.token === msg.token) : undefined;
         // Samma token från en annan flik medan platsen är ansluten räknas som ny spelare.
         if (known && known.kind === 'human' && !this.isConnected(known.id)) {
@@ -378,6 +380,14 @@ export class GameHost {
           });
           if (this.state) link.send({ t: 'view', view: this.def.view(this.state, SPECTATOR), seq: this.seq });
         }
+        return;
+      }
+      if (msg.t === 'takeSeat' && spectator) {
+        const result = this.takeSeat(helloName);
+        if (typeof result === 'string') return link.send({ t: 'error', message: result });
+        spectator = false;
+        this.spectators.delete(link);
+        bind(result.id);
         return;
       }
       if (!bound) return;
@@ -516,6 +526,34 @@ export class GameHost {
     }
     this.changedState();
     return null;
+  }
+
+  /**
+   * En åskådare tar en bots plats (eller platsen efter någon som lämnat) vid ett öppet bord
+   * när partiet är slut. Platsen blir en människa och spelar från nästa parti. Returnerar
+   * platsen, eller ett felmeddelande.
+   */
+  takeSeat(name: string): Seat | string {
+    if (!this.open) return 'Bara vid öppna bord.';
+    if (this.state !== null && this.phase() !== 'gameOver') return 'Vänta tills partiet är slut.';
+    const seat = this.seats.find((s) => s.kind === 'bot') ?? this.seats.find((s) => s.kind === 'human' && s.left);
+    if (!seat) return 'Det finns ingen ledig plats.';
+    if (seat.kind === 'bot') {
+      this.botStops.get(seat.id)?.();
+      this.botStops.delete(seat.id);
+      for (const link of this.links.get(seat.id) ?? []) link.close();
+      this.links.delete(seat.id);
+    }
+    const taken = new Set(this.seats.filter((s) => s !== seat).map((s) => s.name));
+    seat.kind = 'human';
+    seat.name = this.opts.nameFor ? this.opts.nameFor(taken) : cleanName(name);
+    seat.token = randomToken();
+    delete seat.personality;
+    delete seat.left;
+    seat.ai = false;
+    seat.timeouts = 0;
+    this.changedState();
+    return seat;
   }
 
   /** Spelaren tar tillbaka kontrollen från AI:n. */

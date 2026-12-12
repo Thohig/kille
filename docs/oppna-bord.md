@@ -248,6 +248,17 @@ Varje steg går att prova för sig och lämnar privata bord och rum orörda.
    - Ett gammalt test (helt parti med två människor) kunde slå fel om Bos välkomstmeddelande kom
      efter lobbyn; det väntar nu på båda.
 6. **Botplats mellan partier.** En åskådare vid ett öppet bord tar en botplats vid "Spela igen".
+   *Byggt.* Ett nytt klientmeddelande `takeSeat` och `GameHost.takeSeat()`:
+   - Gäller bara öppna bord (också snabbbord), och bara när partiet är slut.
+   - Åskådaren får den första botens plats, eller annars platsen efter någon som lämnat. Platsen
+     blir en människa med ett nytt slumpat namn och en ny token, och boten stoppas.
+   - Platsen spelar från nästa parti (Spela igen), som alla vid bordet får starta. I det avslutade
+     partiets slutvy står det gamla namnet kvar tills dess.
+   - Bordsvyn visar knappen "Ta en bots plats i nästa parti" för åskådare när det finns en sådan plats.
+   - 201 tester (3 nya). Provat i webbläsaren: ett öppet bord i Enkortskille med en bot där värden
+     lämnade och AI:n spelade klart. En åskådare tog botens plats, tryckte på Spela igen och
+     spelade nästa parti som "Lugna Ekorren". Eftersom den förra värden hade lämnat blev
+     åskådaren också värd.
 7. **Dagens parti** byggs senare, som en egen uppgift (beslut 7).
 8. **Dokumentation och utläggning.** `natverk.md`, `granssnitt.md`, README. Utläggningen sker av sig
    själv vid push till `main`; ingen ändring på servern behövs.

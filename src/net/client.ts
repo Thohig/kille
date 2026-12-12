@@ -72,6 +72,11 @@ export class GameClient<V = unknown> {
     this.link.send({ t: 'leave' });
   }
 
+  /** Ta en bots plats (åskådare vid öppna bord, när partiet är slut). */
+  takeSeat(): void {
+    this.link.send({ t: 'takeSeat' });
+  }
+
   /** Värdkommando. Värden avvisar det om platsen inte får ge det. */
   command(cmd: HostCommand): void {
     this.link.send({ t: 'cmd', cmd });
