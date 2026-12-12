@@ -324,6 +324,18 @@ describe('listan över öppna bord', () => {
     expect(other.headers.get('access-control-allow-origin')).toBeNull();
   });
 
+  it('vid öppna bord får alla ett slumpat namn i stället för sitt eget', async () => {
+    const { url } = await start();
+    const t = await createTable(url, { name: 'Anna Andersson', game: 'gnav', open: true }, { createSocket });
+    const anna = join(url, t.code, 'Anna Andersson', t.token);
+    const bo = join(url, t.code, 'Bo med fult namn');
+    await waitFor(() => (bo.client.lobby.value?.seats.length ?? 0) === 2 && (anna.client.lobby.value?.seats.length ?? 0) === 2);
+    const names = bo.client.lobby.value!.seats.map((s) => s.name);
+    expect(names.join()).not.toMatch(/Anna Andersson|Bo med fult namn/);
+    expect(new Set(names).size).toBe(2);
+    expect(anna.client.lobby.value!.open).toBe(true);
+  });
+
   it('serviceUrl och parseListing', () => {
     expect(serviceUrl('wss://x.sslip.io/kille', '/lista')).toBe('https://x.sslip.io/kille/lista');
     expect(serviceUrl('ws://localhost:8787/kille/', '/halsa')).toBe('http://localhost:8787/kille/halsa');

@@ -170,3 +170,15 @@ describe('öppna bord i Tables', () => {
   });
 });
 
+describe('namn i Tables', () => {
+  it('öppna bord behöver inget namn och ger ett slumpat; privata kräver namn', () => {
+    const { tables } = setup();
+    const { code } = tables.create({ name: '', game: 'gnav', open: true });
+    expect(tables.get(code)!.host.seats[0].name).toMatch(/^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u);
+    const other = tables.create({ name: 'Anna', game: 'gnav', open: true });
+    expect(tables.get(other.code)!.host.seats[0].name).not.toBe('Anna');
+    expect(() => tables.create({ name: '', game: 'gnav' })).toThrow('Skriv ditt namn.');
+    tables.dispose();
+  });
+});
+

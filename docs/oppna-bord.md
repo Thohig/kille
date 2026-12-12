@@ -206,6 +206,11 @@ Varje steg går att prova för sig och lämnar privata bord och rum orörda.
    en nyare server inte bryter en äldre sida. Sidan hämtar listan med `fetchListing()` i
    `src/ui/server.ts` (används först i steg 5). 181 tester (2 nya).
 3. **Slumpade namn.** `server/names.ts` och namn från servern vid öppna bord. Tester.
+   *Byggt.* 25 adjektiv och 30 djur i bestämd form ("Glada Ekorren", "Sluga Uttern"), 750
+   kombinationer, alla högst 20 tecken. `GameHost` får `nameFor` och använder det bara vid öppna
+   bord; namnet i `hello` och i `skapa` används då inte, och ett öppet bord kan skapas utan namn.
+   Ingen vid samma bord får samma namn. Den som återansluter med sin token behåller sitt namn.
+   Spelaren ser sitt namn i lobbyn som vanligt; protokollet behövde inte ändras. 189 tester (8 nya).
 4. **Snabbspel i tjänsten.** `quickPlay`, nedräkning, botar och start i `tick()`, kuvertet
    `snabbspel`, gränser. Ett test där tre klienter trycker på snabbspel och hamnar vid samma bord.
 5. **Gränssnittet.** Startsidans del Spela med andra, valet Öppet, nedräkning och märken. Provas i

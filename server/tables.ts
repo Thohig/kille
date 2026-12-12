@@ -4,6 +4,7 @@ import { newRoomCode } from '../src/net/code';
 import { GameHost, type HostOptions } from '../src/net/host';
 import type { CreateRequest, ListedGame, ListedLobby, Listing } from '../src/net/ws';
 import type { FileStorage } from './fileStorage';
+import { randomName } from './names';
 
 export interface TablesConfig {
   /** Högst så här många bord samtidigt. */
@@ -60,14 +61,16 @@ export class Tables {
   /** Skapar ett bord med den som frågar som värd. Kastar med en svensk text vid fel. */
   create(req: CreateRequest): { code: string; token: string } {
     if (this.tables.size >= this.config.maxTables) throw new Error('Servern är full just nu. Skapa ett rum i fliken i stället.');
-    if (typeof req.name !== 'string' || !req.name.trim()) throw new Error('Skriv ditt namn.');
+    const open = req.open === true;
+    // Vid öppna bord ger tjänsten ett namn, så där behövs inget.
+    if (!open && (typeof req.name !== 'string' || !req.name.trim())) throw new Error('Skriv ditt namn.');
     if (!GAMES.some((g) => g.id === req.game)) throw new Error('Okänt spel.');
 
     let code = newRoomCode();
     while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
-    const host = new GameHost({ ...this.hostOptions(code), open: req.open === true });
+    const host = new GameHost({ ...this.hostOptions(code), open });
     host.setGame(req.game);
-    const seat = host.addHuman(req.name, true);
+    const seat = host.addHuman(typeof req.name === 'string' ? req.name : '', true);
     // Samma kontroller som för värdkommandon över nätverket.
     const errors = [
       req.rules === undefined ? null : host.command(seat.id, { type: 'setRules', rules: req.rules }),
@@ -113,6 +116,7 @@ export class Tables {
       botDelay: this.config.botDelay,
       now: this.now,
       storageKey: code,
+      nameFor: (taken) => randomName(taken),
       // Aldrig Nodes eget localStorage: fil per bord, eller ingen lagring alls.
       storage: this.config.storage,
     };

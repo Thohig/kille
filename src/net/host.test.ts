@@ -684,3 +684,26 @@ describe('öppna bord', () => {
   });
 });
 
+describe('namn vid öppna bord', () => {
+  it('vid öppna bord ger värden namnet; spelarens eget namn används inte', async () => {
+    let n = 0;
+    const nameFor = (taken: ReadonlySet<string>) => {
+      expect(taken.size).toBe(n);
+      return `Namn ${++n}`;
+    };
+    const open = new GameHost({ storage: undefined, botDelay: 0, manualClock: true, open: true, nameFor });
+    open.addHuman('Anna', true);
+    const late = connect(open);
+    late.client.send({ t: 'hello', name: 'Fult namn' });
+    await tick();
+    expect(open.seats.map((s) => s.name)).toEqual(['Namn 1', 'Namn 2']);
+    open.dispose();
+  });
+
+  it('privata bord och rum behåller namnet spelaren skrev', () => {
+    const host = new GameHost({ storage: undefined, manualClock: true, nameFor: () => 'Slump' });
+    expect(host.addHuman('Anna', true).name).toBe('Anna');
+    host.dispose();
+  });
+});
+

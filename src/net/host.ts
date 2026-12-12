@@ -81,6 +81,11 @@ export interface HostOptions {
   open?: boolean;
   /** Snabbbord (bara på servern). Sparas och återställs. */
   quick?: boolean;
+  /**
+   * Ger namn åt nya människor vid öppna bord, så att ingen kan skriva fritext till främlingar.
+   * Får namnen som redan finns vid bordet. Namnet spelaren skickar används då inte.
+   */
+  nameFor?: (taken: ReadonlySet<string>) => string;
 }
 
 type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
@@ -214,7 +219,8 @@ export class GameHost {
 
   addHuman(name: string, isHost = false): Seat {
     this.assertLobby();
-    const seat: Seat = { id: `s${this.nextSeat++}`, name: cleanName(name), kind: 'human', token: randomToken(), isHost };
+    const given = this.open && this.opts.nameFor ? this.opts.nameFor(new Set(this.seats.map((s) => s.name))) : null;
+    const seat: Seat = { id: `s${this.nextSeat++}`, name: given ?? cleanName(name), kind: 'human', token: randomToken(), isHost };
     this.seats.push(seat);
     this.broadcast();
     return seat;
