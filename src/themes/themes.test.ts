@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDeck, createFrenchDeck, GNAV_KINDS, KINDS, kindOf } from '../engine/cards';
+import { createDeck, createFrenchDeck, GNAV_KINDS, isKnownKind, KINDS, kindOf } from '../engine/cards';
 import { SUIT_COLORS } from './french';
 import { contrast } from './contrast';
 import { AVAILABLE_THEMES, cardFaceHtml, DEFAULT_THEME, getTheme, PARKED_THEMES, THEMES } from './index';
@@ -74,6 +74,24 @@ describe('kortlekar', () => {
     expect(Object.keys(files).length).toBeGreaterThan(5);
     for (const [file, src] of Object.entries(files)) {
       expect(src, file).not.toMatch(/from ['"][^'"]*themes/);
+    }
+  });
+});
+
+describe('kort från en värd man inte kan lita på', () => {
+  it('känner igen lekarnas sorter och inget annat', () => {
+    for (const card of [...createDeck(), ...createFrenchDeck()]) expect(isKnownKind(kindOf(card))).toBe(true);
+    for (const k of ['<img src=x onerror=alert(1)>', 'hj-1', 'hj-15', 'kille ', '', 'constructor', 7, null, {}]) {
+      expect(isKnownKind(k), String(k)).toBe(false);
+    }
+  });
+
+  it('ritar en okänd sort som baksida, så att den aldrig blir HTML', () => {
+    const evil = '<img src=x onerror=alert(1)>' as never;
+    for (const theme of THEMES) {
+      const html = cardFaceHtml(theme, evil);
+      expect(html).toBe(theme.renderBack());
+      expect(html).not.toContain('onerror');
     }
   });
 });

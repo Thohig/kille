@@ -1,4 +1,4 @@
-import type { CardKind } from '../engine/cards';
+import { isKnownKind } from '../engine/cards';
 import { cardFaceHtml, getTheme, kindName, type ThemeId } from '../themes';
 
 // Förstoring av ett kort när muspekaren vilar på det. Bara på enheter med mus
@@ -20,8 +20,9 @@ function hide(): void {
 }
 
 function show(card: HTMLElement): void {
-  const kind = card.dataset.kind as CardKind | undefined;
-  if (!kind) return;
+  const kind = card.dataset.kind;
+  // Sorten byggs in i HTML:en nedan, så bara kända sorter.
+  if (!isKnownKind(kind)) return;
   const rect = card.getBoundingClientRect();
   // Redan stort nog: ingen förstoring.
   if (rect.width >= ZOOM_WIDTH * 0.85) return;

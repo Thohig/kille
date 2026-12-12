@@ -1,5 +1,5 @@
 import type { Card as CardT, CardKind } from '../engine/cards';
-import { kindOf } from '../engine/cards';
+import { isKnownKind, kindOf } from '../engine/cards';
 import { cardFaceHtml, getTheme, kindName, type ThemeId } from '../themes';
 import { activeTheme } from './themeStore';
 import { t } from '../i18n';
@@ -20,7 +20,8 @@ interface Props {
 export function Card({ card, kind, faceDown, size = 'md', theme, class: cls = '', label }: Props) {
   const th = getTheme(theme ?? activeTheme.value);
   const k = kind ?? (card ? kindOf(card) : undefined);
-  const hidden = faceDown || !k;
+  // En okänd sort, t.ex. från en värd som ändrat sin klient, visas som baksida.
+  const hidden = faceDown || !k || !isKnownKind(k);
   const html = hidden ? th.renderBack() : cardFaceHtml(th, k!);
   return (
     <div

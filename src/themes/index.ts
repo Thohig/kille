@@ -1,4 +1,4 @@
-import { isFrenchKind, kindName as engineKindName, type CardKind } from '../engine/cards';
+import { isFrenchKind, isKnownKind, kindName as engineKindName, type CardKind } from '../engine/cards';
 import { frenchArt, frenchCorner } from './french';
 import { deco } from './deco';
 import { gravyr1700, gravyrMedeltid } from './gravyr';
@@ -68,6 +68,8 @@ export function kindName(kind: CardKind): string {
 
 /** Hela kortets framsida som HTML. Används av kortkomponenten och testerna. */
 export function cardFaceHtml(theme: Theme, kind: CardKind): string {
+  // Sorten byggs in i HTML:en. En okänd sort (t.ex. från en värd som ändrat sin klient) visas som baksida.
+  if (!isKnownKind(kind)) return theme.renderBack();
   if (isFrenchKind(kind)) {
     return (
       frenchCorner(theme.id, kind) +

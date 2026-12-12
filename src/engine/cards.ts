@@ -118,6 +118,16 @@ export function kindOf(card: Card): CardKind {
   return card.kind;
 }
 
+/**
+ * Finns sorten i någon lek? Vyer från en annan webbläsare (rum i fliken) kan innehålla vad som
+ * helst, och korten ritas som HTML, så bara kända sorter får ritas.
+ */
+export function isKnownKind(kind: unknown): kind is CardKind {
+  if (typeof kind !== 'string') return false;
+  if (NAMES.has(kind)) return true;
+  return isFrenchKind(kind) && valueOf(kind) >= 2 && valueOf(kind) <= 14;
+}
+
 export function kindName(kind: CardKind): string {
   if (isFrenchKind(kind)) return frenchName(kind);
   return NAMES.get(kind)?.name ?? kind;

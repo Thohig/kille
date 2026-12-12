@@ -148,4 +148,7 @@ Hela förslaget och besluten finns i [oppna-bord.md](oppna-bord.md).
 - I ett rum är värdens flik betrodd: den håller hela statet och kan se allas kort i
   utvecklarverktygen. På ett bord håller tjänsten statet, och ingen spelare ser mer än sin egen
   vy. Mer om token, gränser och delad origin i [server.md](server.md#säkerhet).
+- Värdens flik är betrodd när det gäller spelet, men inte när det gäller sidan: det den skickar
+  får aldrig bli HTML. Korten ritas som HTML, så bara kända sorter (`isKnownKind`) ritas; en okänd
+  sort visas som baksida. Allt annat från värden (namn, meddelanden) visas som text.
 - Ett spel om pengar mellan främlingar skulle kräva en annan modell.
