@@ -517,6 +517,6 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
    `/kille/halsa`, och `wss` ger `bord-saknas` med rätt origin och 403 med fel. Den lokala privata
    nyckeln är raderad; den finns bara som hemlighet i GitHub.
 
-Inför nivå 4 håller `Tables` redan reda på alla bord. Öppna bord blir en flagga per bord och en
+Förslaget för nivå 4 finns i [oppna-bord.md](oppna-bord.md). Inför nivå 4 håller `Tables` redan reda på alla bord. Öppna bord blir en flagga per bord och en
 lista över bord med lediga platser. Snabbspel blir ett nytt kuvertmeddelande (`{ t: 'snabbspel',
 game }`) som väljer eller skapar ett bord. Inget i stegen ovan behöver göras om för det.

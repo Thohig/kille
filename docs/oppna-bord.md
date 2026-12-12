@@ -1,0 +1,198 @@
+# Öppna bord och snabbspel (förslag)
+
+Status: **förslag, inget är byggt.** Skrivet 2026-12-12. Besluten togs samma dag (se
+[Beslut](#beslut)): ägaren valde alla rekommenderade alternativ.
+
+Nivå 4 gör det möjligt att spela med folk man inte känner. Nivå 3 (bord på servern, se
+[server.md](server.md)) är klar, och allt här bygger på den: samma bordstjänst, samma `GameHost`,
+samma protokoll. Rum i fliken och privata bord fungerar som idag.
+
+Målet: **en främling ska kunna börja spela inom 20 sekunder**, och den som vill spela med andra
+ska hitta ett bord utan att ha fått en länk.
+
+## Det som finns och det som saknas
+
+| Finns redan (nivå 3) | Saknas |
+|---|---|
+| `Tables` håller alla bord i en process och vet om de har börjat | Ett sätt att markera ett bord som öppet och lista det |
+| Åskådare: den som kommer under ett parti tittar | En lista över partier att titta på |
+| Botar som fyller tomma platser, AI som tar över för den som går | Snabbspel som väljer eller skapar ett bord och startar själv |
+| Värdskap som flyttar när värden går | Platsgräns per spel i lobbyn (idag 10 för alla, även Hjärter) |
+| Gränser per IP, origin-kontroll, filer per bord | Slumpade namn, gränser för öppna bord |
+
+## Översikt
+
+```
+Startsidan ──GET /kille/lista──────────────▶ bordstjänsten: öppna bord + pågående partier
+   │
+   ├─ Snabbspel ─ws { t:'snabbspel', game }─▶ väljer ett öppet snabbbord i lobbyn, eller skapar ett
+   │                                          ◀── { t:'skapat', code, token } → #bord=KOD
+   ├─ Öppna bord → klick → #bord=KOD (som idag)
+   └─ Titta på   → klick → #bord=KOD (blir åskådare, som idag)
+
+Skapa rum → "På servern" → ny kryssruta "Öppet bord" → { t:'skapa', …, open: true }
+```
+
+Inget nytt i själva spelet: ett öppet bord är ett vanligt bord med en flagga.
+
+## Öppna bord
+
+- **Skapa rum, På servern** får valet **Privat** (bara länken, som idag) eller **Öppet** (syns i
+  listan). Rum i fliken kan inte vara öppna: värdens flik håller partiet, och det tar slut när
+  värden går.
+- **Listan** visar öppna bord **i lobbyn med lediga platser**: spel, platser (till exempel 2/4),
+  tid per drag och om husreglerna avviker från standard. Ett klick öppnar `#bord=KOD` och man får
+  en plats som vanligt.
+- **Platsgräns per spel.** Ett öppet bord tar emot högst spelets `maxPlayers` (Hjärter 4,
+  Krypkille 7 …), inte 10. Kommer man när det är fullt blir man åskådare. Gränsen blir ett nytt
+  alternativ i `GameHost` (`seatLimit: 'game'`); privata bord och rum behåller 10 som idag.
+- **Värden** av ett öppet bord kan göra allt som idag, också ta bort en spelare i lobbyn. Byter
+  värden spel ändras platsgränsen; platser över gränsen tas inte bort, men bordet listas inte
+  förrän det finns en ledig plats.
+- **Ett bord slutar listas** när partiet startar, när det är fullt eller när det stängs. Det
+  listas igen efter "Tillbaka till lobbyn" om det finns lediga platser.
+
+## Titta på
+
+- Listan **Pågår just nu** visar öppna bord vars parti har börjat: spel, runda och antal spelare.
+- Ett klick öppnar `#bord=KOD` och man blir åskådare, precis som idag. Åskådarvyn visar aldrig
+  dolda kort.
+- Privata bord syns aldrig, varken i lobbyn eller under partiet.
+
+## Snabbspel
+
+1. Spelaren väljer spel och trycker **Snabbspel**. Sidan skickar `{ t: 'snabbspel', game }` i
+   kuvertet (ny `ServiceRequest`).
+2. Bordstjänsten letar efter ett **snabbbord** för samma spel som står i lobbyn och har en ledig
+   plats, och väljer det som väntat längst. Finns inget skapas ett. Svaret är `skapat` med kod
+   och token, som när man skapar ett bord, och sidan går till `#bord=KOD`.
+3. **Nedräkning.** När första människan sätter sig startar en klocka på 20 sekunder, som alla vid
+   bordet ser ("Partiet börjar om 14 s"). Varje ny människa förlänger den inte. Blir bordet fullt
+   med människor startar partiet direkt.
+4. **Start.** När tiden är ute fylls tomma platser med botar upp till spelets **snabbspelsstorlek**
+   och partiet startar. Förslag: Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4.
+5. **Den som kommer senare** blir åskådare. Snabbspel väljer aldrig ett bord som har börjat.
+   Mellan partier ("Spela igen") kan en åskådare ta en botplats (se [besluten](#beslut), steg 6).
+
+**Snabbbordens regler** är fasta: standardhusregler, 30 sekunder per drag och AI som tar över. Det
+finns ingen värd som kan ändra dem, så ingen kan dra iväg med ett bord som andra valt utifrån
+listan. Snabbborden är öppna och syns i listan under **Titta på** när de har börjat.
+
+Nedräkningen och starten sköts av `Tables.tick()`, som redan kör var 500:e millisekund. `GameHost`
+får en ny lobbyuppgift, `startsInMs`, så att klienterna kan visa nedräkningen.
+
+## Namn vid öppna bord
+
+Idag skriver var och en sitt namn, och det skickas i `hello`. Vid öppna bord träffar man främlingar,
+och fritext i namn är det enda någon kan skriva till andra.
+
+- **Förslag:** vid öppna bord och snabbspel **ger bordstjänsten ett slumpat namn** i stil med
+  "Glada Ekorren" eller "Tyste Räven" (svenska adjektiv och djur, några hundra kombinationer).
+  Namnet i `hello` används inte. Inget att moderera, och inga personuppgifter i listan.
+- Namnet gäller vid det bordet. Spelarens eget namn sparas som förut och används i privata bord
+  och rum.
+- Botarna har redan egna namn (Greta, …) och märks Bot, så de går inte att förväxla.
+
+## Dagens parti och mest spelat
+
+- **Mest spelat just nu** kommer gratis ur listan: antal bord som pågår per spel, ovanför
+  knapparna för snabbspel.
+- **Dagens parti** (till exempel "lägsta poäng i Hjärter idag: Glada Ekorren, 12 poäng") kräver
+  att varje spel säger vad ett bra resultat är, en fil med dagens bästa per spel och en
+  midnattsgräns (svensk tid). Bara partier vid öppna bord med minst två människor räknas.
+  Resultaten räknas av bordstjänsten, så de går inte att fuska med.
+- Förslag: bygg **mest spelat** nu och **dagens parti** som ett eget, sista steg, eftersom det är
+  det enda som kräver något nytt av varje spel.
+
+## Gränssnittet
+
+**Startsidan** får en ny del, **Spela med andra**, som bara visas när servern svarar:
+
+- **Snabbspel**: en knapp och en spelväljare som minns senaste spelet. Under knappen
+  "3 bord pågår i Gnav just nu".
+- **Öppna bord**: listan med lediga platser, högst 20 rader, uppdateras var 5:e sekund medan
+  startsidan är öppen.
+- **Pågår just nu**: partier att titta på, högst 10 rader.
+
+Dagens knappar (Spela mot botar, Samma enhet, Skapa rum, Gå med) finns kvar. Svarar servern inte
+syns inte den nya delen, och resten fungerar som idag.
+
+**Vid bordet:** nedräkningen i lobbyn för snabbbord, märket "Öppet" i lobbyn, och för snabbbord
+ingen värdpanel (bara Lämna bordet).
+
+## Listan
+
+`GET /kille/lista` (samma origin-kontroll och CORS som `/halsa`):
+
+```json
+{
+  "lobby": [{ "code": "K7PQ2M", "game": "gnav", "players": 2, "max": 10, "turnSeconds": 30, "quick": false, "customRules": true }],
+  "pagar": [{ "code": "X2H2TH", "game": "hjarter", "round": 3, "players": 4 }],
+  "antal": { "gnav": 3, "hjarter": 1 }
+}
+```
+
+- Bygger på `Tables`, ingen ny lagring. Svaret räknas om högst en gång per sekund och har
+  `Cache-Control: max-age=2`.
+- Innehåller **inga namn**, bara spel och antal. Koderna står där eftersom det är hela poängen med
+  ett öppet bord.
+- HTTP i stället för WebSocket: startsidan behöver bara en lista, och en hämtning var 5:e sekund
+  från några hundra flikar är lite.
+
+## Ändringar i protokoll och kod
+
+| Var | Ändring |
+|---|---|
+| `src/net/ws.ts` | `CreateRequest.open?: boolean`; ny `ServiceRequest` `{ t: 'snabbspel', game }` |
+| `src/net/protocol.ts` | `LobbyInfo.open`, `LobbyInfo.quick`, `LobbyInfo.startsInMs` |
+| `src/net/host.ts` | `seatLimit: 'game'`, ett sätt att sätta namn från servern (`nameFor`), `startsInMs` i lobbyn; snapshot version 4 med `open` och `quick` |
+| `server/tables.ts` | `open`/`quick` per bord, `quickPlay(game)`, nedräkning och start i `tick()`, `listing()` |
+| `server/app.ts` | `GET <sökväg>/lista`, kuvertet `snabbspel`, nya gränser |
+| `server/names.ts` | Slumpade namn (ny) |
+| `src/ui/` | Startsidans nya del, valet Öppet i Skapa rum, nedräkning och märken vid bordet |
+
+## Gränser och missbruk
+
+| Gräns | Förslag |
+|---|---|
+| Öppna bord per IP-adress | 2 samtidigt (privata bord räknas som idag) |
+| Snabbspel per IP-adress | 30 i timmen |
+| Rader i listan | 20 i lobbyn, 10 pågående |
+| Hämtningar av listan | Ingen egen gräns; svaret återanvänds i en sekund |
+| Namn | Slumpade vid öppna bord, så ingen fritext |
+
+Det finns ingen chatt och ingen fritext vid öppna bord. Den som är inaktiv tas över av AI:n efter två
+timeouts, som idag. En spelare som förstör för andra kan bara göra dåliga drag; AI:n och timern
+håller partiet igång.
+
+## Beslut
+
+Tagna av ägaren 2026-12-12; alla enligt förslaget.
+
+| # | Fråga | Beslut |
+|---|---|---|
+| 1 | Slumpade namn vid öppna bord, eller eget namn? | Slumpade. Inget att moderera. |
+| 2 | Får snabbbord en värd som kan ändra regler och botar? | Nej. Fasta regler, ingen värdpanel. |
+| 3 | Hur länge väntar snabbspel innan botar fyller? | 20 sekunder, utan förlängning. |
+| 4 | Hur många platser har ett snabbbord? | Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4. |
+| 5 | Får en åskådare ta en botplats mellan partier? | Ja, vid "Spela igen" på öppna bord. Kräver en ändring i `GameHost`. Kan byggas sist. |
+| 6 | Snabbspel: en knapp per spel, eller en knapp och en spelväljare? | En knapp och en väljare som minns senaste spelet. |
+| 7 | Dagens parti nu eller senare? | Senare, som eget steg. Mest spelat nu. |
+| 8 | Ska öppna bord kunna ha egna husregler? | Ja, och listan visar att de avviker. |
+
+## Steg i den ordning de byggs
+
+Varje steg går att prova för sig och lämnar privata bord och rum orörda.
+
+1. **Platsgräns och öppna bord i `GameHost` och `Tables`.** `seatLimit`, `open`, snapshot version 4,
+   `listing()`. Tester.
+2. **Listan.** `GET /kille/lista` med cache och origin. Tester i `server/ws.test.ts`.
+3. **Slumpade namn.** `server/names.ts` och namn från servern vid öppna bord. Tester.
+4. **Snabbspel i tjänsten.** `quickPlay`, nedräkning, botar och start i `tick()`, kuvertet
+   `snabbspel`, gränser. Ett test där tre klienter trycker på snabbspel och hamnar vid samma bord.
+5. **Gränssnittet.** Startsidans del Spela med andra, valet Öppet, nedräkning och märken. Provas i
+   webbläsaren mot en lokal tjänst.
+6. **Botplats mellan partier.** En åskådare vid ett öppet bord tar en botplats vid "Spela igen".
+7. **Dagens parti** byggs senare, som en egen uppgift (beslut 7).
+8. **Dokumentation och utläggning.** `natverk.md`, `granssnitt.md`, README. Utläggningen sker av sig
+   själv vid push till `main`; ingen ändring på servern behövs.
