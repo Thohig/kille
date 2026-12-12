@@ -48,7 +48,7 @@ export const AUTO_NEXT_ROUND_MS = 8_000;
 export const HOST_AWAY_MS = 60_000;
 
 /** Platser vid ett snabbbord. Tomma platser fylls med botar när nedräkningen är slut. */
-export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, gnav: 5, femkortskille: 4, krypkille: 4, hjarter: 4 };
+export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, gnav: 5, femkortskille: 4, krypkille: 4, hjarter: 4, plump: 4 };
 /** Hur länge ett snabbbord väntar på fler människor innan botar fyller och partiet startar. */
 export const QUICK_WAIT_MS = 20_000;
 /** Med dropAbsent: så länge en plats i lobbyn får vänta på att någon ansluter första gången. */

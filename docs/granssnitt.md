@@ -18,10 +18,10 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 | `#rum=KOD` | Lobby och parti i ett rum i fliken | `Room.tsx` |
 | `#bord=KOD` | Lobby och parti vid ett bord på servern | `Bord.tsx` |
 | `#kortleken` | Korten förklarade | `Deck.tsx` |
-| `#harpan`, `#klondike` | Patiensen, med 1 eller 3 kort åt gången | `Patiens.tsx` |
+| `#harpan`, `#spindelharpan`, `#pyramiden` | Patienserna | `Harpan.tsx`, `Spindel.tsx`, `Pyramiden.tsx` |
 
 **Startsidan** har ett enda läge, **Snabbspel**: en spelväljare (som minns spelet) och knappen
-**Spela**. Därunder finns rutan **Patiens** med Harpan och Klondike, och sist Korten förklarade och Välj kortlek.
+**Spela**. Därunder finns rutan **Patiens** med Harpan, Spindelharpan och Pyramiden, och sist Korten förklarade och Välj kortlek.
 
 - När servern svarar och har plats ger Spela en plats vid ett snabbbord på servern.
 - Annars (ingen `VITE_BORD_URL`, servern svarar inte eller är full) startar Spela ett parti mot
@@ -54,15 +54,21 @@ just nu. Vid ett bord finns dessutom:
 
 ## Spelborden
 
-**Harpan och Klondike** ([`Patiens.tsx`](../src/ui/Patiens.tsx), laddas för sig)
+**Patienserna** ([`Patiens.tsx`](../src/ui/Patiens.tsx), laddas för sig)
 
-- Leken, vändhögen och fyra grundhögar överst, sju högar under. Kortstorleken följer bredden.
-- Tryck på leken för att vända. Tryck på ett kort för att flytta det dit det passar (grundhögen
-  först). Passar det ingenstans väljs det, och nästa tryck på en hög flyttar det dit.
-- **Ångra** (upp till 300 drag), **Tips** (blinkar kortet och målet), **Lägg upp alla** när alla
-  kort är öppna, **Ny giv** och **Dagens giv** (samma giv för alla samma dag).
-- Partiet och statistiken (vunna, spelade, vinster i rad) sparas per patiens i `localStorage`
-  (`kille.patiens.harpan`, `kille.patiens.klondike`). En påbörjad giv som byts ut räknas som förlorad.
+- Gemensamt ([`patiensKit.tsx`](../src/ui/patiensKit.tsx)): **Ångra** (upp till 300 drag), **Tips**
+  (blinkar kortet och målet), **Ny giv** och **Dagens giv** (samma giv för alla samma dag). Kortstorleken
+  följer bredden. Partiet och statistiken (vunna, spelade, vinster i rad) sparas per patiens i
+  `localStorage` (`kille.patiens.harpan`, `kille.patiens.spindel-1/2/4`, `kille.patiens.pyramiden`).
+  En påbörjad giv som byts ut räknas som förlorad.
+- **Harpan:** leken, vändhögen och fyra grundhögar överst, sju högar under. Tryck på ett kort för
+  att flytta det dit det passar (grundhögen först). Passar det ingenstans väljs det, och nästa tryck
+  på en hög flyttar det dit. **Lägg upp alla** när alla kort är öppna.
+- **Spindelharpan:** leken (en bunt per giv som är kvar) och åtta platser för färdiga följder överst,
+  tio högar under. Tryck på ett kort för att flytta det och korten ovanpå (helst på samma färg).
+  Svårigheten (en, två eller fyra färger) väljs nederst.
+- **Pyramiden:** pyramiden överst, leken och vändhögen under. Tryck på en kung för att ta bort den,
+  eller på två kort som blir 13. Täckta kort är lite mörkare.
 
 [`GameTable.tsx`](../src/ui/GameTable.tsx) väljer bord efter spel och lägger regelpanelen bredvid.
 
@@ -74,7 +80,7 @@ just nu. Vid ett bord finns dessutom:
   **Byt med <namn>** (fylld ockra). Given får **Byt med leken**.
 - Diskreta animationer för kortvändning och byte. `prefers-reduced-motion` stänger av dem.
 
-**Femkortskille, Krypkille och Hjärter** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
+**Femkortskille, Krypkille, Hjärter och Plump** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
 
 - Motspelarna med marker, liv eller poäng, antal kort och stick.
 - Sticket i mitten (eller förra sticket, nedtonat, tills nästa kort spelas).
@@ -83,6 +89,8 @@ just nu. Vid ett bord finns dessutom:
 - Femkortskille: Knacka, Avvakta och Passa.
 - Hjärter: välj tre kort och tryck **Ge tre kort till <namn>**. Korten du fick är markerade "ny"
   under första sticket. Efter given visas poängen och ställningen.
+- Plump: buden och poängen vid varje namn. Budgivningen visar knappar 0 till antalet stick, där
+  budet som skulle få det att gå jämnt ut är avstängt. Raden under sticket visar summan av buden och trumf.
 
 **Pass-and-play** visar "Lämna över till <namn>" mellan turerna, så att ingen ser någon annans kort.
 

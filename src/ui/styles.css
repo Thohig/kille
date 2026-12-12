@@ -568,7 +568,7 @@ input[type='text']::placeholder { color: var(--dampad); }
 .nedrakning { font-size: 2.4rem; font-family: var(--font-rubrik); text-align: center; margin: 0; font-variant-numeric: tabular-nums; }
 
 
-/* ── Patiens (Harpan, Klondike) ──────────────────────────── */
+/* ── Patiens (Harpan, Spindelharpan, Pyramiden) ──────────────────────────── */
 .sida-patiens { max-width: 640px; }
 .patiens {
   --pat-w: calc(72px * var(--k));
@@ -578,7 +578,7 @@ input[type='text']::placeholder { color: var(--dampad); }
   gap: 14px;
   touch-action: manipulation;
 }
-.pat-rad, .pat-hogar { display: grid; grid-template-columns: repeat(7, var(--pat-w)); gap: 6px; justify-content: space-between; }
+.pat-rad, .pat-hogar { display: grid; grid-template-columns: repeat(var(--cols, 7), var(--pat-w)); gap: 6px; justify-content: space-between; }
 .pat-hogar { align-items: start; min-height: calc(var(--pat-h) * 3); }
 .pat-plats {
   appearance: none;
@@ -622,3 +622,20 @@ input[type='text']::placeholder { color: var(--dampad); }
 .pat-status { text-align: center; }
 .pat-vinst { text-align: center; align-items: center; }
 .pat-regler ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; }
+.pat-spindel-lek { grid-column: span 2; width: auto; justify-content: flex-start; border-color: transparent; }
+.pat-spindel-lek .pat-kort { position: absolute; top: 0; }
+.pat-spindel-lek:disabled { border-color: var(--natt-3); }
+.pat-klar { cursor: default; }
+.pat-klar .pat-kort { position: absolute; inset: -2px; }
+.pat-last { cursor: default; }
+.pat-niva { justify-content: center; }
+.pat-niva .btn.aktiv { box-shadow: inset 0 0 0 2px var(--ockra); }
+.pat-pyramid { position: relative; width: 100%; }
+.pat-pyramid .pat-kort { position: absolute; }
+.pat-tackt { cursor: default; filter: brightness(0.82); }
+.pat-vandhog { cursor: default; }
+.pat-vandhog .pat-kort { position: absolute; inset: -2px; }
+
+/* ── Plump: budknappar ─────────────────────────────────── */
+.drag-bud { flex-wrap: wrap; gap: 8px; justify-content: center; }
+.drag.drag-bud > .btn { flex: 0 0 auto; min-width: 48px; }

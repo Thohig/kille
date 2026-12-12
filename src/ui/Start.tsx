@@ -84,7 +84,7 @@ export function Start() {
           <Card kind="7" size="md" />
         </div>
         <h1>Kille</h1>
-        <p class="dampad">Enkortskille, Gnav, Femkortskille, Krypkille och Hjärter – med andra eller mot botar.</p>
+        <p class="dampad">Enkortskille, Gnav, Femkortskille, Krypkille, Hjärter och Plump – med andra eller mot botar.</p>
       </header>
 
       <section class="kort-ruta andra" aria-labelledby="snabbspel-rubrik">
@@ -117,9 +117,10 @@ export function Start() {
         <h3 id="patiens-rubrik">Patiens</h3>
         <div class="knapprad">
           <button class="btn btn-diskret" onClick={() => go('harpan')}>Harpan</button>
-          <button class="btn btn-diskret" onClick={() => go('klondike')}>Klondike</button>
+          <button class="btn btn-diskret" onClick={() => go('spindelharpan')}>Spindelharpan</button>
+          <button class="btn btn-diskret" onClick={() => go('pyramiden')}>Pyramiden</button>
         </div>
-        <p class="dampad liten">Samma patiens med vanlig kortlek. Harpan vänder ett kort åt gången, Klondike tre.</p>
+        <p class="dampad liten">Patienser för en spelare med vanlig kortlek.</p>
       </section>
 
       <nav class="knappar" aria-label="Mer">

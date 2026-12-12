@@ -9,7 +9,8 @@ export type Route =
   | { name: 'ga-med' }
   | { name: 'kortleken' }
   | { name: 'harpan' }
-  | { name: 'klondike' }
+  | { name: 'spindelharpan' }
+  | { name: 'pyramiden' }
   | { name: 'rum'; code: string }
   | { name: 'bord'; code: string };
 
@@ -27,7 +28,8 @@ export function parseHash(hash: string): Route {
     case 'ga-med':
     case 'kortleken':
     case 'harpan':
-    case 'klondike':
+    case 'spindelharpan':
+    case 'pyramiden':
       return { name: h };
     default:
       return { name: 'start' };

@@ -63,8 +63,9 @@ export function App() {
       screen = <Deck />;
       break;
     case 'harpan':
-    case 'klondike':
-      screen = <Patience key={r.name} render={(m) => <m.Patiens variant={r.name as 'harpan' | 'klondike'} />} />;
+    case 'spindelharpan':
+    case 'pyramiden':
+      screen = <Patience key={r.name} render={(m) => <m.Patiens variant={r.name} />} />;
       break;
     case 'rum':
       screen = <Rooms key={r.code} render={(m) => <m.RoomScreen code={r.code} />} />;

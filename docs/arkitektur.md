@@ -10,7 +10,8 @@ beskriver lagren, hur ett drag går från knapp till vy, och var saker finns.
 ```
 src/
   engine/   Regelmotor för Enkortskille och Gnav. Kortlekarna (cards.ts) och seedad slump (rng.ts).
-  games/    Ett GameDef per spel: kille.ts (Enkortskille, Gnav), femkortskille/, krypkille/, hjarter/.
+  games/    Ett GameDef per spel: kille.ts (Enkortskille, Gnav), femkortskille/, krypkille/, hjarter/, plump/.
+            Patienserna (harpan/, spindel/, pyramiden/) står utanför GAMES.
   bots/     Botarna för Enkortskille och Gnav. Stickspelen har sina botar i games/<spel>/bot.ts.
   net/      GameHost, GameClient, protokollet och transporterna (lokal, WebRTC och WebSocket).
   themes/   Kortlekarnas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
@@ -51,7 +52,7 @@ om vad som hänt och för ljuden.
 
 ```ts
 interface GameDef<S, A, V, R> {
-  id: GameId;               // 'enkortskille' | 'gnav' | 'femkortskille' | 'krypkille' | 'hjarter'
+  id: GameId;               // 'enkortskille' | 'gnav' | 'femkortskille' | 'krypkille' | 'hjarter' | 'plump'
   name: string;
   description: string;
   minPlayers: number;
@@ -77,6 +78,7 @@ Värden, timern, AI:n, rummen och spelväljaren känner bara till `GameDef`.
 | Femkortskille | `games/femkortskille/` | 3–8 | `TrickTable.tsx` |
 | Krypkille | `games/krypkille/` | 3–7 | `TrickTable.tsx` |
 | Hjärter | `games/hjarter/` | 4 | `TrickTable.tsx` |
+| Plump | `games/plump/` | 3–7 | `TrickTable.tsx` |
 
 ### Särskilt för Hjärter
 
@@ -153,6 +155,7 @@ sin egen vy, aldrig dolda kort.
 | Femkortskille | [`games/femkortskille/bot.ts`](../src/games/femkortskille/bot.ts) | Knackar efter handens styrka och antalet motståndare; sparar sitt bästa kort till sista sticket. |
 | Krypkille | [`games/krypkille/bot.ts`](../src/games/krypkille/bot.ts) | Gör sig av med höga kort i tid. Den beräknande väljer draget som minst riskerar att lämna det högsta kortet till sista sticket. |
 | Hjärter | [`games/hjarter/bot.ts`](../src/games/hjarter/bot.ts) | Ger bort spader dam, höga spader och hjärter; duckar; kastar spader dam och höga hjärter när den är renons. |
+| Plump | [`games/plump/bot.ts`](../src/games/plump/bot.ts) | Bjuder efter ess, kungar, damer och trumf. Tar stick med högsta kortet tills budet är nått, sedan lägger den högsta kortet som ändå förlorar. |
 
 Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
 

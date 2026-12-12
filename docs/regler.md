@@ -95,10 +95,27 @@ andra 26. Lägst poäng vinner. Regler i [`src/games/hjarter/`](../src/games/hja
 Den vanliga kortleken ritas i varje kortlek: färgsymbol och valör i mitten, valör och
 färgsymbol i hörnet (Kn, D, K och E för knekt, dam, kung och ess).
 
-## Harpan och Klondike (patiens)
+## Plump (vanlig kortlek)
 
-Samma patiens under två namn. Harpan är det svenska namnet på Klondike. Här vänder **Harpan ett
-kort** åt gången och **Klondike tre**. Motorn finns i [`src/games/harpan/`](../src/games/harpan/).
+Stickspel för 3–7 spelare där man bjuder på hur många stick man tar. Regler i
+[`src/games/plump/`](../src/games/plump/):
+
+- **Givar:** första given får alla `startCards` kort (standard 10, högst så många som räcker åt
+  alla), sedan ett kort mindre per giv ner till 1. Husregel: ner till 1 och upp igen.
+- **Bud:** med början till vänster om given säger alla hur många stick de ska ta; given bjuder sist.
+  Standard är att **det inte får gå jämnt ut**: den som bjuder sist får inte göra summan av buden
+  lika med antalet stick.
+- **Stick:** den till vänster om given spelar ut. Man måste bekänna färg. Högst kort i utspelad
+  färg tar sticket. Ess är högst.
+- **Trumf** (husregel, av som standard): kortet efter utdelningen vänds och dess färg är trumf.
+  Finns inget kort kvar spelas given utan trumf.
+- **Poäng:** precis sitt bud ger 10 + budet (noll stick på budet 0 ger 5). Annars plump, 0 poäng.
+- **Slut:** efter sista given vinner den med flest poäng. Lika ger ingen vinnare.
+
+## Harpan (patiens)
+
+Harpan är det svenska namnet på Klondike. Här vänds **ett kort** åt gången. Motorn finns i
+[`src/games/harpan/`](../src/games/harpan/) (den klarar också tre kort åt gången, som inte används).
 
 - 52 kort. Sju högar med 1–7 kort där bara det översta är öppet; resten (24 kort) är leken.
 - Fyra grundhögar, en per färg, som byggs från ess till kung.
@@ -110,7 +127,34 @@ kort** åt gången och **Klondike tre**. Motorn finns i [`src/games/harpan/`](..
 
 **Tips** föreslår ett drag. Det föredrar att lägga upp kort och vända dolda kort, och föreslår att
 vända från leken bara om ett kort i leken kan läggas någonstans. Följer man bara tipsen går ungefär
-hälften av givarna ut i Harpan och var åttonde i Klondike.
+hälften av givarna ut.
+
+## Spindelharpan (patiens)
+
+Motorn finns i [`src/games/spindel/`](../src/games/spindel/).
+
+- 104 kort: åtta följder ess–kung i **en** färg (spader), **två** (spader och hjärter, standard)
+  eller **fyra**.
+- Tio högar: de fyra första har 6 kort, resten 5. Bara det översta är öppet. Resten (50 kort) ges
+  ut tio åt gången, ett till varje hög, och bara när ingen hög är tom (eller när det inte finns kort
+  nog att fylla dem).
+- Man bygger nedåt oavsett färg. Flera kort flyttas tillsammans bara om de ligger i följd i samma
+  färg. Vilket kort som helst får läggas på en tom hög, och ett dolt kort som blir överst vänds.
+- En hel följd kung–ess i samma färg läggs undan av sig själv. Patiensen går ut med åtta följder.
+
+**Tips** föredrar drag som vänder dolda kort och som bygger i samma färg, och föreslår att ge bara
+när inget sådant drag finns.
+
+## Pyramiden (patiens)
+
+Motorn finns i [`src/games/pyramiden/`](../src/games/pyramiden/).
+
+- 28 kort i en pyramid med sju rader, alla öppna. Resten (24 kort) är leken.
+- Ta bort två kort som tillsammans blir 13 (ess 1, knekt 11, dam 12), eller en kung ensam.
+- Ett kort i pyramiden går att ta när båda korten i raden under är borta. Det översta kortet i
+  vändhögen går också att ta.
+- Leken vänds ett kort i taget och man får gå igenom den tre gånger.
+- Patiensen går ut när pyramiden är tom.
 
 ## Cucù är inte med
 

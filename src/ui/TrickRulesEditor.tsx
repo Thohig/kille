@@ -6,12 +6,22 @@ const NUMBER_FIELDS: Record<string, { label: string; min: number; max: number; s
   startingChips: { label: 'Marker per spelare', min: 5, max: 200, step: 5 },
   ante: { label: 'Insats per giv', min: 1, max: 10 },
   endScore: { label: 'Partiet slutar vid poäng', min: 25, max: 200, step: 25 },
+  startCards: { label: 'Kort i första given', min: 1, max: 13 },
 };
 const BOOL_FIELDS: Record<string, string> = {
   mustHead: 'Måste ta över sticket om man kan (annars får man krypa)',
   passing: 'Ge tre kort före varje giv (vänster, höger, mitt emot, ingen)',
+  noEvenBids: 'Det får inte gå jämnt ut (den som bjuder sist får inte göra summan lika med antalet stick)',
+  trump: 'Spela med trumf (kortet efter utdelningen vänds)',
 };
 const SELECT_FIELDS: Record<string, { label: string; options: { value: string; label: string }[] }> = {
+  order: {
+    label: 'Antal kort per giv',
+    options: [
+      { value: 'ner', label: 'Ett mindre varje giv, ner till 1' },
+      { value: 'nerUpp', label: 'Ner till 1 och upp igen' },
+    ],
+  },
   loserPaymentsTo: {
     label: 'Förlorarnas betalning går till',
     options: [

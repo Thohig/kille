@@ -72,7 +72,7 @@ Inget nytt i själva spelet: ett öppet bord är ett vanligt bord med en flagga.
    bordet ser ("Partiet börjar om 14 s"). Varje ny människa förlänger den inte. Blir bordet fullt
    med människor startar partiet direkt.
 4. **Start.** När tiden är ute fylls tomma platser med botar upp till spelets **snabbspelsstorlek**
-   och partiet startar. Förslag: Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4.
+   och partiet startar. Förslag: Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4 (Plump 4).
 5. **Den som kommer senare** blir åskådare. Snabbspel väljer aldrig ett bord som har börjat.
    Mellan partier ("Spela igen") kan en åskådare ta en botplats (se [besluten](#beslut), steg 6).
 
@@ -179,7 +179,7 @@ Tagna av ägaren 2026-12-12; alla enligt förslaget.
 | 1 | Slumpade namn vid öppna bord, eller eget namn? | Slumpade. Inget att moderera. |
 | 2 | Får snabbbord en värd som kan ändra regler och botar? | Nej. Fasta regler, ingen värdpanel. |
 | 3 | Hur länge väntar snabbspel innan botar fyller? | 20 sekunder, utan förlängning. |
-| 4 | Hur många platser har ett snabbbord? | Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4. |
+| 4 | Hur många platser har ett snabbbord? | Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4, Plump 4. |
 | 5 | Får en åskådare ta en botplats mellan partier? | Ja, vid "Spela igen" på öppna bord. Kräver en ändring i `GameHost`. Kan byggas sist. |
 | 6 | Snabbspel: en knapp per spel, eller en knapp och en spelväljare? | En knapp och en väljare som minns senaste spelet. |
 | 7 | Dagens parti nu eller senare? | Senare, som eget steg. Mest spelat nu. |

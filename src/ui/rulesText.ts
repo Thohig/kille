@@ -2,6 +2,7 @@ import { DECKS, kindName, type CardKind, type DeckId } from '../engine/cards';
 import type { Rules as KilleRules, SwapReaction } from '../engine/rules';
 import type { GameId } from '../games';
 import type { Rules as HjarterRules } from '../games/hjarter';
+import type { Rules as PlumpRules } from '../games/plump';
 
 /** Ett avsnitt i regelpanelen. */
 export interface RuleSection {
@@ -235,6 +236,45 @@ function hjarterDoc(r: HjarterRules): RulesDoc {
   };
 }
 
+function plumpDoc(r: PlumpRules): RulesDoc {
+  const order = r.order === 'nerUpp' ? 'ner till 1 och sedan upp igen' : 'ner till 1';
+  return {
+    intro: 'Ett stickspel med vanlig kortlek där man säger i förväg hur många stick man ska ta. Den som får precis sitt bud får poäng, de andra plumpar.',
+    sections: [
+      {
+        title: 'Så går en giv till',
+        ordered: true,
+        items: [
+          `Utdelning: första given får alla ${r.startCards} kort (färre om korten inte räcker), sedan ett kort mindre för varje giv, ${order}.`,
+          r.trump ? 'Trumf: kortet efter utdelningen vänds, och dess färg är trumf. Finns inget kort kvar spelas given utan trumf.' : 'Trumf: ingen (husregel).',
+          'Bud: med början till vänster om given säger alla hur många stick de ska ta. Given bjuder sist.',
+          r.noEvenBids
+            ? 'Det får inte gå jämnt ut: den som bjuder sist får inte göra summan av buden lika med antalet stick. Någon måste plumpa.'
+            : 'Buden får gå jämnt ut (husregel).',
+          'Stick: den till vänster om given spelar ut. Högst kort i utspelad färg tar sticket, eller högst trumf, och spelar ut i nästa.',
+        ],
+      },
+      {
+        title: 'Att spela ett stick',
+        items: [
+          'Bekänna färg: du måste lägga samma färg som spelades ut om du kan. Annars får du lägga vad du vill.',
+          'I handen: kort du inte får spela är nedtonade.',
+        ],
+      },
+      {
+        title: 'Poäng',
+        items: [
+          'Precis ditt bud: 10 poäng plus budet. Bjöd du 3 och tog 3 stick får du 13.',
+          'Noll: bjöd du 0 och tog inga stick får du 5.',
+          'Plump: tog du fler eller färre stick än du bjöd får du 0.',
+          'Slut: efter sista given vinner den med flest poäng.',
+        ],
+      },
+    ],
+    ranking: ['Ess', 'Kung', 'Dam', 'Knekt', '10', '9', '8', '7', '6', '5', '4', '3', '2'],
+  };
+}
+
 export function rulesDoc(game: GameId, rules: unknown): RulesDoc {
   switch (game) {
     case 'femkortskille':
@@ -243,6 +283,8 @@ export function rulesDoc(game: GameId, rules: unknown): RulesDoc {
       return krypDoc(rules as KrypRules);
     case 'hjarter':
       return hjarterDoc(rules as HjarterRules);
+    case 'plump':
+      return plumpDoc(rules as PlumpRules);
     default:
       return killeDoc(game, rules as KilleRules);
   }

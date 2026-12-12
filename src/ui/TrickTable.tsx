@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { cardName, type Card as CardT } from '../engine/cards';
+import { cardName, SUIT_NAME, type Card as CardT } from '../engine/cards';
 import type { View as FemkortView } from '../games/femkortskille';
 import type { View as HjView } from '../games/hjarter';
 import type { View as KrypView } from '../games/krypkille';
+import type { View as PlumpView } from '../games/plump';
 import type { ActionMsg } from '../net/protocol';
 import { arcStyle } from './arc';
 import { Card } from './Card';
@@ -14,10 +15,10 @@ import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer,
 import type { HostControls } from './Table';
 import { joinNames } from './texts';
 
-type View = FemkortView | KrypView | HjView;
+type View = FemkortView | KrypView | HjView | PlumpView;
 
 interface Props {
-  game: 'femkortskille' | 'krypkille' | 'hjarter';
+  game: 'femkortskille' | 'krypkille' | 'hjarter' | 'plump';
   view: View;
   onAct?: (action: ActionMsg) => void;
   host?: HostControls | null;
@@ -58,6 +59,8 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
   const fem = game === 'femkortskille' ? (view as FemkortView) : null;
   const kryp = game === 'krypkille' ? (view as KrypView) : null;
   const hj = game === 'hjarter' ? (view as HjView) : null;
+  const pl = game === 'plump' ? (view as PlumpView) : null;
+  const bids = pl ? (pl.legalActions as { type: string; bid?: number }[]).filter((a) => a.type === 'bid').map((a) => a.bid!) : [];
   // Hjärter: alla väljer sina tre kort samtidigt, inte bara den som värden väntar på.
   const canPass = !!hj && hj.stage === 'pass' && (hj.legalActions as { type: string }[]).some((a) => a.type === 'pass');
   const [passSel, setPassSel] = useState<number[]>([]);
@@ -67,7 +70,7 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
   const playable = new Set(
     (view.legalActions as { type: string; card?: number }[]).filter((a) => a.type === 'play').map((a) => a.card!),
   );
-  const decisions = hj ? [] : (view.legalActions as { type: string }[]).filter((a) => a.type !== 'play').map((a) => a.type);
+  const decisions = hj || pl ? [] : (view.legalActions as { type: string }[]).filter((a) => a.type !== 'play').map((a) => a.type);
   const [selected, setSelected] = useState<number | null>(null);
   useEffect(() => setSelected(null), [view.currentPlayer, view.hand.length]);
 
@@ -81,6 +84,7 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
   else if (view.phase === 'roundOver') status = 'Given är avgjord';
   else if (canPass) status = hj!.passTo ? `Välj tre kort att ge till ${name(hj!.passTo)}` : 'Välj tre kort';
   else if (hj?.stage === 'pass') status = 'Väntar på att alla ger sina kort…';
+  else if (pl?.stage === 'bid' && myTurn) status = 'Hur många stick tar du?';
   else if (myTurn) {
     if (fem?.stage === 'decide') status = 'Knacka, avvakta eller passa?';
     else if (kryp?.isFinalTrick) status = 'Sista sticket – din tur';
@@ -102,7 +106,9 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
         ? hj.stage === 'pass'
           ? `Kortbyte: ${PASS_LABEL[hj.passDirection]}`
           : `Stick ${hj.trickNumber} av ${hj.tricksTotal}${hj.heartsBroken ? ' · hjärter är brutet' : ''}`
-        : '';
+        : pl
+          ? `${pl.stage === 'bid' ? `Budgivning · ${pl.tricksTotal} stick` : `Stick ${pl.trickNumber} av ${pl.tricksTotal}`} · bjudet ${bidSum(pl)}${pl.trump ? ` · trumf ${SUIT_NAME[pl.trump].toLowerCase()}` : ' · utan trumf'}`
+          : '';
 
   const resultText = describeResult(game, view, name);
   const togglePass = (id: number) =>
@@ -121,7 +127,7 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
       <div class="topprad">
         <button class="btn btn-ikon" onClick={onLeave} aria-label="Lämna partiet">←</button>
         <h2 class="liten dampad" style="font-family:var(--font-text);font-size:0.9rem">
-          Giv {view.roundNumber}
+          Giv {view.roundNumber}{pl && ` av ${pl.roundsTotal}`}
           {fem && ` · Potten ${fem.pot}`}
         </h2>
         <SoundToggle />
@@ -137,6 +143,8 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
               <span class="chip-namn">{p.name}</span>
               {pp.chips !== undefined && <span class="liten" aria-label={`${pp.chips} marker`}>● {pp.chips}</span>}
               {pp.lives !== undefined && <Lives lives={pp.lives} max={Math.max(1, (view.rules as { startingLives?: number }).startingLives ?? 1)} />}
+              {pl && <span class="liten" aria-label={`${(pp as { score?: number }).score} poäng`}>{(pp as { score?: number }).score} p</span>}
+              {pl && <span class="liten">{(pp as { bid?: number | null }).bid === null ? 'inget bud än' : `bud ${(pp as { bid?: number }).bid}`}</span>}
               {hj && <span class="liten" aria-label={`${(pp as { score?: number }).score} poäng`}>{(pp as { score?: number }).score} p{(pp as { roundPoints?: number }).roundPoints ? ` (+${(pp as { roundPoints?: number }).roundPoints})` : ''}</span>}
               <span class="liten dampad">{p.cardCount} kort · {p.tricksWon} stick</span>
               <span class="etiketter">
@@ -198,7 +206,8 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
         <div class="rad" style="min-height:auto;justify-content:center">
           <strong>{me.name}</strong>
           {(me as { chips?: number }).chips !== undefined && <span>● {(me as { chips: number }).chips} marker</span>}
-          {hj && <span>{(me as { score: number }).score} poäng</span>}
+          {(hj || pl) && <span>{(me as { score: number }).score} poäng</span>}
+          {pl && (me as { bid: number | null }).bid !== null && <span>bud {(me as { bid: number }).bid} · {me.tricksWon} stick</span>}
           {(me as { lives?: number }).lives !== undefined && (
             <Lives lives={(me as { lives: number }).lives} max={Math.max(1, (view.rules as { startingLives?: number }).startingLives ?? 1)} />
           )}
@@ -212,6 +221,25 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
           {decisions.includes('check') && <button class="btn btn-diskret" onClick={() => onAct?.({ type: 'check' })}>Avvakta</button>}
           {decisions.includes('knock') && <button class="btn btn-primar" onClick={() => onAct?.({ type: 'knock' })}>Knacka</button>}
         </div>
+      )}
+      {pl && myTurn && bids.length > 0 && (
+        <div class="drag drag-bud tona-in" role="group" aria-label="Ditt bud">
+          {Array.from({ length: pl.tricksTotal + 1 }, (_, b) => (
+            <button
+              key={b}
+              class="btn btn-kontur"
+              disabled={!bids.includes(b)}
+              onClick={() => onAct?.({ type: 'bid', bid: b })}
+              aria-label={bids.includes(b) ? `Bjud ${b}` : `${b} går inte (det får inte gå jämnt ut)`}
+            >
+              {b}
+            </button>
+          ))}
+        </div>
+      )}
+      {pl && myTurn && pl.forbiddenBid !== null && <p class="dampad liten" style="text-align:center">Du bjuder sist och får inte bjuda {pl.forbiddenBid}: det får inte gå jämnt ut.</p>}
+      {pl?.trumpCard && view.phase === 'playing' && pl.stage === 'bid' && (
+        <p class="dampad liten" style="text-align:center">Vänt kort: {cardName(pl.trumpCard).toLowerCase()}.</p>
       )}
       {canPass && (
         <button class="btn btn-primar btn-bred tona-in" disabled={passSel.length !== 3} onClick={givePass}>
@@ -259,6 +287,10 @@ export function TrickTable({ game, view, onAct, host, extras = NO_EXTRAS, onLeav
   );
 }
 
+function bidSum(v: PlumpView): number {
+  return v.players.reduce((n, p) => n + (p.bid ?? 0), 0);
+}
+
 function Lives({ lives, max }: { lives: number; max: number }) {
   return (
     <span class="liv" role="img" aria-label={`${lives} liv kvar`}>
@@ -282,6 +314,14 @@ function describeResult(game: string, view: View, name: (id: string) => string):
       .map((p) => `${name(p.id)} ${r.added[p.id]}`);
     const totals = view.players.map((p) => `${name(p.id)} ${r.scores[p.id]}`).join(', ');
     return `${got.length ? `Poäng den här given: ${joinNames(got)}.` : 'Inga poäng den här given.'} Ställning: ${totals}.`;
+  }
+  if (game === 'plump') {
+    const r = (view as PlumpView).result!;
+    const hit = view.players.filter((p) => r.added[p.id] > 0).map((p) => `${name(p.id)} +${r.added[p.id]}`);
+    const plumped = view.players.filter((p) => r.added[p.id] === 0).map((p) => name(p.id));
+    const totals = view.players.map((p) => `${name(p.id)} ${r.scores[p.id]}`).join(', ');
+    const parts = [hit.length ? `Fick sitt bud: ${joinNames(hit)}.` : 'Ingen fick sitt bud.', plumped.length ? `Plump: ${joinNames(plumped)}.` : ''];
+    return `${parts.filter(Boolean).join(' ')} Ställning: ${totals}.`;
   }
   if (game === 'femkortskille') {
     const r = (view as FemkortView).result!;
