@@ -9,6 +9,8 @@ npm install
 npm run dev        # http://localhost:5173/kille/
 npm test           # alla tester (Vitest)
 npm run build      # typkontroll (tsc) och bygge till dist/
+npm run bord       # bordstjänsten på http://127.0.0.1:8787/kille (se server.md)
+npm run bord:build # bygger bordstjänsten till dist-server/main.js
 npm run preview    # visa det byggda resultatet
 ```
 

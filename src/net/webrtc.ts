@@ -160,9 +160,4 @@ export function openClientRoom(code: string): ClientRoom {
   };
 }
 
-/** Rumskod utan tecken som är lätta att blanda ihop. */
-export function newRoomCode(): string {
-  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
-}
+export { newRoomCode } from './code';

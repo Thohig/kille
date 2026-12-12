@@ -414,6 +414,19 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
 4. **`ws.ts` och bordstjänsten utan lagring.** `hostLinkFromSocket`, `openTable`, `createTable`,
    `server/main.ts`, `Tables` med gemensam klocka, origin och gränser. `npm run bord`.
    `server/ws.test.ts` spelar ett helt parti.
+   *Byggt.* Avvikelser och fynd:
+   - Koden ligger i `server/app.ts` (`startServer`, används av testerna) och `server/main.ts`
+     (läser miljövariablerna). Hälsan finns på `<KILLE_PATH>/halsa`, alltså `/kille/halsa`, så att
+     Caddy kan skicka allt under `/kille` vidare utan att skriva om sökvägen.
+   - Förbindelser utan `Origin` avvisas också. Webbläsare skickar alltid `Origin`.
+   - Varje förbindelse har en `error`-lyssnare. Utan den blev ett för stort meddelande ett ofångat
+     undantag som tog ner hela processen (hittat av testerna).
+   - `GameHost` tar nu emot `storage: undefined` som "ingen lagring", så att tjänsten aldrig
+     använder Nodes eget `localStorage`.
+   - Rumskoden ligger i `src/net/code.ts`, så att tjänsten inte drar in Trystero.
+   - Bord som stängs för att de är tomma eller gamla får ett `error` med förklaring innan
+     förbindelsen stängs. Varningen 10 minuter innan kommer i steg 6.
+   - Utan lagring försvinner alla bord vid omstart; klienterna får då `saknas`.
 5. **Lagring per bord.** `FileStorage`, snapshot version 3, återställning vid start, städning.
    Tester med tillfällig mapp.
 6. **Gränssnittet för bord.** Route `#bord=KOD`, valet i "Skapa rum", "Gå med", `TableView`,

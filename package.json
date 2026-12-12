@@ -8,11 +8,15 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "bord": "tsx watch server/main.ts",
+    "bord:build": "vite build --ssr server/main.ts --outDir dist-server"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
@@ -20,6 +24,7 @@
   "dependencies": {
     "@preact/signals": "^2.12.0",
     "preact": "^11.3.0",
-    "trystero": "^0.27.0"
+    "trystero": "^0.27.0",
+    "ws": "^8.23.2"
   }
 }

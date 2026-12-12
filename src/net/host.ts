@@ -101,7 +101,8 @@ export class GameHost {
 
   constructor(private opts: HostOptions = {}) {
     this.botDelay = opts.botDelay ?? 900;
-    this.storage = opts.storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+    // `storage: undefined` uttryckligen betyder ingen lagring (Node 25+ har ett eget localStorage).
+    this.storage = 'storage' in opts ? opts.storage : typeof localStorage !== 'undefined' ? localStorage : undefined;
     this.now = opts.now ?? Date.now;
     if (!opts.manualClock) {
       // Tidsstämplar i stället för långa setTimeout: tål att webbläsaren bromsar bakgrundsflikar.

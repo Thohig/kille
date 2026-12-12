@@ -16,6 +16,7 @@ Värden och klienterna pratar genom två gränssnitt i
 |---|---|---|
 | Lokal | [`net/local.ts`](../src/net/local.ts) | Botar, partier mot botar och pass-and-play. Ett par länkar i samma flik. |
 | WebRTC | [`net/webrtc.ts`](../src/net/webrtc.ts) | Rum med vänner. |
+| WebSocket | [`net/ws.ts`](../src/net/ws.ts) | Bord i bordstjänsten (`server/`). Används ännu inte av sidan; se [server.md](server.md). |
 
 `GameHost` vet inte vilken transport en klient använder. Botar är alltid lokala klienter, även i
 ett rum, och körs i värdens flik.

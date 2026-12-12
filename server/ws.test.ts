@@ -1,0 +1,238 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import type { PlayerView } from '../src/engine/types';
+import { getGame } from '../src/games';
+import { GameClient } from '../src/net/client';
+import { DISCONNECT_GRACE_MS, HOST_AWAY_MS } from '../src/net/host';
+import { cardsVisibleIn } from '../src/net/testHelpers';
+import { createTable, openTable, type SocketLike, type TableStatus } from '../src/net/ws';
+import { DEFAULT_LIMITS, startServer, type Limits, type RunningServer } from './app';
+
+const ORIGIN = 'http://test.local';
+const socketWith = (origin: string) => (url: string) => new WebSocket(url, { origin }) as unknown as SocketLike;
+const createSocket = socketWith(ORIGIN);
+
+function fakeClock() {
+  let t = 1_000_000;
+  return { now: () => t, advance: (ms: number) => (t += ms) };
+}
+
+let running: RunningServer | null = null;
+const cleanups: (() => void)[] = [];
+afterEach(async () => {
+  cleanups.splice(0).forEach((f) => f());
+  await running?.close();
+  running = null;
+});
+
+async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?: () => number } = {}) {
+  running = await startServer({
+    port: 0,
+    hostname: '127.0.0.1',
+    path: '/kille',
+    origins: [ORIGIN],
+    maxTables: opts.maxTables ?? 10,
+    emptyMs: 600_000,
+    maxAgeMs: 43_200_000,
+    botDelay: 0,
+    now: opts.now,
+    limits: { ...DEFAULT_LIMITS, ...opts.limits },
+    tickMs: 10,
+  });
+  return { url: `ws://127.0.0.1:${running.port}/kille`, http: `http://127.0.0.1:${running.port}/kille`, server: running };
+}
+
+async function waitFor(check: () => boolean, ms = 5000): Promise<void> {
+  const until = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > until) throw new Error('Tiden tog slut');
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
+/** En spelare vid bordet: förbindelse, klient och senaste status. */
+function join(url: string, code: string, name: string, token?: string) {
+  const conn = openTable(url, code, { createSocket, retryMs: [20, 50], giveUpMs: 200 });
+  let saved = token;
+  const client = new GameClient<PlayerView>(conn.link, (t) => (saved = t));
+  const statuses: TableStatus[] = [];
+  conn.onStatus((s) => {
+    statuses.push(s);
+    if (s === 'ansluten') client.hello(name, saved);
+  });
+  cleanups.push(() => client.close());
+  return { conn, client, statuses, token: () => saved };
+}
+
+/** Rå förbindelse för att prova felaktiga meddelanden. */
+function raw(url: string, origin = ORIGIN) {
+  const ws = new WebSocket(url, { origin });
+  ws.on('error', () => {});
+  const closed = new Promise<number>((r) => ws.on('close', (code) => r(code)));
+  const opened = new Promise<void>((r, j) => {
+    ws.on('open', () => r());
+    ws.on('error', j);
+  });
+  cleanups.push(() => ws.terminate());
+  return { ws, closed, opened };
+}
+
+describe('bordstjänsten', () => {
+  it('spelar ett helt parti med två människor och en bot', async () => {
+    const { url, server } = await start();
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'enkortskille', settings: { turnSeconds: 0, takeover: true } }, { createSocket });
+    const anna = join(url, code, 'Anna', token);
+    await waitFor(() => anna.client.seat.value !== null);
+    const bo = join(url, code, 'Bo');
+    await waitFor(() => (anna.client.lobby.value?.seats.length ?? 0) === 2);
+    expect(bo.client.seat.value).toBe('s2');
+
+    anna.client.command({ type: 'addBot' });
+    bo.client.command({ type: 'start' });
+    await waitFor(() => !!bo.client.error.value);
+    expect(bo.client.error.value).toBe('Bara värden kan göra det.');
+    anna.client.command({ type: 'start' });
+    await waitFor(() => anna.client.view.value !== null && bo.client.view.value !== null);
+
+    // Ingen ser någon annans dolda kort.
+    const host = server.tables.get(code)!.host;
+    const hands = (host.state as { round: { hands: Record<string, { id: number } | null> } }).round.hands;
+    expect(cardsVisibleIn(bo.client.view.value)).not.toContain(hands.s1?.id);
+    expect(cardsVisibleIn(anna.client.view.value)).not.toContain(hands.s2?.id);
+
+    // Båda människorna spelar som botar och går vidare mellan rundorna.
+    const def = getGame('enkortskille');
+    for (const p of [anna, bo]) {
+      p.client.view.subscribe((v) => {
+        if (!v) return;
+        if (v.phase === 'roundOver') p.client.command({ type: 'nextRound' });
+        else if (v.phase === 'playing' && v.currentPlayer === v.you) p.client.act(def.bot(v as never, 'berakande') as never);
+      });
+    }
+    await waitFor(() => anna.client.view.value?.phase === 'gameOver', 15_000);
+    expect(host.phase()).toBe('gameOver');
+  });
+
+  it('partiet fortsätter när värden stänger fliken, och värdskapet flyttar', async () => {
+    const clock = fakeClock();
+    const { url, server } = await start({ now: clock.now });
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'enkortskille', settings: { turnSeconds: 0, takeover: true } }, { createSocket });
+    const anna = join(url, code, 'Anna', token);
+    await waitFor(() => anna.client.seat.value !== null);
+    const bo = join(url, code, 'Bo');
+    await waitFor(() => bo.client.seat.value !== null);
+    anna.client.command({ type: 'start' });
+    await waitFor(() => bo.client.view.value !== null);
+
+    anna.client.close();
+    await waitFor(() => bo.client.lobby.value?.seats[0].connected === false);
+    const host = server.tables.get(code)!.host;
+    const seq = bo.client.seq.value;
+    // Klockan går en sekund i taget, så att tjänstens tick hinner se avbrottet.
+    const step = () => (clock.advance(1000), true);
+    await waitFor(() => step() && bo.client.lobby.value?.seats[1].isHost === true);
+    expect(clock.now() - 1_000_000).toBeGreaterThanOrEqual(Math.max(DISCONNECT_GRACE_MS, HOST_AWAY_MS));
+    // AI:n spelar åt Anna när det blir hennes tur.
+    if (host.def.current(host.state) === 's2') bo.client.act({ type: 'keep' });
+    await waitFor(() => step() && bo.client.seq.value > seq);
+    expect(host.seats[0]).toMatchObject({ isHost: false });
+
+    // Anna kommer tillbaka med sin token: platsen, inte värdskapet.
+    const back = join(url, code, 'Anna', token);
+    await waitFor(() => back.client.seat.value === 's1');
+    expect(back.client.lobby.value?.seats[0].isHost).toBe(false);
+  });
+
+  it('återansluter själv efter ett avbrott', async () => {
+    const { url, server } = await start();
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const anna = join(url, code, 'Anna', token);
+    await waitFor(() => anna.client.seat.value !== null);
+    server.dropConnections();
+    await waitFor(() => anna.statuses.includes('tappad'));
+    await waitFor(() => anna.statuses.filter((s) => s === 'ansluten').length === 2);
+    await waitFor(() => server.tables.get(code)!.host.lobby().seats[0].connected);
+    expect(anna.client.seat.value).toBe('s1');
+    expect(server.tables.get(code)!.host.seats).toHaveLength(1);
+  });
+
+  it('säger till när bordet inte finns', async () => {
+    const { url } = await start();
+    const p = join(url, 'ABCDEF', 'Anna');
+    await waitFor(() => p.statuses.includes('saknas'));
+  });
+
+  it('säger till när servern inte svarar', async () => {
+    const { url, server } = await start();
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const anna = join(url, code, 'Anna', token);
+    await waitFor(() => anna.client.seat.value !== null);
+    await server.close();
+    running = null;
+    await waitFor(() => anna.statuses.includes('server-borta'));
+  });
+
+  it('avvisar andra webbplatser', async () => {
+    const { url } = await start();
+    await expect(createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket: socketWith('https://evil.example') })).rejects.toThrow('Servern svarar inte.');
+    const r = raw(url, 'https://evil.example');
+    await expect(r.opened).rejects.toThrow(/403/);
+  });
+
+  it('visar hälsan och tillåter bara egen origin', async () => {
+    const { http } = await start();
+    const ok = await fetch(`${http}/halsa`, { headers: { origin: ORIGIN } });
+    expect(await ok.json()).toEqual({ ok: true, bord: 0, max: 10 });
+    expect(ok.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    const other = await fetch(`${http}/halsa`, { headers: { origin: 'https://evil.example' } });
+    expect(other.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('säger till när servern är full', async () => {
+    const { url } = await start({ maxTables: 1 });
+    await createTable(url, { name: 'A', game: 'gnav' }, { createSocket });
+    await expect(createTable(url, { name: 'B', game: 'gnav' }, { createSocket })).rejects.toThrow(/Servern är full/);
+  });
+
+  it('stänger förbindelser med felaktiga, för stora eller för många meddelanden', async () => {
+    const { url } = await start({ limits: { msgsPerSec: 5 } });
+    const bad = raw(url);
+    await bad.opened;
+    bad.ws.send('inte json');
+    expect(await bad.closed).toBe(1003);
+
+    const big = raw(url);
+    await big.opened;
+    big.ws.send(JSON.stringify({ t: 'bord', code: 'x'.repeat(5000) }));
+    expect(await big.closed).toBe(1009);
+
+    const { code } = await createTable(url, { name: 'A', game: 'gnav' }, { createSocket });
+    const spam = raw(url);
+    await spam.opened;
+    spam.ws.send(JSON.stringify({ t: 'bord', code }));
+    for (let i = 0; i < 10; i++) spam.ws.send(JSON.stringify({ t: 'takeBack' }));
+    expect(await spam.closed).toBe(1008);
+  });
+
+  it('har en gräns för förbindelser per IP', async () => {
+    const { url } = await start({ limits: { perIp: 2 } });
+    const a = raw(url);
+    const b = raw(url);
+    await Promise.all([a.opened, b.opened]);
+    const c = raw(url);
+    await expect(c.opened).rejects.toThrow(/429/);
+  });
+
+  it('gör det dyrt att gissa bordskoder', async () => {
+    const { url } = await start({ limits: { unknownPerMin: 2 } });
+    for (let i = 0; i < 2; i++) {
+      const p = join(url, `GISS${i}A`, 'X');
+      await waitFor(() => p.statuses.includes('saknas'));
+    }
+    const r = raw(url);
+    await r.opened;
+    const reply = new Promise<string>((res) => r.ws.on('message', (d) => res(d.toString())));
+    r.ws.send(JSON.stringify({ t: 'bord', code: 'GISS9A' }));
+    expect(JSON.parse(await reply)).toEqual({ t: 'fel', message: 'För många försök. Vänta en stund.' });
+  });
+});
