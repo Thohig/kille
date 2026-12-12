@@ -13,7 +13,7 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 | `#botar` | Spela mot botar: välj spel, namn, botar, tid per drag, husregler | `Setup.tsx` |
 | `#samma-enhet` | Spela på samma enhet: flera namn, botar, husregler | `Setup.tsx` |
 | `#spel` | Pågående parti på den här enheten | `LocalGame.tsx` |
-| `#skapa-rum` | Namn och "På servern" eller "I din flik"; skapar ett bord eller ett rum | `Room.tsx` |
+| `#skapa-rum` | Namn och "På servern" eller "I din flik", och vid servern Privat eller Öppet; skapar ett bord eller ett rum | `Room.tsx` |
 | `#ga-med` | Skriv in en kod eller länk. En ensam kod provas först som bord, sedan som rum | `Room.tsx` |
 | `#rum=KOD` | Lobby och parti i ett rum i fliken | `Room.tsx` |
 | `#bord=KOD` | Lobby och parti vid ett bord på servern | `Bord.tsx` |
@@ -21,6 +21,17 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 
 **Startsidan** har knapparna Fortsätt pågående parti (om det finns ett), Spela mot botar, Spela på
 samma enhet, Skapa rum, Gå med i rum, Korten förklarade och Välj kortlek.
+
+När bordstjänsten svarar finns dessutom delen **Spela med andra**
+([`Andra.tsx`](../src/ui/Andra.tsx)) mellan Gå med i rum och Korten förklarade:
+
+- en spelväljare (som minns spelet) och **Snabbspel**;
+- **Öppna bord** med spel, antal spelare, tid per drag och märkena Snabbspel och Egna regler,
+  och knappen **Sätt dig**;
+- **Pågår just nu** med antal spelare och människor, och knappen **Titta**.
+
+Listan hämtas var 5:e sekund medan fliken syns. Delen laddas för sig och bara när sidan byggs med
+`VITE_BORD_URL`.
 
 **Rum och bord** delar lobbyn ([`Lobby.tsx`](../src/ui/Lobby.tsx)). Värdens knappar går via
 [`hostControls.ts`](../src/ui/hostControls.ts) som kommandon, och visas för den vars plats är värd
@@ -30,6 +41,11 @@ just nu. Vid ett bord finns dessutom:
   **I din flik** i Skapa rum;
 - banners för "Anslutningen bröts. Försöker igen…", "Servern svarar inte", "Du är värd nu" och
   bord som stängs;
+- vid öppna bord en rad om att bordet syns för alla och att alla får ett slumpat namn, och ingen
+  fråga om namn för den som kommer från startsidan;
+- vid snabbbord rubriken Snabbspel, en nedräkning till start och de fasta reglerna i stället för
+  spelväljaren, timern och husreglerna;
+- för åskådare vid ett öppet bord, när partiet är slut, knappen **Ta en bots plats i nästa parti**;
 - **Nästa runda** och **Spela igen** för alla spelare, och **Lämna bordet** (med en fråga först);
 - en egen sida när bordet inte finns.
 
@@ -169,6 +185,8 @@ fel, till exempel i privat läge).
 | `kille.rum.<KOD>` | Värdens snapshot för ett rum |
 | `kille.token.<KOD>` | Din token i ett rum, för att få tillbaka din plats |
 | `kille.bordtoken.<KOD>` | Din token vid ett bord på servern (även i `sessionStorage`, så att två flikar blir två spelare) |
+| `kille.snabbspel` | Senast valda spel för Snabbspel |
+| `kille.oppet.<KOD>` | Bara i `sessionStorage`: bordet är öppet, så sidan frågar inte efter namn |
 
 ## Tillgänglighet
 

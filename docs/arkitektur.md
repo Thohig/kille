@@ -158,10 +158,10 @@ Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
 
 ## Sparade partier
 
-- **Värden** sparar ett snapshot (version 3: spel, platser, regler, inställningar, state och när
-  partiet skapades) efter varje ändring: `kille.parti.lokalt` för partier på den här enheten,
+- **Värden** sparar ett snapshot (version 4: spel, platser, regler, inställningar, state, när
+  partiet skapades och om bordet är öppet eller ett snabbbord) efter varje ändring: `kille.parti.lokalt` för partier på den här enheten,
   `kille.rum.<KOD>` för rum, och `<KILLE_DATA>/<KOD>.json` för bord på servern.
-  `GameHost.restore` läser in det igen, även version 1 och 2.
+  `GameHost.restore` läser in det igen, även version 1–3 (som privata bord).
 - **Klienter** sparar sin token i `kille.token.<KOD>` (rum) eller `kille.bordtoken.<KOD>` (bord)
   och får tillbaka sin plats med den.
 

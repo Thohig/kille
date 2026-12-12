@@ -1,7 +1,8 @@
-# Öppna bord och snabbspel (förslag)
+# Öppna bord och snabbspel
 
-Status: **förslag, inget är byggt.** Skrivet 2026-12-12. Besluten togs samma dag (se
-[Beslut](#beslut)): ägaren valde alla rekommenderade alternativ.
+Status: **byggt, utom Dagens parti (steg 7).** Förslaget skrevs 2026-12-12 och besluten togs samma
+dag (se [Beslut](#beslut)): ägaren valde alla rekommenderade alternativ. Varje steg har en
+*Byggt*-anteckning om vad som blev annorlunda.
 
 Nivå 4 gör det möjligt att spela med folk man inte känner. Nivå 3 (bord på servern, se
 [server.md](server.md)) är klar, och allt här bygger på den: samma bordstjänst, samma `GameHost`,
@@ -262,3 +263,4 @@ Varje steg går att prova för sig och lämnar privata bord och rum orörda.
 7. **Dagens parti** byggs senare, som en egen uppgift (beslut 7).
 8. **Dokumentation och utläggning.** `natverk.md`, `granssnitt.md`, README. Utläggningen sker av sig
    själv vid push till `main`; ingen ändring på servern behövs.
+   *Byggt.* Också `arkitektur.md` (snapshot version 4) och gränserna i `server.md`.

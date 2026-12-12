@@ -142,6 +142,9 @@ server/
 | Förbindelser per IP | 20 | Skydd mot en enskild flik eller ett skript som öppnar många. |
 | Nya bord per IP | 10 per timme | |
 | Okända koder per IP | 20 per minut | Gör det dyrt att gissa koder. |
+| Öppna bord per IP | 2 samtidigt | Se [oppna-bord.md](oppna-bord.md). |
+| Snabbspel per IP | 30 per timme | |
+| Listan | räknas om högst en gång per sekund | `Cache-Control: max-age=2`. |
 
 Origin-kontrollen stoppar andra webbplatser, inte skript utanför en webbläsare som sätter egen
 `Origin`. Gränserna per IP är skyddet mot dem. Bakom Caddy hämtas IP från `X-Forwarded-For`, bara

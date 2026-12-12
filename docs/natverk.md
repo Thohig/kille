@@ -38,6 +38,7 @@ förbindelsen.
 | `{ t: 'hello', name, token? }` | Gå med. Med en token från förut får man tillbaka sin plats. |
 | `{ t: 'act', action }` | Ett drag, till exempel `{ type: 'swap' }` eller `{ type: 'play', card: 17 }`. |
 | `{ t: 'takeBack' }` | Ta tillbaka kontrollen från AI:n. |
+| `{ t: 'takeSeat' }` | Åskådare vid ett öppet bord: ta en bots plats (eller platsen efter någon som lämnat) när partiet är slut. Platsen spelar från nästa parti. |
 | `{ t: 'leave' }` | Lämna platsen för gott. I lobbyn tas platsen bort; under partiet spelar AI:n resten och token slutar gälla. Värden kan bara lämna när värdskapet kan flytta (`hostTransfer`, inte i rum i fliken). |
 | `{ t: 'cmd', cmd }` | Värdkommando: `setGame`, `addBot`, `removeSeat`, `setRules`, `setSettings`, `start`, `restart`, `backToLobby`, `nextRound`. Bara värdens plats får ge dem (med `anyoneAdvances` får alla spelare ge `nextRound` och `restart`). Varje fält kontrolleras; husregler med [`sanitize.ts`](../src/net/sanitize.ts). Även värden i ett rum i fliken skickar dem genom sin egen lokala förbindelse ([`ui/hostControls.ts`](../src/ui/hostControls.ts)). |
 
@@ -46,7 +47,7 @@ förbindelsen.
 | Meddelande | Betydelse |
 |---|---|
 | `{ t: 'welcome', seat, token }` | Din plats och din token (spara den). `seat: null` betyder åskådare. |
-| `{ t: 'lobby', lobby }` | Spel, platser (anslutna, värd, botar, AI, lämnade), husregler, inställningar, om partiet har börjat. |
+| `{ t: 'lobby', lobby }` | Spel, platser (anslutna, värd, botar, AI, lämnade), husregler, inställningar, om partiet har börjat. Vid bord också `open`, `quick`, `maxSeats` och, vid snabbbord i lobbyn, `startsInMs`. |
 | `{ t: 'view', view, seq }` | Din vy av partiet. `seq` räknas upp vid varje ändring. |
 | `{ t: 'clock', clock }` | Vems drag som tidsätts och hur många millisekunder som är kvar; när nästa runda startar. |
 | `{ t: 'auto', seat, reason, seq }` | Värden gjorde ett drag åt någon (`timeout`, `ai` eller `disconnected`). |
@@ -113,6 +114,29 @@ beskrivningen, gränserna och besluten finns i [server.md](server.md).
    resten och token slutar gälla.
 6. **Stängning.** Bord utan anslutna spelare stängs efter 10 minuter och alla bord efter
    12 timmar. Borden sparas som filer och överlever att tjänsten startas om.
+
+### Öppna bord och snabbspel
+
+Hela förslaget och besluten finns i [oppna-bord.md](oppna-bord.md).
+
+- **Öppna bord** skapas med `{ t: 'skapa', …, open: true }` och syns i listan för alla. Platserna
+  följer spelets `maxPlayers` (inte 10), och högst 2 öppna bord per IP får finnas samtidigt.
+- **Slumpade namn.** Vid öppna bord ger tjänsten varje spelare ett namn som "Glada Ekorren"
+  ([`server/names.ts`](../server/names.ts)), och namnet i `hello` används inte. Då finns ingen
+  fritext som främlingar kan skriva till varandra.
+- **Listan.** `GET <adress>/lista` ger öppna bord i lobbyn (högst 20, äldst först), öppna partier
+  som pågår (högst 10) och antal pågående partier per spel, också privata. Inga namn eller token.
+  Svaret räknas om högst en gång per sekund. Sidan läser det med `fetchListing()` och
+  kontrollerar det med `parseListing()` ([`ws.ts`](../src/net/ws.ts)).
+- **Snabbspel.** `{ t: 'snabbspel', game }` ger en plats vid det äldsta snabbbordet för spelet som
+  står i lobbyn och har en ledig plats, eller vid ett nytt. Svaret är `skapat` med kod och token.
+  Högst 30 per IP och timme.
+- **Snabbbord** har 5 platser i Enkortskille och Gnav och 4 i de andra spelen, standardregler,
+  30 sekunder per drag och AI som tar över. De har ingen värd: alla kommandon utom
+  `nextRound` och `restart` avvisas. Nedräkningen på 20 sekunder börjar när första människan
+  sätter sig. När tiden är ute, eller alla platser är tagna, fyller botar resten och partiet
+  startar.
+- **Botplats mellan partier** med `takeSeat`, se protokollet ovan.
 
 ## Säkerhet och integritet
 

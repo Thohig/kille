@@ -28,6 +28,11 @@ partiet som spelas finns också i spelet bakom knappen **?**.
 - **Bord på servern** via länken `…/#bord=KOD`. Partiet fortsätter även när den som skapade bordet
   stänger fliken: värdskapet går vidare till nästa spelare, och borden överlever att tjänsten
   startas om. Finns när sidan byggs med `VITE_BORD_URL` ([docs/server.md](docs/server.md)).
+- **Spela med andra** på startsidan när servern svarar: **Snabbspel** sätter dig vid ett bord med
+  andra som väntar, och efter 20 sekunder fyller botar de tomma platserna. Där finns också
+  **öppna bord** att sätta sig vid och partier att titta på. Vid öppna bord får alla ett slumpat
+  namn, och en åskådare kan ta en bots plats när partiet är slut
+  ([docs/oppna-bord.md](docs/oppna-bord.md)).
 - **Rum i fliken** via länken `…/#rum=KOD`, med WebRTC direkt mellan webbläsarna. Fungerar alltid,
   även när servern ligger nere. Den som tappar anslutningen får tillbaka sin plats via samma länk.
   Värden kan fylla tomma platser med botar, både i rum och på bord.
@@ -70,6 +75,7 @@ TURN: [docs/utveckling.md](docs/utveckling.md).
 | [docs/arkitektur.md](docs/arkitektur.md) | Regelmotorn, `GameDef`, värden, timer och AI, botar, tester |
 | [docs/natverk.md](docs/natverk.md) | Protokollet, rum, bord, WebRTC och återanslutning |
 | [docs/server.md](docs/server.md) | Bordstjänsten: hur den är byggd, gränser, säkerhet och utläggning |
+| [docs/oppna-bord.md](docs/oppna-bord.md) | Öppna bord, snabbspel, slumpade namn och botplats |
 | [docs/kortlekar.md](docs/kortlekar.md) | Kortlekarna, gravyrskriptet och den vanliga kortleken |
 | [docs/granssnitt.md](docs/granssnitt.md) | Skärmar, spelborden, kortstorlekar, ljud och lagring |
 | [docs/utveckling.md](docs/utveckling.md) | Köra lokalt, deploy, arbetssätt och kända begränsningar |

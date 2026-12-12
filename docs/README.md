@@ -8,6 +8,6 @@
 | [kortlekar.md](kortlekar.md) | Kortlekarna, de parkerade lekarna, gravyrskriptet och den vanliga kortleken. |
 | [granssnitt.md](granssnitt.md) | Skärmar, spelborden, regelpanelen, kortstorlekar, förstoring, ljud och lagring. |
 | [utveckling.md](utveckling.md) | Köra lokalt, deploy, arbetssätt, lägga till ett spel och kända begränsningar. |
-| [oppna-bord.md](oppna-bord.md) | Förslag: öppna bord, snabbspel och slumpade namn (nivå 4) |
+| [oppna-bord.md](oppna-bord.md) | Öppna bord, snabbspel, slumpade namn och botplats (nivå 4) |
 | [server.md](server.md) | Förslag (inte byggt): bord på en server med WebSocket och en bordstjänst i Node. |
 | [beslut.md](beslut.md) | Beslut som är svåra att ändra eller som ägaren har bestämt. |
