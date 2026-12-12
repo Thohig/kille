@@ -6,7 +6,11 @@ import { GameClient } from '../src/net/client';
 import { DISCONNECT_GRACE_MS, HOST_AWAY_MS } from '../src/net/host';
 import { cardsVisibleIn } from '../src/net/testHelpers';
 import { createTable, openTable, type SocketLike, type TableStatus } from '../src/net/ws';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { DEFAULT_LIMITS, startServer, type Limits, type RunningServer } from './app';
+import { FileStorage } from './fileStorage';
 
 const ORIGIN = 'http://test.local';
 const socketWith = (origin: string) => (url: string) => new WebSocket(url, { origin }) as unknown as SocketLike;
@@ -25,9 +29,10 @@ afterEach(async () => {
   running = null;
 });
 
-async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?: () => number } = {}) {
+async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?: () => number; port?: number; storage?: FileStorage } = {}) {
   running = await startServer({
-    port: 0,
+    port: opts.port ?? 0,
+    storage: opts.storage,
     hostname: '127.0.0.1',
     path: '/kille',
     origins: [ORIGIN],
@@ -234,5 +239,30 @@ describe('bordstjänsten', () => {
     const reply = new Promise<string>((res) => r.ws.on('message', (d) => res(d.toString())));
     r.ws.send(JSON.stringify({ t: 'bord', code: 'GISS9A' }));
     expect(JSON.parse(await reply)).toEqual({ t: 'fel', message: 'För många försök. Vänta en stund.' });
+  });
+
+  it('partiet överlever en omstart av tjänsten', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kille-omstart-'));
+    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const first = await start({ storage: new FileStorage(dir, 20) });
+    const { code, token } = await createTable(first.url, { name: 'Anna', game: 'gnav', settings: { turnSeconds: 0, takeover: false } }, { createSocket });
+    const anna = join(first.url, code, 'Anna', token);
+    await waitFor(() => anna.client.seat.value !== null);
+    anna.client.command({ type: 'addBot' });
+    anna.client.command({ type: 'start' });
+    await waitFor(() => anna.client.view.value !== null);
+    const state = structuredClone(first.server.tables.get(code)!.host.state);
+
+    const port = first.server.port;
+    await first.server.close();
+    running = null;
+    await waitFor(() => anna.statuses.includes('tappad'));
+
+    const second = await start({ port, storage: new FileStorage(dir, 20) });
+    expect(second.server.tables.get(code)!.host.state).toEqual(state);
+    await waitFor(() => anna.statuses.filter((s) => s === 'ansluten').length === 2);
+    await waitFor(() => second.server.tables.get(code)!.host.lobby().seats[0].connected);
+    expect(anna.client.seat.value).toBe('s1');
+    expect(anna.client.lobby.value?.seats[0].isHost).toBe(true);
   });
 });

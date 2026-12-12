@@ -429,6 +429,13 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
    - Utan lagring försvinner alla bord vid omstart; klienterna får då `saknas`.
 5. **Lagring per bord.** `FileStorage`, snapshot version 3, återställning vid start, städning.
    Tester med tillfällig mapp.
+   *Byggt.* `server/fileStorage.ts` skriver efter 500 ms via en `.tmp`-fil, med mappen 700 och
+   filerna 600. `Tables.restoreAll()` körs när tjänsten startar och tar bort trasiga och för gamla
+   bord. Vid avslut (SIGTERM, Ctrl-C) sparas alla bord; bord som stängs för att de är tomma eller
+   gamla tas bort från disk. Efter en omstart räknas ingen som ansluten förrän de återansluter, så
+   tomma bord stängs som vanligt efter 10 minuter. Snapshot version 3 har `createdAt`; version 1
+   och 2 från webbläsaren läses som förut. Provat på riktigt: ett bord överlever att tjänsten
+   stoppas och startas igen, och klienten återansluter till samma plats.
 6. **Gränssnittet för bord.** Route `#bord=KOD`, valet i "Skapa rum", "Gå med", `TableView`,
    banners, `/halsa` och fallback till rum. Provas lokalt enligt listan ovan.
 7. **Dokumentation.** `natverk.md`, `utveckling.md`, `beslut.md` och README.

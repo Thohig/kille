@@ -1,8 +1,9 @@
 // Alla bord i bordstjänsten: skapa, slå upp, gemensam klocka och städning.
 import { GAMES } from '../src/games';
 import { newRoomCode } from '../src/net/code';
-import { GameHost } from '../src/net/host';
+import { GameHost, type HostOptions } from '../src/net/host';
 import type { CreateRequest } from '../src/net/ws';
+import type { FileStorage } from './fileStorage';
 
 export interface TablesConfig {
   /** Högst så här många bord samtidigt. */
@@ -14,6 +15,8 @@ export interface TablesConfig {
   /** Hur länge botar "tänker" (ms). */
   botDelay?: number;
   now?: () => number;
+  /** Lagring per bord. Utan den försvinner borden vid omstart. */
+  storage?: FileStorage;
 }
 
 export interface Table {
@@ -58,16 +61,8 @@ export class Tables {
     if (!GAMES.some((g) => g.id === req.game)) throw new Error('Okänt spel.');
 
     let code = newRoomCode();
-    while (this.tables.has(code)) code = newRoomCode();
-    const host = new GameHost({
-      manualClock: true,
-      hostTransfer: true,
-      anyoneAdvances: true,
-      botDelay: this.config.botDelay,
-      now: this.now,
-      // Aldrig Nodes egen localStorage. Fillagring kommer i steg 5.
-      storage: undefined,
-    });
+    while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
+    const host = new GameHost(this.hostOptions(code));
     host.setGame(req.game);
     const seat = host.addHuman(req.name, true);
     // Samma kontroller som för värdkommandon över nätverket.
@@ -77,11 +72,47 @@ export class Tables {
     ].filter(Boolean);
     if (errors.length) {
       host.dispose();
+      host.clearSaved();
       throw new Error(errors[0]!);
     }
-    const now = this.now();
-    this.tables.set(code, { code, host, createdAt: now, lastHumanAt: now });
+    this.tables.set(code, { code, host, createdAt: host.createdAt, lastHumanAt: this.now() });
     return { code, token: seat.token! };
+  }
+
+  /**
+   * Läser in sparade bord efter en omstart. Trasiga och för gamla bord tas bort.
+   * Ingen räknas som ansluten, så tomma bord stängs som vanligt efter emptyMs.
+   */
+  restoreAll(): number {
+    const storage = this.config.storage;
+    if (!storage) return 0;
+    const now = this.now();
+    let restored = 0;
+    for (const code of storage.keys()) {
+      if (this.tables.has(code)) continue;
+      const host = this.tables.size < this.config.maxTables ? GameHost.restore({ ...this.hostOptions(code), storageKey: code }) : null;
+      if (!host || now - host.createdAt >= this.config.maxAgeMs) {
+        host?.dispose();
+        storage.removeItem(code);
+        continue;
+      }
+      this.tables.set(code, { code, host, createdAt: host.createdAt, lastHumanAt: now });
+      restored++;
+    }
+    return restored;
+  }
+
+  private hostOptions(code: string): HostOptions {
+    return {
+      manualClock: true,
+      hostTransfer: true,
+      anyoneAdvances: true,
+      botDelay: this.config.botDelay,
+      now: this.now,
+      storageKey: code,
+      // Aldrig Nodes eget localStorage: fil per bord, eller ingen lagring alls.
+      storage: this.config.storage,
+    };
   }
 
   /** Den gemensamma klockan: timer, AI och flytt av värdskap på alla bord. */
@@ -99,13 +130,18 @@ export class Tables {
     }
   }
 
+  /** Stänger ett bord. Vid avslut sparas det och kan återställas; annars tas filen bort. */
   close(t: Table, reason: CloseReason): void {
     if (!this.tables.delete(t.code)) return;
     for (const cb of this.closed) cb(t, reason);
+    // dispose stänger länkarna, och GameHost sparar då en sista gång. Ta bort filen efteråt.
     t.host.dispose();
+    if (reason !== 'avslut') t.host.clearSaved();
   }
 
+  /** Stänger alla bord inför avslut och skriver allt som väntar till disk. */
   dispose(): void {
     for (const t of [...this.tables.values()]) this.close(t, 'avslut');
+    this.config.storage?.flush();
   }
 }

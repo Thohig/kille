@@ -7,13 +7,18 @@
 //   KILLE_MAX_BORD    200
 //   KILLE_TOM_MIN     10   (minuter utan spelare innan ett bord stängs)
 //   KILLE_MAX_TIMMAR  12
+//   KILLE_DATA        ./data/bord (en fil per bord)
 import { DEFAULT_LIMITS, startServer } from './app';
+import { FileStorage } from './fileStorage';
 
 const env = process.env;
 const num = (key: string, fallback: number) => {
   const v = Number(env[key]);
   return Number.isFinite(v) && v > 0 ? v : fallback;
 };
+
+const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`);
+const storage = new FileStorage(env.KILLE_DATA || './data/bord', 500, (e) => log(`kunde inte spara: ${e instanceof Error ? e.message : String(e)}`));
 
 const server = await startServer({
   port: num('KILLE_PORT', 8787),
@@ -24,7 +29,8 @@ const server = await startServer({
   emptyMs: num('KILLE_TOM_MIN', 10) * 60_000,
   maxAgeMs: num('KILLE_MAX_TIMMAR', 12) * 3_600_000,
   limits: DEFAULT_LIMITS,
-  log: (line) => console.log(`${new Date().toISOString()} ${line}`),
+  storage,
+  log,
 });
 
 let stopping = false;

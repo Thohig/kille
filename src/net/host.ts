@@ -21,7 +21,9 @@ export interface Seat {
 }
 
 interface Snapshot {
-  version: 2;
+  version: 3;
+  /** När partiet (bordet) skapades, ms sedan 1970. */
+  createdAt: number;
   game: GameId;
   seats: Seat[];
   rules: unknown;
@@ -64,6 +66,8 @@ export interface HostOptions {
   manualClock?: boolean;
   /** Alla spelare får gå vidare till nästa runda och spela igen, inte bara värden. */
   anyoneAdvances?: boolean;
+  /** När bordet skapades (standard: nu). Sparas och återställs. */
+  createdAt?: number;
   /**
    * Värdskapet flyttar till nästa anslutna människa när värden är borta i
    * HOST_AWAY_MS eller lämnar. Av i rum i fliken, där värden håller partiet.
@@ -85,6 +89,8 @@ export class GameHost {
   rules: unknown = getGame('enkortskille').withDefaults();
   settings: HostSettings = { ...DEFAULT_SETTINGS };
   state: unknown | null = null;
+  /** När bordet skapades. */
+  createdAt: number;
   private seq = 0;
   private nextSeat = 1;
   private links = new Map<string, Set<HostLink>>();
@@ -104,6 +110,7 @@ export class GameHost {
     // `storage: undefined` uttryckligen betyder ingen lagring (Node 25+ har ett eget localStorage).
     this.storage = 'storage' in opts ? opts.storage : typeof localStorage !== 'undefined' ? localStorage : undefined;
     this.now = opts.now ?? Date.now;
+    this.createdAt = opts.createdAt ?? this.now();
     if (!opts.manualClock) {
       // Tidsstämplar i stället för långa setTimeout: tål att webbläsaren bromsar bakgrundsflikar.
       this.interval = setInterval(() => this.tick(), 500);
@@ -123,14 +130,19 @@ export class GameHost {
       return null;
     }
     try {
-      const snap = JSON.parse(raw) as Snapshot | { version: 1; seats: Seat[]; rules: unknown; state: unknown; nextSeat: number };
+      const snap = JSON.parse(raw) as
+        | Snapshot
+        | Omit<Snapshot, 'version' | 'createdAt'> & { version: 2 }
+        | { version: 1; seats: Seat[]; rules: unknown; state: unknown; nextSeat: number };
+      if (!Array.isArray(snap.seats)) throw new Error('Trasig sparning');
       host.seats = snap.seats;
       host.nextSeat = snap.nextSeat;
       host.state = snap.state;
-      if (snap.version === 2) {
-        host.game = snap.game;
+      if (snap.version === 2 || snap.version === 3) {
+        host.game = getGame(snap.game).id;
         host.settings = { ...DEFAULT_SETTINGS, ...snap.settings };
       }
+      if (snap.version === 3 && Number.isFinite(snap.createdAt)) host.createdAt = snap.createdAt;
       host.rules = host.def.withDefaults(snap.rules as never);
     } catch {
       host.dispose();
@@ -649,7 +661,8 @@ export class GameHost {
   private save(): void {
     if (!this.opts.storageKey || !this.storage) return;
     const snap: Snapshot = {
-      version: 2,
+      version: 3,
+      createdAt: this.createdAt,
       game: this.game,
       seats: this.seats,
       rules: this.rules,

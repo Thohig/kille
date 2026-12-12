@@ -603,3 +603,35 @@ describe('värdskap som flyttar och att lämna', () => {
     restored.dispose();
   });
 });
+
+describe('sparat format', () => {
+  it('version 3 sparar när bordet skapades', () => {
+    const storage = memoryStorage();
+    const host = new GameHost({ storageKey: 'k', storage, botDelay: 0, manualClock: true, createdAt: 1234 });
+    host.addHuman('Anna', true);
+    expect(JSON.parse(storage.getItem('k')!)).toMatchObject({ version: 3, createdAt: 1234 });
+    const restored = GameHost.restore({ storageKey: 'k', storage, botDelay: 0, manualClock: true })!;
+    expect(restored.createdAt).toBe(1234);
+    host.dispose();
+    restored.dispose();
+  });
+
+  it('läser äldre sparningar (version 2) från webbläsaren', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'k',
+      JSON.stringify({ version: 2, game: 'gnav', seats: [{ id: 's1', name: 'Anna', kind: 'human', isHost: true }], rules: {}, settings: { turnSeconds: 15 }, state: null, nextSeat: 2 }),
+    );
+    const restored = GameHost.restore({ storageKey: 'k', storage, botDelay: 0, manualClock: true, now: () => 99 })!;
+    expect(restored.game).toBe('gnav');
+    expect(restored.settings).toEqual({ turnSeconds: 15, takeover: true });
+    expect(restored.createdAt).toBe(99);
+    restored.dispose();
+  });
+
+  it('avvisar trasiga sparningar', () => {
+    const storage = memoryStorage();
+    storage.setItem('k', 'null');
+    expect(GameHost.restore({ storageKey: 'k', storage, manualClock: true })).toBeNull();
+  });
+});

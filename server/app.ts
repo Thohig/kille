@@ -99,6 +99,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   const log = config.log ?? (() => {});
   const limits = config.limits;
   const tables = new Tables(config);
+  const restored = tables.restoreAll();
+  if (restored) log(`${restored} sparade bord återställda`);
   const sockets = new Map<string, Set<WebSocket>>();
   const perIp = new Map<string, number>();
   const creates = limiter(limits.createsPerHour, 3_600_000, now);
