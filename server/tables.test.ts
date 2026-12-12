@@ -197,10 +197,25 @@ describe('snabbspel i Tables', () => {
 
     tables.quickPlay('hjarter');
     tables.quickPlay('hjarter');
-    // Fullt (4 i Hjärter) och därmed startat vid nästa tick.
+    // Fullt (4 i Hjärter) och därmed startat vid nästa tick, när alla har anslutit.
+    for (const seat of t.seats) t.attach(createLocalLink().host, seat.id);
     tables.tick();
     expect(t.state).not.toBeNull();
     expect(tables.quickPlay('hjarter').code).not.toBe(a.code);
+    tables.dispose();
+  });
+
+  it('platser som ingen ansluter till tas bort och startar inget parti', () => {
+    const { tables, clock } = setup(10);
+    const codes = [0, 1, 2, 3].map(() => tables.quickPlay('hjarter').code);
+    const t = tables.get(codes[0])!.host;
+    expect(new Set(codes).size).toBe(1);
+    tables.tick();
+    expect(t.state).toBeNull();
+    clock.advance(15_000);
+    tables.tick();
+    expect(t.seats).toHaveLength(0);
+    expect(t.state).toBeNull();
     tables.dispose();
   });
 

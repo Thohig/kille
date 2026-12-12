@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerView } from '../engine/types';
-import { AUTO_NEXT_ROUND_MS, DISCONNECT_GRACE_MS, GameHost, HOST_AWAY_MS, MAX_SEATS, QUICK_SIZE, QUICK_WAIT_MS } from './host';
+import { AUTO_NEXT_ROUND_MS, CLAIM_MS, DISCONNECT_GRACE_MS, GameHost, HOST_AWAY_MS, LOBBY_AWAY_MS, MAX_SEATS, QUICK_SIZE, QUICK_WAIT_MS } from './host';
 import { createLocalLink } from './local';
 import type { HostCommand, HostMsg } from './protocol';
 import { sanitizeRules } from './sanitize';
@@ -707,10 +707,84 @@ describe('namn vid öppna bord', () => {
   });
 });
 
+describe('platser utan förbindelse (dropAbsent)', () => {
+  function lobby(dropAbsent = true) {
+    const clock = fakeClock();
+    const host = new GameHost({ storage: undefined, botDelay: 0, manualClock: true, open: true, hostTransfer: true, dropAbsent, now: clock.now });
+    host.setGame('gnav');
+    const anna = host.addHuman('Anna', true);
+    const annaLink = connect(host, anna.id);
+    return { host, clock, anna, annaLink };
+  }
+
+  it('tar bort en plats som ingen ansluter till efter CLAIM_MS', () => {
+    const { host, clock, anna } = lobby();
+    const bo = host.addHuman('Bo');
+    clock.advance(CLAIM_MS - 1);
+    host.tick();
+    expect(host.seats).toHaveLength(2);
+    clock.advance(1);
+    host.tick();
+    expect(host.seats.map((s) => s.id)).toEqual([anna.id]);
+    expect(host.seats.some((s) => s.id === bo.id)).toBe(false);
+    host.dispose();
+  });
+
+  it('ger den som tappat förbindelsen LOBBY_AWAY_MS att komma tillbaka', () => {
+    const { host, clock } = lobby();
+    const bo = host.addHuman('Bo');
+    const link = connect(host, bo.id);
+    link.client.close();
+    clock.advance(LOBBY_AWAY_MS - 1);
+    host.tick();
+    expect(host.seats).toHaveLength(2);
+    connect(host, bo.id);
+    clock.advance(LOBBY_AWAY_MS);
+    host.tick();
+    expect(host.seats).toHaveLength(2);
+    host.dispose();
+  });
+
+  it('tar bort den som varit borta för länge, men aldrig värden och aldrig under partiet', () => {
+    const { host, clock, anna } = lobby();
+    const bo = host.addHuman('Bo');
+    connect(host, bo.id).client.close();
+    clock.advance(LOBBY_AWAY_MS);
+    host.tick();
+    expect(host.seats.map((s) => s.id)).toEqual([anna.id]);
+
+    // Värden är borta men ingen annan är ansluten: värdskapet och platsen ligger kvar.
+    const { host: h2, clock: c2, annaLink } = lobby();
+    annaLink.client.close();
+    c2.advance(LOBBY_AWAY_MS * 2);
+    h2.tick();
+    expect(h2.seats).toHaveLength(1);
+
+    // Under partiet tas ingen plats bort; AI:n spelar i stället.
+    const { host: h3, clock: c3 } = lobby();
+    h3.addHuman('Bo');
+    h3.addBot();
+    h3.start(1);
+    c3.advance(LOBBY_AWAY_MS);
+    h3.tick();
+    expect(h3.seats).toHaveLength(3);
+    [host, h2, h3].forEach((h) => h.dispose());
+  });
+
+  it('är av i rum i fliken', () => {
+    const { host, clock } = lobby(false);
+    host.addHuman('Bo');
+    clock.advance(LOBBY_AWAY_MS * 10);
+    host.tick();
+    expect(host.seats).toHaveLength(2);
+    host.dispose();
+  });
+});
+
 describe('snabbbord', () => {
   function quick(game: 'hjarter' | 'gnav' = 'hjarter') {
     const clock = fakeClock();
-    const host = new GameHost({ storage: undefined, botDelay: 0, manualClock: true, quick: true, hostTransfer: true, anyoneAdvances: true, now: clock.now });
+    const host = new GameHost({ storage: undefined, botDelay: 0, manualClock: true, quick: true, hostTransfer: true, anyoneAdvances: true, dropAbsent: true, now: clock.now });
     host.setGame(game);
     return { host, clock };
   }
@@ -731,10 +805,10 @@ describe('snabbbord', () => {
   it('startar med botar när nedräkningen är slut', () => {
     const { host, clock } = quick('gnav');
     expect(host.lobby().startsInMs).toBeNull();
-    host.addHuman('A', false);
+    connect(host, host.addHuman('A', false).id);
     host.tick();
     expect(host.lobby().startsInMs).toBe(QUICK_WAIT_MS);
-    host.addHuman('B', false);
+    connect(host, host.addHuman('B', false).id);
     clock.advance(QUICK_WAIT_MS - 1);
     host.tick();
     expect(host.state).toBeNull();
@@ -747,12 +821,30 @@ describe('snabbbord', () => {
     host.dispose();
   });
 
-  it('startar direkt när alla platser är tagna av människor', () => {
+  it('startar direkt när alla platser är tagna av anslutna människor', () => {
     const { host } = quick('hjarter');
-    for (let i = 0; i < 4; i++) host.addHuman(`P${i}`, false);
+    for (let i = 0; i < 4; i++) connect(host, host.addHuman(`P${i}`, false).id);
     host.tick();
     expect(host.state).not.toBeNull();
     expect(host.seats.every((s) => s.kind === 'human')).toBe(true);
+    host.dispose();
+  });
+
+  it('platser som ingen ansluter till startar inte partiet och tas bort', () => {
+    const { host, clock } = quick('hjarter');
+    const anna = host.addHuman('Anna', false);
+    connect(host, anna.id);
+    for (let i = 0; i < 3; i++) host.addHuman(`Fantom ${i}`, false);
+    host.tick();
+    // Fullt, men tre platser är inte anslutna: partiet startar inte direkt.
+    expect(host.state).toBeNull();
+    clock.advance(CLAIM_MS);
+    host.tick();
+    expect(host.seats.map((s) => s.id)).toEqual([anna.id]);
+    clock.advance(QUICK_WAIT_MS - CLAIM_MS);
+    host.tick();
+    expect(host.state).not.toBeNull();
+    expect(host.seats.map((s) => s.kind)).toEqual(['human', 'bot', 'bot', 'bot']);
     host.dispose();
   });
 

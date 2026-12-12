@@ -125,7 +125,7 @@ server/
 | Klocka | En `setInterval` på 500 ms anropar `tick()` på alla bord, i stället för en per bord. |
 | Ansluta | `bord`-meddelandet slår upp koden och kör `host.attach(hostLinkFromSocket(socket))`. |
 | Gränser | Se tabellen nedan. |
-| Städning | Varje minut: stäng bord utan anslutna människor sedan 10 minuter och alla bord äldre än 12 timmar. Stänga = skicka `fel` med förklaring, `dispose()`, ta bort filen. |
+| Städning | Varje minut: stäng bord utan anslutna människor sedan 10 minuter och alla bord äldre än 12 timmar. Stänga = skicka `fel` med förklaring, `dispose()`, ta bort filen. Bord som stängs inom 10 minuter för att de är gamla får `closing` (se nedan). |
 | Hälsa | `GET /halsa` svarar `{ ok: true, bord: 17 }`. Används av sidan för att avgöra om servern går att använda. |
 
 ### Gränser
@@ -134,7 +134,8 @@ server/
 |---|---|---|
 | Bord | högst 200 | Därefter `fel`: "Servern är full just nu. Skapa ett rum i fliken i stället." |
 | Bord utan människor | stängs efter 10 min | Botar räknas inte. Åskådare räknas inte (förslag). |
-| Bordets livslängd | 12 h från skapandet | Varning i spelet 10 minuter innan. |
+| Platser i lobbyn utan förbindelse | tas bort efter 15 s (aldrig ansluten) eller 60 s (tappad) | Gäller inte värden och bara innan partiet startat (`dropAbsent`, `CLAIM_MS`, `LOBBY_AWAY_MS` i `host.ts`). Annars kan vem som helst fylla öppna bord och snabbbord med platser som ingen använder. Ett fullt snabbbord startar direkt bara om alla människor är anslutna. |
+| Bordets livslängd | 12 h från skapandet | Varning i spelet 10 minuter innan: städningen skickar `{ t: 'closing', msLeft, maxAgeHours }` till alla vid bordet, och den som ansluter senare får det direkt. Sidan visar "Bordet stängs om N minuter" och räknar ned. |
 | Origin | `https://thohig.github.io` | Lista i `KILLE_ORIGINS`. Lokalt `http://localhost:5173`. |
 | Meddelandestorlek | 4 kB | Större stänger förbindelsen. `maxPayload` i `ws`. |
 | Meddelanden | 20 per sekund och förbindelse | Därefter stängs förbindelsen. |
@@ -388,7 +389,9 @@ inte en del av nivå 3.
 
 **Missbruk av tjänsten.** Serverns adress syns i sidans JavaScript, så skyddet är gränserna (se
 tabellen ovan): antal bord, förbindelser och nya bord per IP, meddelandestorlek och -takt.
-Origin-kontrollen stoppar andra webbplatser men inte skript utanför en webbläsare.
+Origin-kontrollen stoppar andra webbplatser men inte skript utanför en webbläsare. Platser i lobbyn
+som ingen är ansluten till tas bort (se tabellen), så att ett skript inte kan ta alla platser vid
+öppna bord och snabbbord utan att ansluta.
 
 **Indata.** Allt från klienten kontrolleras: drag mot spelets `legal()` (som idag), värdkommandon
 mot kända värden och regler genom `withDefaults`. Felaktig JSON eller okänd typ stänger
@@ -502,7 +505,8 @@ Varje steg går att testa för sig och lämnar rum i fliken orörda.
    visas), starta om tjänsten mitt i partiet (fliken återansluter och spelar vidare), kod som bord,
    okänd kod som rum, bord som saknas och tjänst som är nere. Provet i webbläsaren hittade att `onStatus` kunde
    missa `ansluten`; nu får en ny lyssnare den aktuella statusen direkt.
-   Inte gjort: varningen 10 minuter innan ett bord stängs. "Lämna bordet" (med `confirm`) är bara
+   Varningen 10 minuter innan ett bord stängs kom senare: `closing` i `HostMsg`, `CLOSING_WARNING_MS`
+   i `server/app.ts` och en banner i `ui/Bord.tsx`. Inte gjort: "Lämna bordet" (med `confirm`) är bara
    provat i enhetstesterna, inte i webbläsaren. Lokalt: starta tjänsten med
    `KILLE_ORIGINS=http://localhost:5173 npm run bord` och sidan med
    `VITE_BORD_URL=ws://localhost:8787/kille npm run dev`.

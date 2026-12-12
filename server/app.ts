@@ -5,7 +5,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { GameId } from '../src/games';
 import type { HostMsg } from '../src/net/protocol';
 import { hostLinkFromSocket, parseMessage, type CreateRequest, type ServiceReply, type SocketLike } from '../src/net/ws';
-import { TOO_MANY_TABLES, Tables, type CloseReason, type TablesConfig } from './tables';
+import { TOO_MANY_TABLES, Tables, type CloseReason, type Table, type TablesConfig } from './tables';
 
 export interface Limits {
   /** Största meddelande i byte. */
@@ -58,11 +58,15 @@ export const DEFAULT_LIMITS: Limits = {
   quickPerHour: 30,
 };
 
-const CLOSE_TEXT: Record<CloseReason, string | null> = {
-  tom: 'Bordet stängdes eftersom ingen spelare var ansluten på länge.',
-  gammal: 'Bordet har funnits i 12 timmar och har stängts.',
-  avslut: null,
-};
+/** Så här långt innan ett bord stängs för att det är gammalt får spelarna en varning. */
+export const CLOSING_WARNING_MS = 10 * 60_000;
+
+const closeText = (reason: CloseReason, maxAgeHours: number): string | null =>
+  reason === 'tom'
+    ? 'Bordet stängdes eftersom ingen spelare var ansluten på länge.'
+    : reason === 'gammal'
+      ? `Bordet har funnits i ${maxAgeHours} timmar och har stängts.`
+      : null;
 
 export interface RunningServer {
   port: number;
@@ -158,10 +162,24 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   };
   /** Har förbindelsen svarat på senaste pingen? */
   const alive = new WeakMap<WebSocket, boolean>();
+  const maxAgeHours = Math.round((config.maxAgeMs / 3_600_000) * 10) / 10;
+  /** Bord vars spelare redan fått varningen om att bordet snart stängs. */
+  const warned = new Set<string>();
+  const closingMsg = (t: Table): HostMsg => ({ t: 'closing', msLeft: Math.max(0, tables.msLeft(t)), maxAgeHours });
+  /** Varnar alla vid bord som stängs inom CLOSING_WARNING_MS. Nya förbindelser varnas när de ansluter. */
+  const warnClosing = () => {
+    for (const t of tables.all()) {
+      if (warned.has(t.code) || tables.msLeft(t) > CLOSING_WARNING_MS) continue;
+      warned.add(t.code);
+      const msg = JSON.stringify(closingMsg(t));
+      for (const ws of sockets.get(t.code) ?? []) ws.send(msg);
+    }
+  };
 
   tables.onClose((t, reason) => {
     createdBy.delete(t.code);
-    const text = CLOSE_TEXT[reason];
+    warned.delete(t.code);
+    const text = closeText(reason, maxAgeHours);
     for (const ws of sockets.get(t.code) ?? []) {
       if (text) ws.send(JSON.stringify({ t: 'error', message: text } satisfies HostMsg));
       ws.close(1001, 'Bordet stängs');
@@ -302,6 +320,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
         bound = true;
         reply({ t: 'bord-ok' });
         table.host.attach(hostLinkFromSocket(ws as unknown as SocketLike, (e) => log(`fel i bord: ${e instanceof Error ? e.message : String(e)}`)));
+        if (warned.has(table.code)) ws.send(JSON.stringify(closingMsg(table)));
         return;
       }
       ws.close(1003, 'Felaktigt meddelande');
@@ -322,6 +341,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   const tick = setInterval(() => tables.tick(), config.tickMs ?? 500);
   const sweep = setInterval(() => {
     tables.sweep();
+    warnClosing();
     creates.prune();
     unknown.prune();
   }, config.sweepMs ?? 60_000);

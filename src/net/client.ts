@@ -18,6 +18,8 @@ export class GameClient<V = unknown> {
   readonly welcomed = signal(false);
   readonly clock = signal<(ClockInfo & { receivedAt: number }) | null>(null);
   readonly lastAuto = signal<AutoNote | null>(null);
+  /** Bordet på servern stängs vid closesAt (lokal tid), eftersom det har funnits i maxAgeHours timmar. */
+  readonly closing = signal<{ closesAt: number; maxAgeHours: number } | null>(null);
   private unsub: () => void;
 
   constructor(
@@ -50,6 +52,9 @@ export class GameClient<V = unknown> {
           break;
         case 'error':
           this.error.value = msg.message;
+          break;
+        case 'closing':
+          this.closing.value = { closesAt: Date.now() + msg.msLeft, maxAgeHours: msg.maxAgeHours };
           break;
       }
     });

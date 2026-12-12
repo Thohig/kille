@@ -98,6 +98,17 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
     wasHost.current = isHost;
   }, [isHost, lobby, you]);
 
+  // Varningen innan bordet stängs för att det är gammalt. Räknas ned en gång i minuten.
+  const closing = client.closing.value;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!closing) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, [closing]);
+  const minutesLeft = closing ? Math.max(1, Math.ceil((closing.closesAt - now) / 60_000)) : null;
+
   const leave = () => go('');
   const leaveTable = () => {
     const playing = lobby?.started;
@@ -126,6 +137,10 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
   const statusText = STATUS_TEXT[status.value];
   const banner = statusText ? (
     <p class="fel" role="alert">{statusText}</p>
+  ) : closing && minutesLeft !== null ? (
+    <p class="fel" role="alert">
+      Bordet stängs om {minutesLeft === 1 ? 'en minut' : `${minutesLeft} minuter`}, eftersom det har funnits i {closing.maxAgeHours} timmar.
+    </p>
   ) : newHost ? (
     <p class="info" role="status">Du är värd nu. {lobby?.started ? 'Du kan ta partiet tillbaka till lobbyn när det är slut.' : 'Du styr lobbyn och startar partiet.'}</p>
   ) : client.error.value ? (

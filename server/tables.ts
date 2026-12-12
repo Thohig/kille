@@ -149,6 +149,7 @@ export class Tables {
       now: this.now,
       storageKey: code,
       nameFor: (taken) => randomName(taken),
+      dropAbsent: true,
       // Aldrig Nodes eget localStorage: fil per bord, eller ingen lagring alls.
       storage: this.config.storage,
     };
@@ -201,6 +202,11 @@ export class Tables {
   /** Sitter någon ansluten människa vid bordet? Botar och åskådare räknas inte. */
   hasPlayers(t: Table): boolean {
     return t.host.lobby().seats.some((s) => s.kind === 'human' && s.connected);
+  }
+
+  /** Hur länge bordet får finnas kvar innan det stängs för att det är gammalt. */
+  msLeft(t: Table): number {
+    return t.createdAt + this.config.maxAgeMs - this.now();
   }
 
   /** Stänger tomma och gamla bord. */

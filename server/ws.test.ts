@@ -9,7 +9,7 @@ import { createTable, openTable, parseListing, quickPlay, serviceUrl, type Socke
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_LIMITS, ipKey, startServer, type Limits, type RunningServer } from './app';
+import { CLOSING_WARNING_MS, DEFAULT_LIMITS, ipKey, startServer, type Limits, type RunningServer } from './app';
 import { FileStorage } from './fileStorage';
 
 const ORIGIN = 'http://test.local';
@@ -29,7 +29,7 @@ afterEach(async () => {
   running = null;
 });
 
-async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?: () => number; port?: number; storage?: FileStorage } = {}) {
+async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?: () => number; port?: number; storage?: FileStorage; sweepMs?: number } = {}) {
   running = await startServer({
     port: opts.port ?? 0,
     storage: opts.storage,
@@ -43,6 +43,7 @@ async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?:
     now: opts.now,
     limits: { ...DEFAULT_LIMITS, ...opts.limits },
     tickMs: 10,
+    sweepMs: opts.sweepMs,
   });
   return { url: `ws://127.0.0.1:${running.port}/kille`, http: `http://127.0.0.1:${running.port}/kille`, server: running };
 }
@@ -160,6 +161,32 @@ describe('bordstjänsten', () => {
     await waitFor(() => server.tables.get(code)!.host.lobby().seats[0].connected);
     expect(anna.client.seat.value).toBe('s1');
     expect(server.tables.get(code)!.host.seats).toHaveLength(1);
+  });
+
+  it('varnar 10 minuter innan ett gammalt bord stängs, också den som ansluter sent', async () => {
+    const clock = fakeClock();
+    const { url } = await start({ now: clock.now, sweepMs: 10 });
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const anna = join(url, code, 'Anna', token);
+    await waitFor(() => anna.client.seat.value !== null);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(anna.client.closing.value).toBeNull();
+
+    clock.advance(43_200_000 - CLOSING_WARNING_MS);
+    await waitFor(() => anna.client.closing.value !== null);
+    expect(anna.client.closing.value!.maxAgeHours).toBe(12);
+    const msLeft = anna.client.closing.value!.closesAt - Date.now();
+    expect(msLeft).toBeGreaterThan(CLOSING_WARNING_MS - 1000);
+    expect(msLeft).toBeLessThanOrEqual(CLOSING_WARNING_MS);
+
+    clock.advance(4 * 60_000);
+    const bo = join(url, code, 'Bo');
+    await waitFor(() => bo.client.closing.value !== null);
+    expect(bo.client.closing.value!.closesAt - Date.now()).toBeLessThanOrEqual(6 * 60_000);
+
+    clock.advance(6 * 60_000);
+    await waitFor(() => anna.statuses.includes('saknas') || anna.client.error.value !== null);
+    expect(anna.client.error.value).toBe('Bordet har funnits i 12 timmar och har stängts.');
   });
 
   it('säger till när bordet inte finns', async () => {

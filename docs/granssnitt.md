@@ -39,8 +39,8 @@ just nu. Vid ett bord finns dessutom:
 
 - i Skapa rum ett bord när servern svarar och har plats (se [`server.ts`](../src/ui/server.ts)).
   Annars blir det ett rum i fliken, med en rad om att servern inte nås;
-- banners för "Anslutningen bröts. Försöker igen…", "Servern svarar inte", "Du är värd nu" och
-  bord som stängs;
+- banners för "Anslutningen bröts. Försöker igen…", "Servern svarar inte", "Du är värd nu",
+  "Bordet stängs om N minuter" (10 minuter innan bordet når 12 timmar) och bord som stängs;
 - vid öppna bord en rad om att bordet syns för alla och att alla får ett slumpat namn, och ingen
   fråga om namn för den som kommer från startsidan;
 - vid snabbbord rubriken Snabbspel, en nedräkning till start och de fasta reglerna i stället för

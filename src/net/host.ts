@@ -51,6 +51,10 @@ export const HOST_AWAY_MS = 60_000;
 export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, gnav: 5, femkortskille: 4, krypkille: 4, hjarter: 4 };
 /** Hur länge ett snabbbord väntar på fler människor innan botar fyller och partiet startar. */
 export const QUICK_WAIT_MS = 20_000;
+/** Med dropAbsent: så länge en plats i lobbyn får vänta på att någon ansluter första gången. */
+export const CLAIM_MS = 15_000;
+/** Med dropAbsent: så länge en spelare i lobbyn får vara frånkopplad innan platsen tas bort. */
+export const LOBBY_AWAY_MS = 60_000;
 
 export const DEFAULT_SETTINGS: HostSettings = { turnSeconds: 0, takeover: true };
 /** Tillåtna val för tid per drag (sekunder). */
@@ -91,6 +95,12 @@ export interface HostOptions {
    * Får namnen som redan finns vid bordet. Namnet spelaren skickar används då inte.
    */
   nameFor?: (taken: ReadonlySet<string>) => string;
+  /**
+   * Platser i lobbyn som ingen är ansluten till tas bort: efter CLAIM_MS om ingen någonsin
+   * anslutit, annars efter LOBBY_AWAY_MS. Gäller inte värden. Bara på servern, där vem som helst
+   * kan ta platser vid öppna bord och snabbbord utan att sedan använda dem.
+   */
+  dropAbsent?: boolean;
 }
 
 type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
@@ -117,6 +127,8 @@ export class GameHost {
   private nextSeat = 1;
   private links = new Map<string, Set<HostLink>>();
   private spectators = new Set<HostLink>();
+  /** Människor utan förbindelse: sedan när, och om någon någonsin har anslutit till platsen. */
+  private absent = new Map<string, { since: number; claimed: boolean }>();
   private botStops = new Map<string, () => void>();
   private changed = new Emitter<void>();
   private botDelay: number;
@@ -232,6 +244,7 @@ export class GameHost {
     const given = this.open && this.opts.nameFor ? this.opts.nameFor(new Set(this.seats.map((s) => s.name))) : null;
     const seat: Seat = { id: `s${this.nextSeat++}`, name: given ?? cleanName(name), kind: 'human', token: randomToken(), isHost };
     this.seats.push(seat);
+    this.absent.set(seat.id, { since: this.now(), claimed: false });
     this.broadcast();
     return seat;
   }
@@ -351,6 +364,7 @@ export class GameHost {
 
     const bind = (id: string) => {
       bound = id;
+      this.absent.delete(id);
       if (!this.links.has(id)) this.links.set(id, new Set());
       this.links.get(id)!.add(link);
       const seat = this.seats.find((s) => s.id === id)!;
@@ -406,7 +420,10 @@ export class GameHost {
     });
 
     link.onClose(() => {
-      if (bound) this.links.get(bound)?.delete(link);
+      if (bound) {
+        this.links.get(bound)?.delete(link);
+        if (!this.isConnected(bound)) this.absent.set(bound, { since: this.now(), claimed: true });
+      }
       this.spectators.delete(link);
       this.schedule();
       this.broadcast();
@@ -568,6 +585,7 @@ export class GameHost {
 
   /** Kontrollerar klockan. Anropas av den inbyggda intervallet, vid visibilitychange, eller av tester. */
   tick(): void {
+    this.dropAbsentSeats();
     this.checkQuickStart();
     this.checkHost();
     if (!this.state) return;
@@ -636,10 +654,29 @@ export class GameHost {
       this.quickStartsAt = now + QUICK_WAIT_MS;
       this.broadcast();
     }
-    if (now < this.quickStartsAt && this.seats.length < this.maxSeats) return;
+    // Fullt startar direkt bara om alla människor är anslutna, så att platser som ingen
+    // använder inte kan starta partiet. Annars väntar bordet tills nedräkningen är slut.
+    const full = this.seats.length >= this.maxSeats && this.seats.every((s) => s.kind !== 'human' || s.left || this.isConnected(s.id));
+    if (now < this.quickStartsAt && !full) return;
     this.quickStartsAt = null;
     while (this.seats.length < this.maxSeats) this.addBot();
     this.start();
+  }
+
+  /** Med dropAbsent: tar bort platser i lobbyn som ingen har varit ansluten till på länge. */
+  private dropAbsentSeats(): void {
+    if (!this.opts.dropAbsent || this.state !== null) return;
+    const now = this.now();
+    for (const seat of [...this.seats]) {
+      if (seat.kind !== 'human' || seat.isHost || this.isConnected(seat.id)) continue;
+      // Efter en omstart finns ingen uppgift: räkna från nu, som om spelaren just tappat förbindelsen.
+      let a = this.absent.get(seat.id);
+      if (!a) this.absent.set(seat.id, (a = { since: now, claimed: true }));
+      if (now - a.since >= (a.claimed ? LOBBY_AWAY_MS : CLAIM_MS)) {
+        this.removeSeat(seat.id);
+        this.absent.delete(seat.id);
+      }
+    }
   }
 
   /** Flyttar värdskapet om värden har varit borta för länge, eller om ingen är värd. */

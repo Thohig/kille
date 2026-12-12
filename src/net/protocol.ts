@@ -84,7 +84,9 @@ export type HostMsg =
   | { t: 'view'; view: unknown; seq: number }
   | { t: 'clock'; clock: ClockInfo }
   | { t: 'auto'; seat: string; reason: 'timeout' | 'ai' | 'disconnected'; seq: number }
-  | { t: 'error'; message: string };
+  | { t: 'error'; message: string }
+  /** Bordet på servern stängs om msLeft ms, eftersom det har funnits i maxAgeHours timmar. */
+  | { t: 'closing'; msLeft: number; maxAgeHours: number };
 
 export type Unsubscribe = () => void;
 
