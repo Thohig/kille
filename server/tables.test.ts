@@ -21,7 +21,7 @@ describe('Tables', () => {
   it('skapar ett bord med värden, spelet, reglerna och inställningarna', () => {
     const { tables } = setup();
     const { code, token } = tables.create({ name: 'Anna', game: 'krypkille', rules: { startingLives: 2 }, settings: { turnSeconds: 15 } });
-    expect(code).toMatch(/^[A-Z2-9]{6}$/);
+    expect(code).toMatch(/^[A-HJKMNP-Z2-9]{8}$/);
     const t = tables.get(code.toLowerCase())!;
     expect(t.host.game).toBe('krypkille');
     expect(t.host.seats).toMatchObject([{ name: 'Anna', isHost: true, token }]);
@@ -132,7 +132,10 @@ describe('öppna bord i Tables', () => {
   it('skapar privata bord som standard och öppna på begäran', () => {
     const { tables } = setup();
     expect(seated(tables, { name: 'A', game: 'gnav' }).host.open).toBe(false);
-    expect(seated(tables, { name: 'B', game: 'gnav', open: true }).host.open).toBe(true);
+    const open = seated(tables, { name: 'B', game: 'gnav', open: true });
+    expect(open.host.open).toBe(true);
+    // Öppna bord står i listan och behåller den korta koden; privata får 8 tecken.
+    expect(open.code).toHaveLength(6);
     tables.dispose();
   });
 

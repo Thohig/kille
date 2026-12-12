@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerView } from '../engine/types';
-import { AUTO_NEXT_ROUND_MS, CLAIM_MS, DISCONNECT_GRACE_MS, GameHost, HOST_AWAY_MS, LOBBY_AWAY_MS, MAX_SEATS, QUICK_SIZE, QUICK_WAIT_MS } from './host';
+import { AUTO_NEXT_ROUND_MS, CLAIM_MS, cleanName, DISCONNECT_GRACE_MS, GameHost, HOST_AWAY_MS, LOBBY_AWAY_MS, MAX_SEATS, QUICK_SIZE, QUICK_WAIT_MS } from './host';
 import { createLocalLink } from './local';
 import type { HostCommand, HostMsg } from './protocol';
 import { sanitizeRules } from './sanitize';
@@ -1081,3 +1081,49 @@ describe('botplats mellan partier', () => {
   });
 });
 
+describe('utskick och namn', () => {
+  it('skickar inte ut igen när ett meddelande inte ändrar något', async () => {
+    const host = new GameHost({ botDelay: 0, manualClock: true, quick: true });
+    host.setGame('gnav');
+    const a = host.addHuman('');
+    const b = host.addHuman('');
+    const ca = connect(host, a.id);
+    connect(host, b.id);
+    await tick();
+    const lobbies = () => ca.inbox.filter((m) => m.t === 'lobby').length;
+    let before = lobbies();
+    ca.client.send({ t: 'cmd', cmd: { type: 'vote', bots: 2 } });
+    await tick();
+    // Första rösten ändrar rösterna (och startar reservklockan).
+    expect(lobbies()).toBeGreaterThan(before);
+    before = lobbies();
+    // Samma röst tjugo gånger, och ett kommando som inte gör något.
+    for (let i = 0; i < 20; i++) ca.client.send({ t: 'cmd', cmd: { type: 'vote', bots: 2 } });
+    ca.client.send({ t: 'takeBack' });
+    await tick();
+    expect(lobbies()).toBe(before);
+  });
+
+  it('en ny förbindelse får alltid läget, även när inget har ändrats', async () => {
+    const host = new GameHost({ botDelay: 0, manualClock: true });
+    const a = host.addHuman('Anna', true);
+    host.addBot();
+    host.start('test');
+    const first = connect(host, a.id);
+    await tick();
+    first.client.close();
+    await tick();
+    const second = connect(host, a.id);
+    await tick();
+    expect(second.lastView()).toBeDefined();
+  });
+
+  it('tar bort osynliga tecken, riktningstecken och staplade diakritiska tecken ur namn', () => {
+    expect(cleanName('  Anna\u202E nna  ')).toBe('Anna nna');
+    expect(cleanName('B\u200Bo\u0000')).toBe('Bo');
+    expect(cleanName('Z\u0301\u0302\u0303\u0304a')).toBe('Z\u0301\u0302a');
+    expect(cleanName('\u202E\u200B')).toBe('Spelare');
+    expect(cleanName({ inte: 'text' })).toBe('Spelare');
+    expect(Array.from(cleanName('😀'.repeat(30)))).toHaveLength(20);
+  });
+});

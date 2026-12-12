@@ -39,6 +39,9 @@ export type CloseReason = 'tom' | 'stilla' | 'gammal' | 'avslut';
 
 export const TOO_MANY_TABLES = 'Du har redan många bord igång. Vänta en stund och försök igen.';
 
+/** Privata bord: 31^8 ≈ 850 miljarder koder, så att gissning inte lönar sig ens med många adresser. */
+export const PRIVATE_CODE_LENGTH = 8;
+
 export const LIST_LOBBY_MAX = 20;
 export const LIST_GAMES_MAX = 10;
 
@@ -78,8 +81,10 @@ export class Tables {
     if (!open && (typeof req.name !== 'string' || !req.name.trim())) throw new Error('Skriv ditt namn.');
     if (!GAMES.some((g) => g.id === req.game)) throw new Error('Okänt spel.');
 
-    let code = newRoomCode();
-    while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
+    // Öppna bord står i listan; privata skyddas bara av koden och får en längre.
+    const length = open ? 6 : PRIVATE_CODE_LENGTH;
+    let code = newRoomCode(length);
+    while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode(length);
     const host = new GameHost({ ...this.hostOptions(code), open });
     host.setGame(req.game);
     const seat = host.addHuman(typeof req.name === 'string' ? req.name : '', true, owner);

@@ -141,6 +141,9 @@ server/
 | Origin | `https://thohig.github.io` | Lista i `KILLE_ORIGINS`. Lokalt `http://localhost:5173`. |
 | Meddelandestorlek | 4 kB | Större stänger förbindelsen. `maxPayload` i `ws`. |
 | Meddelanden | 20 per sekund och förbindelse | Därefter stängs förbindelsen. |
+| Utskick | bara när något ändrats | Värden skickar inte lobby, vy och klocka igen till en förbindelse som redan fått exakt samma läge, och en röst som inte ändrar något skickas inte ut. Annars blir varje meddelande ett utskick till upp till 30 förbindelser. |
+| Bordskod | 8 tecken för privata bord, 6 för öppna | Privata bord står inte i någon lista, så koden är det enda skyddet: 31⁸ ≈ 850 miljarder. Öppna bord och snabbbord står i listan och behåller 6. Tecknen slumpas jämnt (inga byte över 247 används). |
+| Namn vid privata bord | högst 20 tecken | Styr- och formattecken (osynliga tecken, riktningstecken) tas bort, liksom diakritiska tecken utöver två på samma bokstav. |
 | Förbindelser per bord | 30 | Tio platser och åskådare. |
 | Förbindelser per IP | 20 | Skydd mot en enskild flik eller ett skript som öppnar många. |
 | Förbindelser i hela tjänsten | 2000 | Därefter svarar uppgraderingen 503. Skydd för minnet (256 MB) och Caddy, som delas med reläet. |
@@ -393,7 +396,8 @@ Det gäller redan dagens rum. En egen domän för sidan tar bort risken; det är
 inte en del av nivå 3.
 
 **Bordskoden** är lättare att gissa än en token men ger bara en ny plats i lobbyn eller en
-åskådarplats. Gränsen för okända koder per IP gör gissning dyr.
+åskådarplats. Privata bord har 8 tecken, och gränsen för okända koder per IP och per /48 gör
+gissning dyr.
 
 **Missbruk av tjänsten.** Serverns adress syns i sidans JavaScript, så skyddet är gränserna (se
 tabellen ovan): antal bord, förbindelser och nya bord per IP och per IPv6-/48, tak för hela
@@ -465,7 +469,7 @@ Tagna av ägaren 2026-12-12.
 | 7 | Adress på Hetzner | Den fasta IP-adressen, ingen domän. `wss://` via sslip.io-namnet som reläet redan använder (se [Serverns adress](#serverns-adress)). |
 | 8 | Hur läggs tjänsten ut på servern? | GitHub Actions över SSH (se [Utläggning](#utläggning-med-github-actions)). |
 | 9 | Nya beroenden | Ja: `ws` för tjänsten och `tsx` för utveckling. |
-| 10 | Bordskodens form | Samma som rumskoden: 6 tecken, slumpas på servern. |
+| 10 | Bordskodens form | Samma som rumskoden: 6 tecken, slumpas på servern. *Ändrat 2026-12-12:* privata bord får 8 tecken. |
 
 
 ## Steg i den ordning de byggs

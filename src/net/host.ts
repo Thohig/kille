@@ -281,8 +281,11 @@ export class GameHost {
     if (this.state !== null) return 'Partiet har redan börjat.';
     const seat = this.seats.find((s) => s.id === seatId);
     if (!seat || seat.kind !== 'human' || seat.left) return 'Bara spelare vid bordet kan rösta.';
+    const before = `${seat.ready}|${seat.wantBots}`;
     if (vote.ready !== undefined) seat.ready = vote.ready;
     if (vote.bots !== undefined) seat.wantBots = vote.bots;
+    // En röst som inte ändrar något skickas inte ut till alla igen.
+    if (`${seat.ready}|${seat.wantBots}` === before) return null;
     this.broadcast();
     this.checkQuickStart();
     return null;
@@ -858,6 +861,7 @@ export class GameHost {
   }
 
   private changedState(): void {
+    this.version++;
     this.schedule();
     this.broadcast();
   }
@@ -900,24 +904,35 @@ export class GameHost {
     for (const l of this.spectators) fn(l);
   }
 
+  /**
+   * Skickar lobby, vy och klocka till alla. En förbindelse som redan fått exakt samma läge hoppas
+   * över, så att meddelanden som inte ändrar något inte blir ett utskick till hela bordet.
+   */
   private broadcast(): void {
     const lobby = this.lobby();
     const clock = this.clock();
-    for (const [seatId, set] of this.links) {
-      for (const link of set) {
-        link.send({ t: 'lobby', lobby });
-        if (this.state) link.send({ t: 'view', view: this.def.view(this.state, seatId), seq: this.seq });
-        link.send({ t: 'clock', clock });
-      }
-    }
-    for (const link of this.spectators) {
+    const p = this.pending;
+    // Klockans tidsgränser, inte msLeft: den ändras hela tiden fast inget har hänt.
+    const key = JSON.stringify([lobby, this.seq, this.version, p && [p.seat, p.kind, p.at, p.totalMs], this.nextRoundAt]);
+    const send = (link: HostLink, viewer: string) => {
+      if (this.sentKey.get(link) === key) return;
+      this.sentKey.set(link, key);
       link.send({ t: 'lobby', lobby });
-      if (this.state) link.send({ t: 'view', view: this.def.view(this.state, SPECTATOR), seq: this.seq });
+      if (this.state) link.send({ t: 'view', view: this.def.view(this.state, viewer), seq: this.seq });
       link.send({ t: 'clock', clock });
-    }
+    };
+    for (const [seatId, set] of this.links) for (const link of set) send(link, seatId);
+    for (const link of this.spectators) send(link, SPECTATOR);
+    if (key === this.lastKey) return;
+    this.lastKey = key;
     this.save();
     this.changed.emit();
   }
+  /** Läget som varje förbindelse senast fick, och som senast sparades. */
+  private sentKey = new WeakMap<HostLink, string>();
+  private lastKey = '';
+  /** Räknas upp vid varje ändring av statet. */
+  private version = 0;
 
   private save(): void {
     if (!this.opts.storageKey || !this.storage) return;
@@ -980,8 +995,18 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function cleanName(name: string): string {
-  const n = name.trim().replace(/\s+/g, ' ').slice(0, 20);
+/**
+ * Namn som spelaren skrivit själv (bara vid privata bord). Styr- och formattecken (osynliga tecken,
+ * tecken som vänder textens riktning) tas bort, liksom staplade diakritiska tecken utöver två.
+ */
+export function cleanName(name: unknown): string {
+  if (typeof name !== 'string') return 'Spelare';
+  const cleaned = name
+    .replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cn}]/gu, '')
+    .replace(/(\p{M}{2})\p{M}+/gu, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const n = Array.from(cleaned).slice(0, 20).join('').trim();
   return n || 'Spelare';
 }
 
