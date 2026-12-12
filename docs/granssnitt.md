@@ -13,7 +13,7 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 | `#botar` | Spela mot botar: välj spel, namn, botar, tid per drag, husregler | `Setup.tsx` |
 | `#samma-enhet` | Spela på samma enhet: flera namn, botar, husregler | `Setup.tsx` |
 | `#spel` | Pågående parti på den här enheten | `LocalGame.tsx` |
-| `#skapa-rum` | Namn och "På servern" eller "I din flik", och vid servern Privat eller Öppet; skapar ett bord eller ett rum | `Room.tsx` |
+| `#skapa-rum` | Namn och Privat eller Öppet; skapar ett bord på servern, eller ett rum i fliken om servern inte svarar | `Room.tsx` |
 | `#ga-med` | Skriv in en kod eller länk. En ensam kod provas först som bord, sedan som rum | `Room.tsx` |
 | `#rum=KOD` | Lobby och parti i ett rum i fliken | `Room.tsx` |
 | `#bord=KOD` | Lobby och parti vid ett bord på servern | `Bord.tsx` |
@@ -37,8 +37,8 @@ Listan hämtas var 5:e sekund medan fliken syns. Delen laddas för sig och bara 
 [`hostControls.ts`](../src/ui/hostControls.ts) som kommandon, och visas för den vars plats är värd
 just nu. Vid ett bord finns dessutom:
 
-- valet **På servern** (förvalt när servern svarar, se [`server.ts`](../src/ui/server.ts)) eller
-  **I din flik** i Skapa rum;
+- i Skapa rum ett bord när servern svarar och har plats (se [`server.ts`](../src/ui/server.ts)).
+  Annars blir det ett rum i fliken, med en rad om att servern inte nås;
 - banners för "Anslutningen bröts. Försöker igen…", "Servern svarar inte", "Du är värd nu" och
   bord som stängs;
 - vid öppna bord en rad om att bordet syns för alla och att alla får ett slumpat namn, och ingen

@@ -423,8 +423,8 @@ blir en egen spelare) eller två webbläsare:
 3. Öppna länken igen som den förra värden: platsen kommer tillbaka, värdskapet inte.
 4. Stoppa tjänsten med Ctrl-C och starta den igen. Båda webbläsarna återansluter och partiet
    fortsätter där det var.
-5. Stoppa tjänsten och ladda om startsidan: bara "I din flik" erbjuds, och rum med WebRTC
-   fungerar som idag.
+5. Stoppa tjänsten och ladda om startsidan: Skapa rum säger att servern inte svarar och gör ett
+   rum i fliken, och rum med WebRTC fungerar som förut.
 6. Starta tjänsten med `KILLE_MAX_BORD=2 KILLE_TOM_MIN=1` och se att gränserna och städningen
    slår till.
 
@@ -447,7 +447,7 @@ Tagna av ägaren 2026-12-12.
 | 3 | Får den förra värden tillbaka värdskapet? | Nej, bara sin plats. |
 | 4 | Vem får trycka "Nästa runda" och "Spela igen"? | Alla anslutna spelare, på servern. |
 | 5 | Räknas åskådare för 10-minutersgränsen? | Nej, bara anslutna spelare på en plats. |
-| 6 | Är "På servern" förvalt när servern svarar? | Ja. "I din flik" finns kvar som val och som reserv. |
+| 6 | Är "På servern" förvalt när servern svarar? | Ja. "I din flik" finns kvar som reserv (sedan 2026-12-12 inte längre som eget val, se [beslut.md](beslut.md)). |
 | 7 | Adress på Hetzner | Den fasta IP-adressen, ingen domän. `wss://` via sslip.io-namnet som reläet redan använder (se [Serverns adress](#serverns-adress)). |
 | 8 | Hur läggs tjänsten ut på servern? | GitHub Actions över SSH (se [Utläggning](#utläggning-med-github-actions)). |
 | 9 | Nya beroenden | Ja: `ws` för tjänsten och `tsx` för utveckling. |

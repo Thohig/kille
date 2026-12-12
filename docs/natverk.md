@@ -7,7 +7,8 @@ Spel med vänner finns på två sätt:
   [Bord på servern](#bord-på-servern) nedan och [server.md](server.md).
 - **Rum i fliken** (`#rum=KOD`): partiet körs i värdens flik och går direkt mellan webbläsarna med
   WebRTC. [Trystero](https://github.com/dmotz/trystero) hittar de andra i rummet via publika
-  Nostr-reläer. Rum fungerar alltid, även när servern ligger nere.
+  Nostr-reläer. Rum är en reserv: Skapa rum gör ett rum bara när servern inte svarar eller är
+  full. Länkar och koder till rum fungerar som förut. Utan TURN kommer inte alla nät fram.
 
 ## Transporter
 
@@ -100,7 +101,7 @@ Samma `GameHost` och samma protokoll som i ett rum, men värden körs i bordstj�
 beskrivningen, gränserna och besluten finns i [server.md](server.md).
 
 1. **Skapa bord.** "Skapa rum" frågar först om servern svarar (`<adress>/halsa`, inom 3 s). Då är
-   **På servern** förvalt. Sidan skickar `{ t: 'skapa', name, game, rules, settings }` och får
+   blir det ett bord, annars ett rum i fliken. Sidan skickar `{ t: 'skapa', name, game, rules, settings }` och får
    tillbaka kod och token, sparar token i `kille.bordtoken.<KOD>` och går till `#bord=KOD`.
 2. **Gå med.** Varje förbindelse börjar med `{ t: 'bord', code }`. Svaret är `bord-ok`, och
    sedan går vanliga `ClientMsg` och `HostMsg`, eller `bord-saknas`. En kod utan länk provas

@@ -21,14 +21,14 @@ const tokenKey = (code: string) => `kille.token.${code}`;
 /** "Skapa rum": namn och var partiet ska köras, sedan skapas rummet eller bordet. */
 export function CreateRoom() {
   const [name, setName] = useState(loadName());
-  const [where, setWhere] = useState<'server' | 'flik' | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => void checkServer(), []);
   const server = serverState.value;
-  // "På servern" är förvalt när servern svarar och har plats.
-  const choice = where ?? (server === 'ja' ? 'server' : 'flik');
+  // Bord på servern när den svarar och har plats. Rum i fliken är bara en reserv för när den inte gör det.
+  const choice = server === 'ja' ? 'server' : 'flik';
+  const checking = !!BORD_URL && (server === 'okand' || server === 'kollar');
   // Vid öppna bord ger tjänsten ett slumpat namn, så då behövs inget.
   const isOpen = choice === 'server' && open;
 
@@ -71,34 +71,12 @@ export function CreateRoom() {
         <h2>Skapa rum</h2>
       </div>
       {!isOpen && <NameField value={name} onInput={setName} />}
-      {BORD_URL && (
-        <fieldset class="kort-ruta val">
-          <legend>Var ska partiet köras?</legend>
-          <label class="kryss">
-            <input type="radio" name="var" checked={choice === 'server'} disabled={server !== 'ja'} onChange={() => setWhere('server')} />
-            <span>
-              <strong>På servern</strong>
-              <br />
-              <span class="dampad liten">
-                {server === 'ja'
-                  ? 'Partiet fortsätter även om du stänger fliken.'
-                  : server === 'full'
-                    ? 'Servern är full just nu.'
-                    : server === 'nej'
-                      ? 'Servern svarar inte just nu.'
-                      : 'Frågar servern…'}
-              </span>
-            </span>
-          </label>
-          <label class="kryss">
-            <input type="radio" name="var" checked={choice === 'flik'} onChange={() => setWhere('flik')} />
-            <span>
-              <strong>I din flik</strong>
-              <br />
-              <span class="dampad liten">Direkt mellan webbläsarna. Låt fliken vara öppen medan ni spelar.</span>
-            </span>
-          </label>
-        </fieldset>
+      {BORD_URL && server !== 'ja' && (
+        <p class="info" aria-live="polite">
+          {checking
+            ? 'Frågar servern…'
+            : `${server === 'full' ? 'Servern är full' : 'Servern svarar inte'} just nu, så partiet körs i din flik i stället, direkt mellan webbläsarna. Låt fliken vara öppen medan ni spelar.`}
+        </p>
       )}
       {BORD_URL && choice === 'server' && (
         <fieldset class="kort-ruta val">
@@ -123,7 +101,7 @@ export function CreateRoom() {
       )}
       {!BORD_URL && <p class="dampad">Du blir värd. Din webbläsare håller partiet, så låt fliken vara öppen medan ni spelar.</p>}
       {error && <p class="fel" role="alert">{error}</p>}
-      <button class="btn btn-primar btn-bred" disabled={(!isOpen && !name.trim()) || busy} onClick={create}>
+      <button class="btn btn-primar btn-bred" disabled={(!isOpen && !name.trim()) || busy || checking} onClick={create}>
         {busy ? 'Skapar…' : isOpen ? 'Skapa öppet bord' : choice === 'server' ? 'Skapa bord' : 'Skapa rum'}
       </button>
     </div>

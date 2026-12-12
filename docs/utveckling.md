@@ -108,8 +108,8 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
 
 ## Kända begränsningar
 
-- **Värden måste ha fliken öppen.** Stängs den stannar partiet tills värden öppnar rummet igen.
-  Flytt av värdskap finns inte.
+- **Rum i fliken** (reserven när servern inte svarar): värden måste ha fliken öppen, och stängs
+  den stannar partiet tills värden öppnar rummet igen. Vid bord på servern flyttar värdskapet.
 - **Hjärter** spelas bara av fyra. Varianterna för tre och fem spelare, ruter knekt (−10) och
   "ta hem allt" som minuspoäng finns inte. Hjärter i ett rum med två flikar är inte provat.
 - **Femkortskille** har ingen variant med auktion eller poker.

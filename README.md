@@ -33,9 +33,9 @@ partiet som spelas finns också i spelet bakom knappen **?**.
   **öppna bord** att sätta sig vid och partier att titta på. Vid öppna bord får alla ett slumpat
   namn, och en åskådare kan ta en bots plats när partiet är slut
   ([docs/oppna-bord.md](docs/oppna-bord.md)).
-- **Rum i fliken** via länken `…/#rum=KOD`, med WebRTC direkt mellan webbläsarna. Fungerar alltid,
-  även när servern ligger nere. Den som tappar anslutningen får tillbaka sin plats via samma länk.
-  Värden kan fylla tomma platser med botar, både i rum och på bord.
+- **Rum i fliken** via länken `…/#rum=KOD`, med WebRTC direkt mellan webbläsarna. Det är en
+  reserv: Skapa rum gör ett rum bara när servern inte svarar eller är full. Den som tappar
+  anslutningen får tillbaka sin plats via samma länk. Värden kan fylla tomma platser med botar, både i rum och på bord.
 - **Tid per drag** (15, 30 eller 60 sekunder) och **AI som tar över** vid inaktivitet i rum och på bord.
 - **Två kortlekar i gravyrstil:** Medeltiden (standard) och Svenskt 1700-tal. Valet gäller bara på
   din skärm. Fem äldre lekar är parkerade men finns kvar i koden.
