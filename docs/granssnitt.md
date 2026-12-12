@@ -18,10 +18,10 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 | `#rum=KOD` | Lobby och parti i ett rum i fliken | `Room.tsx` |
 | `#bord=KOD` | Lobby och parti vid ett bord på servern | `Bord.tsx` |
 | `#kortleken` | Korten förklarade | `Deck.tsx` |
-| `#harpan`, `#spindelharpan`, `#pyramiden` | Patienserna | `Harpan.tsx`, `Spindel.tsx`, `Pyramiden.tsx` |
+| `#harpan`, `#spindelharpan`, `#pyramiden` | Patienserna; parkerade, så bara under utveckling (annars startsidan) | `Harpan.tsx`, `Spindel.tsx`, `Pyramiden.tsx` |
 
 **Startsidan** har ett enda läge, **Snabbspel**: en spelväljare (som minns spelet) och knappen
-**Spela**. Därunder finns rutan **Patiens** med Harpan, Spindelharpan och Pyramiden, och sist Korten förklarade och Välj kortlek.
+**Spela**. Därunder finns, bara under utveckling, rutan **Patiens** med Harpan, Spindelharpan och Pyramiden (parkerade), och sist Korten förklarade och Välj kortlek.
 
 - När servern svarar och har plats ger Spela en plats vid ett snabbbord på servern.
 - Annars (ingen `VITE_BORD_URL`, servern svarar inte eller är full) startar Spela ett parti mot

@@ -5,7 +5,7 @@ import { GAMES, getGame, type GameId } from '../games';
 import { QUICK_SIZE } from '../net/host';
 import { quickPlay } from '../net/ws';
 import { Card } from './Card';
-import { go, showThemePicker } from './router';
+import { go, PATIENCE_PARKED, showThemePicker } from './router';
 import { BORD_URL, checkServer, openTableKey, serverState, tableTokenKey } from './server';
 import { startLocalGame } from './session';
 import { load, loadName, save, saveSession } from './storage';
@@ -114,7 +114,7 @@ export function Start() {
         {state === 'ja' && <Others game={game} />}
       </section>
 
-      <section class="kort-ruta" aria-labelledby="patiens-rubrik">
+      {!PATIENCE_PARKED && <section class="kort-ruta" aria-labelledby="patiens-rubrik">
         <h3 id="patiens-rubrik">{t('Patiens')}</h3>
         <div class="knapprad">
           <button class="btn btn-diskret" onClick={() => go('harpan')}>{t('Harpan')}</button>
@@ -122,7 +122,7 @@ export function Start() {
           <button class="btn btn-diskret" onClick={() => go('pyramiden')}>{t('Pyramiden')}</button>
         </div>
         <p class="dampad liten">{t('Patienser för en spelare med vanlig kortlek.')}</p>
-      </section>
+      </section>}
 
       <nav class="knappar" aria-label={t('Mer')}>
         <button class="btn btn-diskret" onClick={() => go('kortleken')}>{t('Korten förklarade')}</button>

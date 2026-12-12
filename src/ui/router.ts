@@ -14,6 +14,9 @@ export type Route =
   | { name: 'rum'; code: string }
   | { name: 'bord'; code: string };
 
+/** Patienserna är parkerade: koden finns kvar men de nås bara under utveckling (npm run dev). */
+export const PATIENCE_PARKED = !import.meta.env.DEV;
+
 export function parseHash(hash: string): Route {
   const h = decodeURIComponent(hash.replace(/^#\/?/, ''));
   const rum = /(?:^|&)rum=([A-Za-z0-9]{4,12})/.exec(h);
@@ -27,10 +30,11 @@ export function parseHash(hash: string): Route {
     case 'skapa-rum':
     case 'ga-med':
     case 'kortleken':
+      return { name: h };
     case 'harpan':
     case 'spindelharpan':
     case 'pyramiden':
-      return { name: h };
+      return PATIENCE_PARKED ? { name: 'start' } : { name: h };
     default:
       return { name: 'start' };
   }

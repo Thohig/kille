@@ -1,8 +1,8 @@
 # Kille
 
 Svenska Kille och dess släktingar i webbläsaren: **Enkortskille**, **Gnav**, **Femkortskille**
-och **Krypkille** med killeleken, och **Hjärter** och **Plump** med vanlig kortlek, plus patienserna
-**Harpan**, **Spindelharpan** och **Pyramiden**. Startsidan har ett enda läge,
+och **Krypkille** med killeleken, och **Hjärter** och **Plump** med vanlig kortlek. Patienserna
+**Harpan**, **Spindelharpan** och **Pyramiden** är parkerade. Startsidan har ett enda läge,
 **Snabbspel**: ett bord på servern med andra, och ett parti mot botar när servern inte svarar. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
 dessutom köras i en liten bordstjänst på en egen server.
 Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
@@ -19,9 +19,9 @@ Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
 | Krypkille | 3–7 | Ta över eller krypa; högst kort i sista sticket förlorar ett liv. |
 | Hjärter | 4 | Undvik hjärter (1 poäng) och spader dam (13); lägst poäng vinner. |
 | Plump | 3–7 | Bjud på hur många stick du tar; precis rätt ger 10 + budet, annars plump. |
-| Harpan | 1 | Patiens: bygg fyra grundhögar från ess till kung. |
-| Spindelharpan | 1 | Patiens med två lekar: bygg åtta följder kung–ess i samma färg. |
-| Pyramiden | 1 | Patiens: ta bort kort parvis som blir 13. |
+| Harpan (parkerad) | 1 | Patiens: bygg fyra grundhögar från ess till kung. |
+| Spindelharpan (parkerad) | 1 | Patiens med två lekar: bygg åtta följder kung–ess i samma färg. |
+| Pyramiden (parkerad) | 1 | Patiens: ta bort kort parvis som blir 13. |
 
 Alla regler och husreglernas standardvärden: [docs/regler.md](docs/regler.md). Reglerna för
 partiet som spelas finns också i spelet bakom knappen **?**.
