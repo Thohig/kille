@@ -82,6 +82,29 @@ describe('Tables', () => {
     expect(closed).toEqual([[code, 'gammal']]);
   });
 
+  it('stänger bord där ingen människa gjort något på länge, även om någon är ansluten', async () => {
+    const clock = fakeClock();
+    const tables = new Tables({ maxTables: 3, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, idleMs: 30 * MIN, botDelay: 0, now: clock.now });
+    const closed: [string, CloseReason][] = [];
+    tables.onClose((t, r) => closed.push([t.code, r]));
+    const { code } = tables.create({ name: 'Anna', game: 'gnav' });
+    const t = tables.get(code)!;
+    const { host, client } = createLocalLink();
+    t.host.attach(host, t.host.seats[0].id);
+
+    // Ett kommando räknas som aktivitet; ett felaktigt gör det inte.
+    clock.advance(20 * MIN);
+    client.send({ t: 'cmd', cmd: { type: 'setSettings', settings: { turnSeconds: 60 } } });
+    client.send({ t: 'cmd', cmd: { type: 'start' } });
+    await new Promise((r) => setTimeout(r, 0));
+    clock.advance(20 * MIN);
+    tables.sweep();
+    expect(tables.size).toBe(1);
+    clock.advance(10 * MIN);
+    tables.sweep();
+    expect(closed).toEqual([[code, 'stilla']]);
+  });
+
   it('åskådare håller inte bordet öppet', () => {
     const { tables, clock } = setup();
     const { code } = tables.create({ name: 'Anna', game: 'gnav' });

@@ -18,6 +18,8 @@ export const net: Record<string, string> = {
   'Snabbspelet gick inte att starta.': 'The quick game couldn’t be started.',
   'För många försök. Vänta en stund.': 'Too many attempts. Wait a moment.',
   'Bordet är fullt.': 'The table is full.',
+  'Bordet stängdes eftersom ingen har spelat på länge.': 'The table was closed because nobody has played for a long time.',
+  'Många bord skapas just nu. Försök igen om en stund.': 'Lots of tables are being created right now. Try again in a moment.',
 
   // src/net/ws.ts
   'Servern svarar inte.': 'The server isn’t responding.',
@@ -33,6 +35,8 @@ export const net: Record<string, string> = {
   '{game} kan spelas av högst {n} spelare.': '{game} can be played by at most {n} players.',
   'Partiet har redan börjat. Du tittar på.': 'The game has already started. You’re watching.',
   'Rummet är fullt.': 'The room is full.',
+  'Du har redan {n} platser vid bordet. Du tittar på.': 'You already have {n} seats at this table. You’re watching.',
+  'Du har redan {n} platser vid bordet.': 'You already have {n} seats at this table.',
   'Bara värden kan göra det.': 'Only the host can do that.',
   'Okänt kommando.': 'Unknown command.',
   'Ogiltig röst.': 'Invalid vote.',

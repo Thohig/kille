@@ -9,12 +9,14 @@ import { createTable, openTable, parseListing, quickPlay, serviceUrl, type Socke
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CLOSING_WARNING_MS, DEFAULT_LIMITS, ipKey, startServer, type Limits, type RunningServer } from './app';
+import { BUSY, CLOSING_WARNING_MS, DEFAULT_LIMITS, ipKey, netKey, startServer, type Limits, type RunningServer } from './app';
 import { FileStorage } from './fileStorage';
 
 const ORIGIN = 'http://test.local';
 const socketWith = (origin: string) => (url: string) => new WebSocket(url, { origin }) as unknown as SocketLike;
 const createSocket = socketWith(ORIGIN);
+/** En förbindelse som kommer via Caddy från en viss adress. */
+const from = (ip: string) => (url: string) => new WebSocket(url, { origin: ORIGIN, headers: { 'x-forwarded-for': ip } }) as unknown as SocketLike;
 
 function fakeClock() {
   let t = 1_000_000;
@@ -41,7 +43,8 @@ async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?:
     maxAgeMs: 43_200_000,
     botDelay: 0,
     now: opts.now,
-    limits: { ...DEFAULT_LIMITS, ...opts.limits },
+    // Testerna kommer alla från 127.0.0.1, så platsgränsen per IP höjs om testet inte gäller den.
+    limits: { ...DEFAULT_LIMITS, seatsPerIp: 10, ...opts.limits },
     tickMs: 10,
     sweepMs: opts.sweepMs,
   });
@@ -301,6 +304,96 @@ describe('bordstjänsten', () => {
     expect(ipKey('2a01:4f8::1')).toBe('2a01:4f8:0:0::/64');
     expect(ipKey('[2A01:04F8:0C17:1234::9]')).toBe('2a01:4f8:c17:1234::/64');
     expect(ipKey('::1')).toBe('0:0:0:0::/64');
+  });
+
+  it('räknar IPv6-nät per /48', () => {
+    expect(netKey(ipKey('2a01:4f8:c17:1234::1'))).toBe('2a01:4f8:c17::/48');
+    expect(netKey(ipKey('2a01:4f8::1'))).toBe('2a01:4f8:0::/48');
+    expect(netKey(ipKey('1.2.3.4'))).toBeNull();
+  });
+
+  it('gränserna gäller också per /48, med netFactor', async () => {
+    const { url } = await start({ limits: { openPerIp: 1, netFactor: 2 } });
+    const req = { name: 'Anna', game: 'gnav' as const, open: true };
+    await createTable(url, req, { createSocket: from('2001:db8:1:1::1') });
+    await expect(createTable(url, req, { createSocket: from('2001:db8:1:1::2') })).rejects.toThrow('Du har redan 1 öppna bord.');
+    // Ett annat /64 i samma /48 får ett till, men sedan är nätets gräns (1 × 2) nådd.
+    await createTable(url, req, { createSocket: from('2001:db8:1:2::1') });
+    await expect(createTable(url, req, { createSocket: from('2001:db8:1:3::1') })).rejects.toThrow('Du har redan 1 öppna bord.');
+    // Ett annat /48 påverkas inte.
+    await createTable(url, req, { createSocket: from('2001:db8:2:1::1') });
+  });
+
+  it('har ett tak för nya bord i hela tjänsten', async () => {
+    const { url } = await start({ limits: { createsPerMin: 2 } });
+    const req = { name: 'Anna', game: 'gnav' as const };
+    await createTable(url, req, { createSocket: from('192.0.2.1') });
+    await createTable(url, req, { createSocket: from('192.0.2.2') });
+    await expect(createTable(url, req, { createSocket: from('192.0.2.3') })).rejects.toThrow(BUSY);
+    await expect(quickPlay(url, 'gnav', { createSocket: from('192.0.2.4') })).rejects.toThrow(BUSY);
+  });
+
+  it('stänger förbindelser som inte ber om något i tid', async () => {
+    const { url } = await start({ limits: { handshakeMs: 50 } });
+    const idle = raw(url);
+    await idle.opened;
+    expect(await idle.closed).toBe(1008);
+    // Den som har anslutit till ett bord får vara kvar.
+    const { code, token } = await createTable(url, { name: 'Anna', game: 'gnav' }, { createSocket });
+    const anna = join(url, code, 'Anna', token);
+    await waitFor(() => anna.client.seat.value !== null);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(anna.statuses.filter((s) => s === 'ansluten')).toHaveLength(1);
+  });
+
+  it('har ett tak för förbindelser i hela tjänsten', async () => {
+    const { url } = await start({ limits: { maxConnections: 2 } });
+    const a = raw(url);
+    const b = raw(url);
+    await Promise.all([a.opened, b.opened]);
+    await expect(raw(url).opened).rejects.toThrow(/503/);
+  });
+
+  it('har en gräns för nya förbindelser per IP och minut', async () => {
+    const { url } = await start({ limits: { connectsPerMin: 2 } });
+    for (let i = 0; i < 2; i++) {
+      const r = raw(url);
+      await r.opened;
+      r.ws.close();
+      await r.closed;
+    }
+    await expect(raw(url).opened).rejects.toThrow(/429/);
+  });
+
+  it('vid öppna bord får en IP högst seatsPerIp platser; privata bord påverkas inte', async () => {
+    const { url } = await start({ limits: { seatsPerIp: 2 } });
+    const open = await createTable(url, { name: '', game: 'krypkille', open: true }, { createSocket });
+    const host = join(url, open.code, 'X', open.token);
+    const second = join(url, open.code, 'X');
+    await waitFor(() => host.client.seat.value !== null && second.client.seat.value !== null);
+    const third = join(url, open.code, 'X');
+    await waitFor(() => !!third.client.error.value);
+    expect(third.client.error.value).toBe('Du har redan 2 platser vid bordet. Du tittar på.');
+    expect(third.client.seat.value).toBeNull();
+    // Från en annan adress går det bra.
+    const other = openTable(url, open.code, { createSocket: from('192.0.2.9'), retryMs: [20, 50] });
+    const otherClient = new GameClient<PlayerView>(other.link, () => {});
+    cleanups.push(() => otherClient.close());
+    other.onStatus((st) => st === 'ansluten' && otherClient.hello('Y'));
+    await waitFor(() => otherClient.seat.value !== null);
+
+    const priv = await createTable(url, { name: 'Anna', game: 'krypkille' }, { createSocket });
+    const players = [join(url, priv.code, 'Anna', priv.token), join(url, priv.code, 'Bo'), join(url, priv.code, 'Cia')];
+    await waitFor(() => players.every((p) => p.client.seat.value !== null));
+  });
+
+  it('snabbspel ger inte en IP fler platser vid samma bord än seatsPerIp', async () => {
+    const { url } = await start({ limits: { seatsPerIp: 1 } });
+    const a = await quickPlay(url, 'gnav', { createSocket });
+    const b = await quickPlay(url, 'gnav', { createSocket });
+    expect(b.code).not.toBe(a.code);
+    const c = await quickPlay(url, 'gnav', { createSocket: from('192.0.2.5') });
+    expect(c.code).toBe(a.code);
   });
 
   it('gör det dyrt att gissa bordskoder', async () => {

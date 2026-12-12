@@ -29,6 +29,21 @@ export interface Limits {
   tablesPerIp: number;
   /** Snabbspel per IP och timme. */
   quickPerHour: number;
+  /** Nya förbindelser per IP och minut. */
+  connectsPerMin: number;
+  /** Vid öppna bord och snabbbord: platser per IP och bord. */
+  seatsPerIp: number;
+  /**
+   * Gränserna per IPv6-/48 är så här många gånger gränserna per IP (som räknas per /64), så att
+   * den som har ett helt /48 inte får 65 536 gånger så mycket. Gäller inte seatsPerIp.
+   */
+  netFactor: number;
+  /** Nya bord per minut för hela tjänsten, oavsett vem som skapar dem. */
+  createsPerMin: number;
+  /** Förbindelser samtidigt för hela tjänsten. */
+  maxConnections: number;
+  /** En förbindelse som inte bett om något (skapa, snabbspel, bord) inom så här många ms stängs. */
+  handshakeMs: number;
 }
 
 export interface ServerConfig extends TablesConfig {
@@ -56,7 +71,15 @@ export const DEFAULT_LIMITS: Limits = {
   openPerIp: 2,
   tablesPerIp: 5,
   quickPerHour: 30,
+  connectsPerMin: 60,
+  seatsPerIp: 2,
+  netFactor: 4,
+  createsPerMin: 30,
+  maxConnections: 2000,
+  handshakeMs: 10_000,
 };
+
+export const BUSY = 'Många bord skapas just nu. Försök igen om en stund.';
 
 /** Så här långt innan ett bord stängs för att det är gammalt får spelarna en varning. */
 export const CLOSING_WARNING_MS = 10 * 60_000;
@@ -64,9 +87,11 @@ export const CLOSING_WARNING_MS = 10 * 60_000;
 const closeText = (reason: CloseReason, maxAgeHours: number): string | null =>
   reason === 'tom'
     ? 'Bordet stängdes eftersom ingen spelare var ansluten på länge.'
-    : reason === 'gammal'
-      ? `Bordet har funnits i ${maxAgeHours} timmar och har stängts.`
-      : null;
+    : reason === 'stilla'
+      ? 'Bordet stängdes eftersom ingen har spelat på länge.'
+      : reason === 'gammal'
+        ? `Bordet har funnits i ${maxAgeHours} timmar och har stängts.`
+        : null;
 
 export interface RunningServer {
   port: number;
@@ -77,11 +102,11 @@ export interface RunningServer {
 }
 
 /** Räknar händelser per nyckel inom ett tidsfönster. */
-function limiter(max: number, windowMs: number, now: () => number) {
+function limiter(windowMs: number, now: () => number) {
   const hits = new Map<string, { count: number; resetAt: number }>();
   return {
-    /** Räknar en händelse. Returnerar false om gränsen är nådd. */
-    hit(key: string): boolean {
+    /** Räknar en händelse. Returnerar false om fler än `max` har räknats i fönstret. */
+    hit(key: string, max: number): boolean {
       const t = now();
       const h = hits.get(key);
       if (!h || t >= h.resetAt) {
@@ -130,36 +155,59 @@ export function ipKey(ip: string): string {
   return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/64`;
 }
 
+/** Det /48-nät som en nyckel från ipKey hör till, för gränserna per nät. IPv4 har inget: null. */
+export function netKey(key: string): string | null {
+  if (!key.endsWith('::/64')) return null;
+  return `${key.split(':').slice(0, 3).join(':')}::/48`;
+}
+
 export function startServer(config: ServerConfig): Promise<RunningServer> {
   const now = config.now ?? Date.now;
   const log = config.log ?? (() => {});
   const limits = config.limits;
-  const tables = new Tables(config);
+  const tables = new Tables({ ...config, seatsPerIp: limits.seatsPerIp });
   const restored = tables.restoreAll();
   if (restored) log(`${restored} sparade bord återställda`);
   const sockets = new Map<string, Set<WebSocket>>();
-  const perIp = new Map<string, number>();
-  const creates = limiter(limits.createsPerHour, 3_600_000, now);
-  const unknown = limiter(limits.unknownPerMin, 60_000, now);
-  const quick = limiter(limits.quickPerHour, 3_600_000, now);
+  /** Förbindelser per IP och per IPv6-/48. */
+  const conns = new Map<string, number>();
+  const F = limits.netFactor;
+  const creates = limiter(3_600_000, now);
+  const unknown = limiter(60_000, now);
+  const quick = limiter(3_600_000, now);
+  const connects = limiter(60_000, now);
+  const allCreates = limiter(60_000, now);
+  /** IP:n och, för IPv6, dess /48 med gränsen gånger netFactor. */
+  const keys = (ip: string): [string, number][] => {
+    const net = netKey(ip);
+    return net === null ? [[ip, 1]] : [[ip, 1], [net, F]];
+  };
+  /** Räknar en händelse för IP:n och dess nät. False om någon av gränserna är nådd. */
+  const hitAll = (lim: ReturnType<typeof limiter>, ip: string, max: number) => keys(ip).every(([k, f]) => lim.hit(k, max * f));
+  /** Räknar ett nytt bord för hela tjänsten. Svarar true eller texten BUSY. */
+  const anyCreate = (): true | string => (allCreates.hit('*', limits.createsPerMin) ? true : BUSY);
   const allowed = (origin: string | undefined) => !!origin && config.origins.includes(origin);
   /** Vem som skapade varje bord, för gränserna openPerIp och tablesPerIp. */
-  const createdBy = new Map<string, { ip: string; open: boolean }>();
-  const ownedBy = (ip: string) => [...createdBy].filter(([, o]) => o.ip === ip);
+  const createdBy = new Map<string, { ip: string; net: string | null; open: boolean }>();
+  const ownedBy = (key: string) => [...createdBy].filter(([, o]) => o.ip === key || o.net === key);
   /**
-   * Får ip skapa ett bord till? Är gränsen nådd stängs först ip:s egna bord där ingen spelare är
-   * ansluten (t.ex. ett parti man just lämnat), så att den som spelar igen inte stoppas av dem.
+   * Får ip skapa ett bord till? Gränsen gäller både IP:n och dess nät. Är den nådd stängs först
+   * egna bord där ingen spelare är ansluten (t.ex. ett parti man just lämnat), så att den som
+   * spelar igen inte stoppas av dem.
    */
-  const roomFor = (ip: string) => {
-    let own = ownedBy(ip).map(([code]) => tables.get(code)!);
-    for (const t of own) {
-      if (own.length < limits.tablesPerIp) break;
-      if (tables.hasPlayers(t)) continue;
-      tables.close(t, 'tom');
-      own = own.filter((o) => o !== t);
-    }
-    return own.length < limits.tablesPerIp;
-  };
+  const roomFor = (ip: string) =>
+    keys(ip).every(([key, f]) => {
+      const max = limits.tablesPerIp * f;
+      let own = ownedBy(key).map(([code]) => tables.get(code)!);
+      for (const t of own) {
+        if (own.length < max) break;
+        if (tables.hasPlayers(t)) continue;
+        tables.close(t, 'tom');
+        own = own.filter((o) => o !== t);
+      }
+      return own.length < max;
+    });
+  const openFull = (ip: string) => keys(ip).some(([key, f]) => ownedBy(key).filter(([, o]) => o.open).length >= limits.openPerIp * f);
   /** Har förbindelsen svarat på senaste pingen? */
   const alive = new WeakMap<WebSocket, boolean>();
   const maxAgeHours = Math.round((config.maxAgeMs / 3_600_000) * 10) / 10;
@@ -223,27 +271,36 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (url.pathname !== config.path) return reject(404, 'Not Found');
     if (!allowed(req.headers.origin)) return reject(403, 'Forbidden');
+    if (wss.clients.size >= limits.maxConnections) return reject(503, 'Service Unavailable');
     const ip = clientIp(req);
-    if ((perIp.get(ip) ?? 0) >= limits.perIp) return reject(429, 'Too Many Requests');
+    if (keys(ip).some(([k, f]) => (conns.get(k) ?? 0) >= limits.perIp * f)) return reject(429, 'Too Many Requests');
+    if (!hitAll(connects, ip, limits.connectsPerMin)) return reject(429, 'Too Many Requests');
     wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, ip));
   });
 
   function onConnection(ws: WebSocket, ip: string) {
-    perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
+    for (const [k] of keys(ip)) conns.set(k, (conns.get(k) ?? 0) + 1);
     alive.set(ws, true);
     let bound = false;
     let second = Math.floor(now() / 1000);
     let count = 0;
     const reply = (msg: ServiceReply) => ws.send(JSON.stringify(msg));
+    // Den som inte ber om något i tid tar bara plats.
+    const handshake = setTimeout(() => {
+      if (!bound) ws.close(1008, 'Inget kuvert');
+    }, limits.handshakeMs);
 
     ws.on('pong', () => alive.set(ws, true));
     // Utan lyssnare blir ett fel (t.ex. för stort meddelande) ett ofångat undantag som tar ner tjänsten.
     ws.on('error', (e) => log(`fel i förbindelse: ${e.message}`));
 
     ws.on('close', () => {
-      const n = (perIp.get(ip) ?? 1) - 1;
-      if (n <= 0) perIp.delete(ip);
-      else perIp.set(ip, n);
+      clearTimeout(handshake);
+      for (const [k] of keys(ip)) {
+        const n = (conns.get(k) ?? 1) - 1;
+        if (n <= 0) conns.delete(k);
+        else conns.set(k, n);
+      }
     });
 
     ws.on('message', (data) => {
@@ -258,12 +315,12 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
 
       const msg = parseMessage(data.toString());
       if (msg?.t === 'skapa') {
-        if (!creates.hit(ip)) {
+        if (!hitAll(creates, ip, limits.createsPerHour)) {
           reply({ t: 'fel', message: 'Du har skapat för många bord. Vänta en stund.' });
           return ws.close(1008);
         }
         const open = msg.open === true;
-        if (open && ownedBy(ip).filter(([, o]) => o.open).length >= limits.openPerIp) {
+        if (open && openFull(ip)) {
           reply({ t: 'fel', message: `Du har redan ${limits.openPerIp} öppna bord. Skapa ett privat bord i stället.` });
           return ws.close(1000);
         }
@@ -271,9 +328,13 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           reply({ t: 'fel', message: TOO_MANY_TABLES });
           return ws.close(1000);
         }
+        if (anyCreate() !== true) {
+          reply({ t: 'fel', message: BUSY });
+          return ws.close(1000);
+        }
         try {
-          const { code, token } = tables.create(msg as unknown as CreateRequest);
-          createdBy.set(code, { ip, open });
+          const { code, token } = tables.create(msg as unknown as CreateRequest, ip);
+          createdBy.set(code, { ip, net: netKey(ip), open });
           log(`${open ? 'öppet ' : ''}bord skapat, ${tables.size} totalt`);
           reply({ t: 'skapat', code, token });
         } catch (e) {
@@ -282,15 +343,15 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
         return ws.close(1000);
       }
       if (msg?.t === 'snabbspel') {
-        if (!quick.hit(ip)) {
+        if (!hitAll(quick, ip, limits.quickPerHour)) {
           reply({ t: 'fel', message: 'Du har startat många snabbspel. Vänta en stund.' });
           return ws.close(1008);
         }
         try {
-          const { code, token, created } = tables.quickPlay(msg.game as GameId, () => roomFor(ip));
+          const { code, token, created } = tables.quickPlay(msg.game as GameId, () => roomFor(ip) && anyCreate(), ip);
           if (created) {
             // Snabbbord räknas inte mot openPerIp, bara mot tablesPerIp.
-            createdBy.set(code, { ip, open: false });
+            createdBy.set(code, { ip, net: netKey(ip), open: false });
             log(`snabbbord skapat, ${tables.size} totalt`);
           }
           reply({ t: 'skapat', code, token });
@@ -302,7 +363,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
       if (msg?.t === 'bord' && typeof msg.code === 'string' && /^[A-Za-z0-9]{4,12}$/.test(msg.code)) {
         const table = tables.get(msg.code);
         if (!table) {
-          if (!unknown.hit(ip)) {
+          if (!hitAll(unknown, ip, limits.unknownPerMin)) {
             reply({ t: 'fel', message: 'För många försök. Vänta en stund.' });
             return ws.close(1008);
           }
@@ -318,8 +379,13 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
         sockets.set(table.code, set);
         ws.on('close', () => set.delete(ws));
         bound = true;
+        clearTimeout(handshake);
         reply({ t: 'bord-ok' });
-        table.host.attach(hostLinkFromSocket(ws as unknown as SocketLike, (e) => log(`fel i bord: ${e instanceof Error ? e.message : String(e)}`)));
+        table.host.attach(
+          hostLinkFromSocket(ws as unknown as SocketLike, (e) => log(`fel i bord: ${e instanceof Error ? e.message : String(e)}`)),
+          undefined,
+          ip,
+        );
         if (warned.has(table.code)) ws.send(JSON.stringify(closingMsg(table)));
         return;
       }
@@ -342,8 +408,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   const sweep = setInterval(() => {
     tables.sweep();
     warnClosing();
-    creates.prune();
-    unknown.prune();
+    for (const lim of [creates, unknown, quick, connects, allCreates]) lim.prune();
   }, config.sweepMs ?? 60_000);
 
   return new Promise((resolve, reject) => {

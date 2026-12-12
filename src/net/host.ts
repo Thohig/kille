@@ -108,6 +108,12 @@ export interface HostOptions {
    * kan ta platser vid öppna bord och snabbbord utan att sedan använda dem.
    */
   dropAbsent?: boolean;
+  /**
+   * Vid öppna bord: högst så här många platser per ägare (på servern IP-adressen som förbindelsen
+   * eller snabbspelet kom från). Den som har nått gränsen blir åskådare. Platser som återställts
+   * efter en omstart har ingen ägare.
+   */
+  seatsPerOwner?: number;
 }
 
 type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
@@ -130,7 +136,11 @@ export class GameHost {
   open: boolean;
   /** Snabbbord: fasta regler, startar självt. Alltid öppet. */
   quick: boolean;
+  /** Senast en människa gjorde något: ett drag, ett kommando, en röst eller tog en ny plats. */
+  lastActiveAt: number;
   private seq = 0;
+  /** Vem som tog varje plats (bara i minnet, för seatsPerOwner). */
+  private owners = new Map<string, string>();
   private nextSeat = 1;
   private links = new Map<string, Set<HostLink>>();
   private spectators = new Set<HostLink>();
@@ -152,6 +162,7 @@ export class GameHost {
     this.storage = 'storage' in opts ? opts.storage : typeof localStorage !== 'undefined' ? localStorage : undefined;
     this.now = opts.now ?? Date.now;
     this.createdAt = opts.createdAt ?? this.now();
+    this.lastActiveAt = this.now();
     this.quick = !!opts.quick;
     this.open = !!opts.open || this.quick;
     if (!opts.manualClock) {
@@ -284,11 +295,13 @@ export class GameHost {
     this.broadcast();
   }
 
-  addHuman(name: string, isHost = false): Seat {
+  addHuman(name: string, isHost = false, owner?: string): Seat {
     this.assertLobby();
     const given = this.open && this.opts.nameFor ? this.opts.nameFor(new Set(this.seats.map((s) => s.name))) : null;
     const seat: Seat = { id: `s${this.nextSeat++}`, name: given ?? cleanName(name), kind: 'human', token: randomToken(), isHost };
     this.seats.push(seat);
+    if (owner) this.owners.set(seat.id, owner);
+    this.lastActiveAt = this.now();
     this.absent.set(seat.id, { since: this.now(), claimed: false });
     this.broadcast();
     return seat;
@@ -311,6 +324,7 @@ export class GameHost {
     this.assertLobby();
     const seat = this.seats.find((s) => s.id === id);
     if (!seat || seat.isHost) return;
+    this.owners.delete(id);
     this.botStops.get(id)?.();
     this.botStops.delete(id);
     for (const link of this.links.get(id) ?? []) {
@@ -419,13 +433,24 @@ export class GameHost {
     };
   }
 
+  /**
+   * Får ägaren ta en plats till? Gränsen seatsPerOwner gäller bara öppna bord; utan ägare finns
+   * ingen gräns.
+   */
+  hasRoomFor(owner?: string): boolean {
+    const max = this.opts.seatsPerOwner;
+    if (!owner || !this.open || !max) return true;
+    return this.seats.filter((s) => s.kind === 'human' && !s.left && this.owners.get(s.id) === owner).length < max;
+  }
+
   // ── Förbindelser ───────────────────────────────────────────────────
 
   /**
    * Kopplar in en klient. Med `seatId` binds den direkt till platsen (lokalt);
-   * annars väntar värden på ett hello med namn och ev. token.
+   * annars väntar värden på ett hello med namn och ev. token. `owner` (på servern IP-adressen)
+   * räknas för gränsen seatsPerOwner.
    */
-  attach(link: HostLink, seatId?: string): void {
+  attach(link: HostLink, seatId?: string, owner?: string): void {
     let bound: string | null = null;
     let spectator = false;
     let helloName = '';
@@ -449,8 +474,8 @@ export class GameHost {
         // Samma token från en annan flik medan platsen är ansluten räknas som ny spelare.
         if (known && known.kind === 'human' && !this.isConnected(known.id)) {
           bind(known.id);
-        } else if (this.state === null && this.seats.length < this.maxSeats) {
-          bind(this.addHuman(msg.name).id);
+        } else if (this.state === null && this.seats.length < this.maxSeats && this.hasRoomFor(owner)) {
+          bind(this.addHuman(msg.name, false, owner).id);
         } else {
           spectator = true;
           this.spectators.add(link);
@@ -458,14 +483,18 @@ export class GameHost {
           link.send({ t: 'lobby', lobby: this.lobby() });
           link.send({
             t: 'error',
-            message: this.state ? 'Partiet har redan börjat. Du tittar på.' : 'Rummet är fullt.',
+            message: this.state
+              ? 'Partiet har redan börjat. Du tittar på.'
+              : this.seats.length < this.maxSeats
+                ? `Du har redan ${this.opts.seatsPerOwner} platser vid bordet. Du tittar på.`
+                : 'Rummet är fullt.',
           });
           if (this.state) link.send({ t: 'view', view: this.def.view(this.state, SPECTATOR), seq: this.seq });
         }
         return;
       }
       if (msg.t === 'takeSeat' && spectator) {
-        const result = this.takeSeat(helloName);
+        const result = this.takeSeat(helloName, owner);
         if (typeof result === 'string') return link.send({ t: 'error', message: result });
         spectator = false;
         this.spectators.delete(link);
@@ -473,14 +502,20 @@ export class GameHost {
         return;
       }
       if (!bound) return;
+      const id = bound;
+      const active = () => {
+        if (this.seats.find((s) => s.id === id)?.kind === 'human') this.lastActiveAt = this.now();
+      };
       if (msg.t === 'act') {
         const error = this.act(bound, msg.action);
         if (error) link.send({ t: 'error', message: error });
+        else active();
       } else if (msg.t === 'takeBack') {
         this.takeBack(bound);
       } else if (msg.t === 'cmd') {
         const error = this.command(bound, msg.cmd);
         if (error) link.send({ t: 'error', message: error });
+        else active();
       } else if (msg.t === 'leave') {
         const error = this.leave(bound);
         if (error) link.send({ t: 'error', message: error });
@@ -625,10 +660,11 @@ export class GameHost {
    * när partiet är slut. Platsen blir en människa och spelar från nästa parti. Returnerar
    * platsen, eller ett felmeddelande.
    */
-  takeSeat(name: string): Seat | string {
+  takeSeat(name: string, owner?: string): Seat | string {
     if (!this.open) return 'Bara vid öppna bord.';
+    if (!this.hasRoomFor(owner)) return `Du har redan ${this.opts.seatsPerOwner} platser vid bordet.`;
     // I lobbyn (snabbbord efter ett parti) finns en plats om bordet inte är fullt.
-    if (this.state === null) return this.seats.length < this.maxSeats ? this.addHuman(name) : 'Bordet är fullt.';
+    if (this.state === null) return this.seats.length < this.maxSeats ? this.addHuman(name, false, owner) : 'Bordet är fullt.';
     if (this.phase() !== 'gameOver') return 'Vänta tills partiet är slut.';
     const seat = this.seats.find((s) => s.kind === 'bot') ?? this.seats.find((s) => s.kind === 'human' && s.left);
     if (!seat) return 'Det finns ingen ledig plats.';
@@ -642,6 +678,8 @@ export class GameHost {
     seat.kind = 'human';
     seat.name = this.opts.nameFor ? this.opts.nameFor(taken) : cleanName(name);
     seat.token = randomToken();
+    if (owner) this.owners.set(seat.id, owner);
+    this.lastActiveAt = this.now();
     delete seat.personality;
     delete seat.left;
     seat.ai = false;

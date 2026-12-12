@@ -13,6 +13,13 @@ export interface TablesConfig {
   emptyMs: number;
   /** Alla bord stängs när de är så här gamla. */
   maxAgeMs: number;
+  /**
+   * Bord där ingen människa gjort något (drag, kommando, röst, ny plats) på så här länge stängs,
+   * även om någon är ansluten. Utan värde: ingen sådan gräns.
+   */
+  idleMs?: number;
+  /** Vid öppna bord: högst så här många platser per IP. Se GameHost seatsPerOwner. */
+  seatsPerIp?: number;
   /** Hur länge botar "tänker" (ms). */
   botDelay?: number;
   now?: () => number;
@@ -28,7 +35,7 @@ export interface Table {
   lastHumanAt: number;
 }
 
-export type CloseReason = 'tom' | 'gammal' | 'avslut';
+export type CloseReason = 'tom' | 'stilla' | 'gammal' | 'avslut';
 
 export const TOO_MANY_TABLES = 'Du har redan många bord igång. Vänta en stund och försök igen.';
 
@@ -60,8 +67,11 @@ export class Tables {
     this.closed.push(cb);
   }
 
-  /** Skapar ett bord med den som frågar som värd. Kastar med en svensk text vid fel. */
-  create(req: CreateRequest): { code: string; token: string } {
+  /**
+   * Skapar ett bord med den som frågar som värd. `owner` (IP-adressen) räknas för platsgränsen
+   * vid öppna bord. Kastar med en svensk text vid fel.
+   */
+  create(req: CreateRequest, owner?: string): { code: string; token: string } {
     if (this.tables.size >= this.config.maxTables) throw new Error('Servern är full just nu. Skapa ett rum i fliken i stället.');
     const open = req.open === true;
     // Vid öppna bord ger tjänsten ett namn, så där behövs inget.
@@ -72,7 +82,7 @@ export class Tables {
     while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
     const host = new GameHost({ ...this.hostOptions(code), open });
     host.setGame(req.game);
-    const seat = host.addHuman(typeof req.name === 'string' ? req.name : '', true);
+    const seat = host.addHuman(typeof req.name === 'string' ? req.name : '', true, owner);
     // Samma kontroller som för värdkommandon över nätverket.
     const errors = [
       req.rules === undefined ? null : host.command(seat.id, { type: 'setRules', rules: req.rules }),
@@ -90,20 +100,29 @@ export class Tables {
   /**
    * Snabbspel: en plats vid det snabbbord för spelet som väntat längst och har en ledig plats,
    * eller vid ett nytt. Snabbbord har standardregler, 30 s per drag och AI som tar över.
-   * canCreate frågas bara när ett nytt bord behövs; svarar den nej kastas TOO_MANY_TABLES.
+   * canCreate frågas bara när ett nytt bord behövs; svarar den false kastas TOO_MANY_TABLES, och
+   * svarar den en text kastas den. Bord där `owner` redan har så många platser som tillåts hoppas över.
    */
-  quickPlay(game: GameId, canCreate: () => boolean = () => true): { code: string; token: string; created: boolean } {
+  quickPlay(game: GameId, canCreate: () => boolean | string = () => true, owner?: string): { code: string; token: string; created: boolean } {
     if (!GAMES.some((g) => g.id === game)) throw new Error('Okänt spel.');
     let table = [...this.tables.values()]
       .filter((t) => {
         const h = t.host;
-        return h.quick && h.state === null && h.game === game && h.seats.length < h.maxSeats && h.seats.some((s) => s.kind === 'human' && !s.left);
+        return (
+          h.quick &&
+          h.state === null &&
+          h.game === game &&
+          h.seats.length < h.maxSeats &&
+          h.seats.some((s) => s.kind === 'human' && !s.left) &&
+          h.hasRoomFor(owner)
+        );
       })
       .sort((a, b) => a.createdAt - b.createdAt)[0];
     const created = !table;
     if (!table) {
       if (this.tables.size >= this.config.maxTables) throw new Error('Servern är full just nu. Försök igen om en stund.');
-      if (!canCreate()) throw new Error(TOO_MANY_TABLES);
+      const ok = canCreate();
+      if (ok !== true) throw new Error(typeof ok === 'string' ? ok : TOO_MANY_TABLES);
       let code = newRoomCode();
       while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
       const host = new GameHost({ ...this.hostOptions(code), quick: true });
@@ -112,7 +131,7 @@ export class Tables {
       table = { code, host, createdAt: host.createdAt, lastHumanAt: this.now() };
       this.tables.set(code, table);
     }
-    const seat = table.host.addHuman('', false);
+    const seat = table.host.addHuman('', false, owner);
     table.lastHumanAt = this.now();
     return { code: table.code, token: seat.token!, created };
   }
@@ -150,6 +169,7 @@ export class Tables {
       storageKey: code,
       nameFor: (taken) => randomName(taken),
       dropAbsent: true,
+      seatsPerOwner: this.config.seatsPerIp,
       // Aldrig Nodes eget localStorage: fil per bord, eller ingen lagring alls.
       storage: this.config.storage,
     };
@@ -209,13 +229,15 @@ export class Tables {
     return t.createdAt + this.config.maxAgeMs - this.now();
   }
 
-  /** Stänger tomma och gamla bord. */
+  /** Stänger tomma, stilla och gamla bord. */
   sweep(): void {
     const now = this.now();
+    const idleMs = this.config.idleMs;
     for (const t of [...this.tables.values()]) {
       if (this.hasPlayers(t)) t.lastHumanAt = now;
       if (now - t.createdAt >= this.config.maxAgeMs) this.close(t, 'gammal');
       else if (now - t.lastHumanAt >= this.config.emptyMs) this.close(t, 'tom');
+      else if (idleMs && now - t.host.lastActiveAt >= idleMs) this.close(t, 'stilla');
     }
   }
 

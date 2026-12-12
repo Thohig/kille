@@ -125,7 +125,7 @@ server/
 | Klocka | En `setInterval` på 500 ms anropar `tick()` på alla bord, i stället för en per bord. |
 | Ansluta | `bord`-meddelandet slår upp koden och kör `host.attach(hostLinkFromSocket(socket))`. |
 | Gränser | Se tabellen nedan. |
-| Städning | Varje minut: stäng bord utan anslutna människor sedan 10 minuter och alla bord äldre än 12 timmar. Stänga = skicka `fel` med förklaring, `dispose()`, ta bort filen. Bord som stängs inom 10 minuter för att de är gamla får `closing` (se nedan). |
+| Städning | Varje minut: stäng bord utan anslutna människor sedan 10 minuter, bord där ingen människa gjort något på 30 minuter, och alla bord äldre än 12 timmar. Stänga = skicka `fel` med förklaring, `dispose()`, ta bort filen. Bord som stängs inom 10 minuter för att de är gamla får `closing` (se nedan). |
 | Hälsa | `GET /halsa` svarar `{ ok: true, bord: 17 }`. Används av sidan för att avgöra om servern går att använda. |
 
 ### Gränser
@@ -134,6 +134,8 @@ server/
 |---|---|---|
 | Bord | högst 200 | Därefter `fel`: "Servern är full just nu. Skapa ett rum i fliken i stället." |
 | Bord utan människor | stängs efter 10 min | Botar räknas inte. Åskådare räknas inte (förslag). |
+| Stilla bord | stängs efter 30 min (`KILLE_STILLA_MIN`) | Även om någon är ansluten. Ett drag, ett godkänt kommando, en röst eller en ny plats räknas; att bara vara ansluten räknas inte. Skickar `fel`: "Bordet stängdes eftersom ingen har spelat på länge." Gör att den som fyller servern måste spela vid varje bord, inte bara hålla en förbindelse öppen. |
+| Nya bord i hela tjänsten | 30 per minut | Oavsett vem som skapar dem. Därefter `fel`: "Många bord skapas just nu. …". Bromsar den som har många adresser. |
 | Platser i lobbyn utan förbindelse | tas bort efter 15 s (aldrig ansluten) eller 60 s (tappad) | Gäller inte värden och bara innan partiet startat (`dropAbsent`, `CLAIM_MS`, `LOBBY_AWAY_MS` i `host.ts`). Annars kan vem som helst fylla öppna bord och snabbbord med platser som ingen använder. Ett fullt snabbbord startar direkt bara om alla människor är anslutna. |
 | Bordets livslängd | 12 h från skapandet | Varning i spelet 10 minuter innan: städningen skickar `{ t: 'closing', msLeft, maxAgeHours }` till alla vid bordet, och den som ansluter senare får det direkt. Sidan visar "Bordet stängs om N minuter" och räknar ned. |
 | Origin | `https://thohig.github.io` | Lista i `KILLE_ORIGINS`. Lokalt `http://localhost:5173`. |
@@ -141,6 +143,10 @@ server/
 | Meddelanden | 20 per sekund och förbindelse | Därefter stängs förbindelsen. |
 | Förbindelser per bord | 30 | Tio platser och åskådare. |
 | Förbindelser per IP | 20 | Skydd mot en enskild flik eller ett skript som öppnar många. |
+| Förbindelser i hela tjänsten | 2000 | Därefter svarar uppgraderingen 503. Skydd för minnet (256 MB) och Caddy, som delas med reläet. |
+| Nya förbindelser per IP | 60 per minut | Därefter 429. Gör det dyrt att ansluta och koppla ned i en slinga. |
+| Tid innan kuvertet | 10 s | En förbindelse som inte skickat `skapa`, `snabbspel` eller `bord` stängs (1008). |
+| Platser per IP vid öppna bord | 2 per bord | Den tredje blir åskådare: "Du har redan 2 platser vid bordet. Du tittar på." Gäller också snabbspel, som då väljer ett annat bord, och att ta en bots plats. Hindrar en IP från att fylla listans lobbyer med platser, och gör det svårare att sitta på flera platser och se flera händer. Privata bord har ingen sådan gräns. Platser som återställts efter en omstart räknas inte. |
 | Nya bord per IP | 10 per timme | |
 | Okända koder per IP | 20 per minut | Gör det dyrt att gissa koder. |
 | Öppna bord per IP | 2 samtidigt | Se [oppna-bord.md](oppna-bord.md). |
@@ -150,7 +156,9 @@ server/
 
 Origin-kontrollen stoppar andra webbplatser, inte skript utanför en webbläsare som sätter egen
 `Origin`. Gränserna per IP är skyddet mot dem. IPv6 räknas per /64, eftersom en maskin ofta har
-ett helt /64-nät. Bakom Caddy hämtas IP från `X-Forwarded-For`, bara om förbindelsen kommer från
+ett helt /64-nät. Den som har ett helt /48 (gratis hos t.ex. tunnelmäklare) skulle då få 65 536
+gånger så mycket, så alla gränser per IP utom platserna per bord gäller också per /48, med fyra
+gånger värdet (`netFactor`). Bakom Caddy hämtas IP från `X-Forwarded-For`, bara om förbindelsen kommer från
 `127.0.0.1`.
 
 ### Lagring per bord
@@ -388,7 +396,8 @@ inte en del av nivå 3.
 åskådarplats. Gränsen för okända koder per IP gör gissning dyr.
 
 **Missbruk av tjänsten.** Serverns adress syns i sidans JavaScript, så skyddet är gränserna (se
-tabellen ovan): antal bord, förbindelser och nya bord per IP, meddelandestorlek och -takt.
+tabellen ovan): antal bord, förbindelser och nya bord per IP och per IPv6-/48, tak för hela
+tjänsten, stilla bord som stängs, platser per IP vid öppna bord, meddelandestorlek och -takt.
 Origin-kontrollen stoppar andra webbplatser men inte skript utanför en webbläsare. Platser i lobbyn
 som ingen är ansluten till tas bort (se tabellen), så att ett skript inte kan ta alla platser vid
 öppna bord och snabbbord utan att ansluta.

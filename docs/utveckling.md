@@ -44,6 +44,7 @@ npm run preview    # visa det byggda resultatet
 | `KILLE_ORIGINS` | `https://thohig.github.io` | Tillåtna origins, kommaseparerade |
 | `KILLE_MAX_BORD` | `200` | Högsta antal bord samtidigt |
 | `KILLE_TOM_MIN` | `10` | Minuter utan anslutna spelare innan ett bord stängs |
+| `KILLE_STILLA_MIN` | `30` | Minuter utan drag eller kommando från en människa innan ett bord stängs |
 | `KILLE_MAX_TIMMAR` | `12` | Hur länge ett bord får finnas |
 | `KILLE_DATA` | `./data/bord` | Mapp med en fil per bord (`data/` ligger i `.gitignore`) |
 

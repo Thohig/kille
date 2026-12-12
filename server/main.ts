@@ -6,6 +6,7 @@
 //   KILLE_ORIGINS     https://thohig.github.io (kommaseparerad lista)
 //   KILLE_MAX_BORD    200
 //   KILLE_TOM_MIN     10   (minuter utan spelare innan ett bord stängs)
+//   KILLE_STILLA_MIN  30   (minuter utan drag eller kommando från en människa innan ett bord stängs)
 //   KILLE_MAX_TIMMAR  12
 //   KILLE_DATA        ./data/bord (en fil per bord)
 import { DEFAULT_LIMITS, startServer } from './app';
@@ -27,6 +28,7 @@ const server = await startServer({
   origins: (env.KILLE_ORIGINS || 'https://thohig.github.io').split(',').map((o) => o.trim()).filter(Boolean),
   maxTables: num('KILLE_MAX_BORD', 200),
   emptyMs: num('KILLE_TOM_MIN', 10) * 60_000,
+  idleMs: num('KILLE_STILLA_MIN', 30) * 60_000,
   maxAgeMs: num('KILLE_MAX_TIMMAR', 12) * 3_600_000,
   limits: DEFAULT_LIMITS,
   storage,

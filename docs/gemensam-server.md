@@ -70,7 +70,7 @@ ungefär 20 MB.
 
 - Tjänsterna tar bara emot anslutningar med `Origin` `https://thohig.github.io`.
 - Gränser per IP-adress: antal förbindelser, nya rum, bord eller torn per timme, och plats i
-  öppna listor. IPv6 räknas per /64. Caddy sätter `X-Forwarded-For`, som tjänsterna litar på
+  öppna listor. IPv6 räknas per /64, och för Kille också per /48 med fyra gånger gränsen. Caddy sätter `X-Forwarded-For`, som tjänsterna litar på
   bara när anslutningen kommer från 127.0.0.1.
 - Inga konton. Spelare, och i Ormtornet tornen, får slumpade namn. Ingen fritext går mellan
   spelare som inte känner varandra.
