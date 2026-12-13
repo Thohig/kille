@@ -1,6 +1,6 @@
 import { randomInt, seedFrom, shuffle } from '../../engine/rng';
 import type { PlayerId, PlayerSetup } from '../../engine/types';
-import { chowStarts, countKinds, createTiles, isFlower, KINDS } from './tiles';
+import { chowStarts, countKinds, createTiles, isFlower, KINDS, scoreHand, total, type ScoreContext } from './tiles';
 import type { Action, CallAnswer, GameEvent, HostAction, Meld, PlayerState, Rules, State, Tile, TileKind } from './types';
 
 // Mahjong för fyra spelare i förenklad Hongkong-stil. 136 brickor (144 med blommor och årstider).
@@ -182,8 +182,13 @@ export function callOptions(s: State, player: PlayerId, discarder: PlayerId, til
 }
 
 /** Går handen ihop med brickan (eller utan, vid själv-dragen vinst) och når minsta antal faan? */
-export function canWin(_s: State, _p: PlayerState, _tile: Tile | null, _selfDrawn: boolean): boolean {
-  return false;
+export function canWin(s: State, p: PlayerState, tile: Tile | null, selfDrawn: boolean): boolean {
+  const faan = scoreHand(tile ? [...p.hand, tile] : p.hand, p.melds, scoreContext(s, p, selfDrawn));
+  return faan !== null && total(faan) >= s.rules.minFaan;
+}
+
+export function scoreContext(s: State, p: PlayerState, selfDrawn: boolean): ScoreContext {
+  return { selfDrawn, seatWind: seatWind(s, p.id), roundWind: roundWind(s), flowers: p.flowers, rules: s.rules };
 }
 
 const toAction = (player: PlayerId, a: CallAnswer, kind: TileKind): Action =>
@@ -355,8 +360,38 @@ function declareKong(s: State, p: PlayerState, kind: TileKind): void {
   s.drawn = replacement;
 }
 
-function finishWin(_s: State, _p: PlayerState, _c: NonNullable<State['calls']> | null): void {
-  throw new MahjongError('Vinst kommer i nästa steg.');
+/**
+ * Vinst: på en slängd bricka (`c`) betalar den som slängde 2 × värdet; själv-dragen betalar var
+ * och en av de tre andra värdet. Värdet är 1 + summan av faan.
+ */
+function finishWin(s: State, p: PlayerState, c: NonNullable<State['calls']> | null): void {
+  const selfDrawn = c === null;
+  if (c) p.hand.push(takeDiscard(s, c));
+  const faan = scoreHand(p.hand, p.melds, scoreContext(s, p, selfDrawn));
+  if (!faan) throw new MahjongError('Handen går inte ihop.');
+  const value = 1 + total(faan);
+  const payments: Record<PlayerId, number> = Object.fromEntries(s.players.map((q) => [q.id, 0]));
+  if (c) {
+    payments[c.discarder] = -2 * value;
+    payments[p.id] = 2 * value;
+  } else {
+    for (const q of s.players) payments[q.id] = q.id === p.id ? 3 * value : -value;
+  }
+  for (const q of s.players) q.score += payments[q.id];
+  s.result = {
+    winner: p.id,
+    from: c?.discarder ?? null,
+    selfDrawn,
+    faan,
+    value,
+    payments,
+    scores: Object.fromEntries(s.players.map((q) => [q.id, q.score])),
+    winningHand: { hand: structuredClone(p.hand), melds: structuredClone(p.melds) },
+  };
+  s.calls = null;
+  s.drawn = null;
+  log(s, { type: 'won', player: p.id, from: c?.discarder ?? null, selfDrawn, value });
+  endHand(s);
 }
 
 /** Muren tog slut utan vinnare: oavgjort, inga poäng, given går vidare. */

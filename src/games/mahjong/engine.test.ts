@@ -195,3 +195,88 @@ describe('Mahjong: drag, kast och anrop', () => {
     expect(legalActions(s, 'a').some((x) => x.type === 'kong')).toBe(false);
   });
 });
+
+describe('Mahjong: vinst och poäng', () => {
+  const faanKeys = (s: State) => s.result!.faan.map((f) => f.key).sort();
+
+  it('själv-dragen vinst: var och en av de tre andra betalar värdet', () => {
+    // Anna (öst) har en dold hand: b123 b456 c789 t22 och drar w1 till w11 + w1 ... b123 b456 c789 w111 t22.
+    const s0 = rig({ hands: { a: 'b123 b456 c789 w11 t22' }, drawn: 'w1' });
+    expect(legalActions(s0, 'a')[0]).toEqual({ type: 'win', player: 'a' });
+    const s = act(s0, { type: 'win', player: 'a' });
+    expect(s.phase).toBe('roundOver');
+    // Själv-dragen 1, dold hand 1, egen vind (öst) 1, varvets vind (öst) 1.
+    expect(faanKeys(s)).toEqual(['concealed', 'roundWind', 'seatWind', 'selfDrawn']);
+    expect(s.result).toMatchObject({ winner: 'a', from: null, selfDrawn: true, value: 5, payments: { a: 15, b: -5, c: -5, d: -5 } });
+    expect(s.players.map((p) => p.score)).toEqual([15, -5, -5, -5]);
+    expect(s.log.at(-1)).toMatchObject({ type: 'won', player: 'a', selfDrawn: true, value: 5 });
+  });
+
+  it('vinst på slängd bricka: den som slängde betalar 2 × värdet', () => {
+    let s = rig({ hands: { a: 'c5 w4', b: 'b123 b456 c123 c789 t2' }, drawn: 'w3' });
+    s = act(s, { type: 'discard', player: 'a', kind: 'w3' });
+    expect(s.calls).toBeNull(); // ingen kan anropa w3
+    s = rig({ hands: { a: 'c5 w4', b: 'b123 b456 c123 c789 t2' }, drawn: 't2' });
+    s = act(s, { type: 'discard', player: 'a', kind: 't2' });
+    expect(legalActions(s, 'b')).toContainEqual({ type: 'win', player: 'b' });
+    s = act(s, { type: 'win', player: 'b' });
+    // Dold hand 1.
+    expect(faanKeys(s)).toEqual(['concealed']);
+    expect(s.result).toMatchObject({ winner: 'b', from: 'a', selfDrawn: false, value: 2, payments: { a: -4, b: 4, c: 0, d: 0 } });
+    expect(s.result!.winningHand!.hand).toHaveLength(14);
+  });
+
+  it('vinst går före pung; vid flera vinstanrop vinner den närmast efter den som slängde', () => {
+    let s = rig({
+      hands: { a: 'c5 w4', b: 'b123 b456 c123 c789 t2', c: 't2 t2 w1', d: 'b123 b456 c789 t13 w11' },
+      drawn: 't2',
+    });
+    s = act(s, { type: 'discard', player: 'a', kind: 't2' });
+    expect(s.calls?.asked).toEqual(['b', 'c', 'd']);
+    s = act(s, { type: 'win', player: 'd' }, { type: 'pung', player: 'c' }, { type: 'win', player: 'b' });
+    expect(s.result?.winner).toBe('b');
+    // Passar b vinner d.
+    let t = rig({ hands: { a: 'c5 w4', b: 'b123 b456 c123 c789 t2', c: 't2 t2 w1', d: 'b123 b456 c789 t13 w11' }, drawn: 't2' });
+    t = act(t, { type: 'discard', player: 'a', kind: 't2' }, { type: 'pass', player: 'b' }, { type: 'pung', player: 'c' }, { type: 'win', player: 'd' });
+    expect(t.result?.winner).toBe('d');
+    expect(t.result?.payments.a).toBe(-2 * t.result!.value);
+  });
+
+  it('faan: drakpung, bara pungar, blandad och ren färg', () => {
+    const pungs = act(rig({ hands: { a: 'b111 b555 b999 d11 b22' }, drawn: 'd1', melds: {} }), { type: 'win', player: 'a' });
+    // Själv-dragen, dold, drakpung, bara pungar, blandad färg (bambu + drakar).
+    expect(faanKeys(pungs)).toEqual(['allPungs', 'concealed', 'dragon', 'halfFlush', 'selfDrawn']);
+    expect(pungs.result!.value).toBe(1 + 1 + 1 + 1 + 3 + 3);
+    const pure = act(rig({ hands: { b: 'c123 c456 c789 c11 c55' }, turn: 'b', drawn: 'c5', melds: {} }), { type: 'win', player: 'b' });
+    expect(faanKeys(pure)).toEqual(['concealed', 'fullFlush', 'selfDrawn']);
+    expect(pure.result!.value).toBe(1 + 1 + 1 + 6);
+  });
+
+  it('anropade kombinationer: ingen dold hand; pung i egen vind räknas', () => {
+    // Bo är syd (w2). Bo har anropat en pung i syd.
+    const s = act(rig({ hands: { b: 'b123 c456 t789 t1' }, turn: 'b', drawn: 't1', melds: { b: [meld('pung', 'w222', 'a')] } }), { type: 'win', player: 'b' });
+    expect(faanKeys(s)).toEqual(['seatWind', 'selfDrawn']);
+  });
+
+  it('minsta antal faan: en hand med för få faan får inte vinna', () => {
+    const s = rig({ hands: { a: 'c5 w4', b: 'b123 b456 c123 c789 t2' }, drawn: 't2', rules: { minFaan: 3 } });
+    const after = act(s, { type: 'discard', player: 'a', kind: 't2' });
+    expect(after.step).toBe('discard');
+    expect(after.turn).toBe('b');
+  });
+
+  it('ett östvarv är fyra givar; den med flest poäng vinner partiet', () => {
+    const s = act(rig({ hands: { a: 'b123 b456 c789 w11 t22' }, drawn: 'w1', hand: 3 }), { type: 'win', player: 'a' });
+    expect(s.phase).toBe('gameOver');
+    expect(s.winner).toBe('a');
+    expect(s.log.at(-1)).toEqual({ type: 'gameOver', winner: 'a' });
+    expect(() => applyAction(s, { type: 'nextRound' })).toThrow(MahjongError);
+  });
+
+  it('blommor ger faan för den egna vinden när husregeln är på', () => {
+    const s0 = rig({ hands: { a: 'b123 b456 c789 c11 t22' }, drawn: 't2', rules: { flowers: true } });
+    s0.players[0].flowers = [{ id: 9001, kind: 'f1' }, { id: 9002, kind: 'f5' }, { id: 9003, kind: 'f2' }];
+    const s = act(s0, { type: 'win', player: 'a' });
+    expect(s.result!.faan.filter((f) => f.key === 'flower')).toHaveLength(2);
+  });
+});
