@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createLocalLink } from '../src/net/local';
+import { PLACES } from './names';
 import { Tables, type CloseReason } from './tables';
 
 function fakeClock() {
@@ -153,8 +154,8 @@ describe('öppna bord i Tables', () => {
 
     const { lobby } = tables.listing();
     expect(lobby).toEqual([
-      { code: first.code, game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false },
-      { code: second.code, game: 'enkortskille', players: 1, max: 10, turnSeconds: 60, quick: false, customRules: true },
+      { code: first.code, name: first.host.tableName, game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false },
+      { code: second.code, name: second.host.tableName, game: 'enkortskille', players: 1, max: 10, turnSeconds: 60, quick: false, customRules: true },
     ]);
     expect(JSON.stringify(tables.listing())).not.toMatch(/Anna|Bo|Privat|token/);
     tables.dispose();
@@ -170,7 +171,7 @@ describe('öppna bord i Tables', () => {
     priv.host.start(2);
     const listing = tables.listing();
     expect(listing.lobby).toEqual([]);
-    expect(listing.pagar).toEqual([{ code: open.code, game: 'enkortskille', players: 2, humans: 1 }]);
+    expect(listing.pagar).toEqual([{ code: open.code, name: open.host.tableName, game: 'enkortskille', players: 2, humans: 1 }]);
     expect(listing.antal).toEqual({ enkortskille: 2 });
     tables.dispose();
   });
@@ -188,10 +189,12 @@ describe('öppna bord i Tables', () => {
     const config = { maxTables: 3, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now: clock.now, storage: fake as never };
     const before = new Tables(config);
     const { code } = before.create({ name: 'A', game: 'enkortskille', open: true });
+    const name = before.get(code)!.host.tableName;
     before.dispose();
     const after = new Tables(config);
     expect(after.restoreAll()).toBe(1);
     expect(after.get(code)!.host.open).toBe(true);
+    expect(after.get(code)!.host.tableName).toBe(name);
     after.dispose();
   });
 });
@@ -254,3 +257,45 @@ describe('snabbspel i Tables', () => {
   });
 });
 
+describe('bordens namn', () => {
+  it('alla bord får en ort som namn, och inga två bord heter likadant', () => {
+    const { tables } = setup(200);
+    for (let i = 0; i < 60; i++) tables.create({ name: 'A', game: 'enkortskille', open: i % 3 === 0 });
+    for (let i = 0; i < 40; i++) tables.quickPlay(i % 2 ? 'hjarter' : 'chicago', () => true, `192.0.2.${i}`);
+    const names = tables.all().map((t) => t.host.tableName);
+    expect(names.every((n) => typeof n === 'string' && PLACES.includes(n))).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+    tables.dispose();
+  });
+
+  it('namnet syns i lobbyn men privata bord står inte i listan', () => {
+    const { tables } = setup();
+    const { code } = tables.create({ name: 'A', game: 'enkortskille' });
+    const host = tables.get(code)!.host;
+    expect(host.lobby().tableName).toBe(host.tableName);
+    expect(JSON.stringify(tables.listing())).not.toContain(host.tableName!);
+    tables.dispose();
+  });
+
+  it('ett sparat bord utan namn får ett vid omstart', () => {
+    const storage = new Map<string, string>();
+    const fake = {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => void storage.set(k, v),
+      removeItem: (k: string) => void storage.delete(k),
+      keys: () => [...storage.keys()],
+      flush: () => {},
+    };
+    const config = { maxTables: 3, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now: fakeClock().now, storage: fake as never };
+    const before = new Tables(config);
+    const { code } = before.create({ name: 'A', game: 'enkortskille', open: true });
+    before.dispose();
+    const snap = JSON.parse(storage.get(code)!);
+    delete snap.tableName;
+    storage.set(code, JSON.stringify(snap));
+    const after = new Tables(config);
+    after.restoreAll();
+    expect(PLACES).toContain(after.get(code)!.host.tableName);
+    after.dispose();
+  });
+});

@@ -9,7 +9,7 @@ import type { HostControls } from './hostControls';
 import { RulesFor } from './RulesFor';
 import { showThemePicker } from './router';
 import { loadRules, saveGameChoice, saveRules } from './Setup';
-import { playerRange } from './texts';
+import { playerRange, tableTitle } from './texts';
 
 /** Bordskoden vid snabbbord är parkerad: rutan med kod och länk visas bara under utveckling (npm run dev). */
 export const QUICK_CODE_PARKED = !import.meta.env.DEV;
@@ -171,6 +171,7 @@ export function Lobby({ code, kind = 'rum', lobby, you, controls, onLeave, onLea
         <h2>{lobby.quick ? t('Snabbspel') : t('Lobby')}</h2>
         <button class="btn btn-ikon" onClick={() => (showThemePicker.value = true)} aria-label={t('Välj kortlek')}>⚙︎</button>
       </div>
+      {lobby.tableName && <p class="dampad" style="text-align:center">{tableTitle(lobby.tableName, code)}</p>}
       {banner}
       {lobby.quick && <QuickVotePanel lobby={lobby} you={you} controls={controls} seconds={seconds} onTakeSeat={onTakeSeat} />}
       {lobby.open && !lobby.quick && (

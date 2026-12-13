@@ -21,6 +21,8 @@ export interface CreateRequest {
 /** Ett öppet bord i lobbyn med lediga platser. */
 export interface ListedLobby {
   code: string;
+  /** Bordets namn, en ort ("Gränna"). Saknas från en äldre bordstjänst. */
+  name?: string;
   game: GameId;
   players: number;
   max: number;
@@ -33,6 +35,8 @@ export interface ListedLobby {
 /** Ett öppet bord vars parti har börjat. */
 export interface ListedGame {
   code: string;
+  /** Bordets namn, en ort ("Gränna"). Saknas från en äldre bordstjänst. */
+  name?: string;
   game: GameId;
   players: number;
   /** Människor vid bordet (inte botar). */
@@ -59,6 +63,11 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isI
  * Kontrollerar listan från servern. Rader som inte stämmer hoppas över, så att en nyare
  * server med fler fält eller spel inte bryter sidan. Fel form ger null.
  */
+/** Bordets namn ur listan, bara om det ser ut som en ort: kort och utan styrtecken. */
+function tableName(value: unknown): { name?: string } {
+  return typeof value === 'string' && value.length > 0 && value.length <= 40 && /^[\p{L}\p{N} .-]+$/u.test(value) ? { name: value } : {};
+}
+
 export function parseListing(value: unknown): Listing | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
@@ -68,6 +77,7 @@ export function parseListing(value: unknown): Listing | null {
     .filter((r) => isCode(r.code) && isGame(r.game) && isCount(r.players) && isCount(r.max) && isCount(r.turnSeconds))
     .map((r) => ({
       code: r.code as string,
+      ...tableName(r.name),
       game: r.game as GameId,
       players: r.players as number,
       max: r.max as number,
@@ -77,7 +87,7 @@ export function parseListing(value: unknown): Listing | null {
     }));
   const pagar: ListedGame[] = rows(v.pagar)
     .filter((r) => isCode(r.code) && isGame(r.game) && isCount(r.players) && isCount(r.humans))
-    .map((r) => ({ code: r.code as string, game: r.game as GameId, players: r.players as number, humans: r.humans as number }));
+    .map((r) => ({ code: r.code as string, ...tableName(r.name), game: r.game as GameId, players: r.players as number, humans: r.humans as number }));
   const antal: Listing['antal'] = {};
   if (typeof v.antal === 'object' && v.antal !== null) {
     for (const [game, n] of Object.entries(v.antal)) if (isGame(game) && isCount(n)) antal[game] = n;

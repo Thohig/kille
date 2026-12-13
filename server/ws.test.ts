@@ -461,7 +461,7 @@ describe('listan över öppna bord', () => {
     expect(res.headers.get('cache-control')).toBe('max-age=2');
     const list = await res.json();
     expect(list).toEqual({
-      lobby: [{ code: a.code, game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false }],
+      lobby: [{ code: a.code, name: expect.any(String), game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false }],
       pagar: [],
       antal: {},
     });
@@ -503,12 +503,19 @@ describe('listan över öppna bord', () => {
           { code: '<script>', game: 'enkortskille', players: 1, max: 10, turnSeconds: 30 },
           { code: 'ABC124', game: 'poker', players: 1, max: 10, turnSeconds: 30 },
         ],
-        pagar: [{ code: 'XYZ789', game: 'hjarter', players: 4, humans: 2 }, { code: 'XYZ780', game: 'hjarter', players: -1, humans: 0 }],
+        pagar: [
+          { code: 'XYZ789', name: 'Gränna', game: 'hjarter', players: 4, humans: 2 },
+          { code: 'XYZ780', game: 'hjarter', players: -1, humans: 0 },
+          { code: 'XYZ781', name: '<b>Kivik</b>', game: 'hjarter', players: 4, humans: 1 },
+        ],
         antal: { hjarter: 1, poker: 3, gnav: 'många' },
       }),
     ).toEqual({
       lobby: [{ code: 'ABC123', game: 'enkortskille', players: 2, max: 10, turnSeconds: 30, quick: false, customRules: true }],
-      pagar: [{ code: 'XYZ789', game: 'hjarter', players: 4, humans: 2 }],
+      pagar: [
+        { code: 'XYZ789', name: 'Gränna', game: 'hjarter', players: 4, humans: 2 },
+        { code: 'XYZ781', game: 'hjarter', players: 4, humans: 1 },
+      ],
       antal: { hjarter: 1 },
     });
   });

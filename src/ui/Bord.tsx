@@ -12,6 +12,7 @@ import { commandControls } from './hostControls';
 import { Lobby, NameField, savingControls } from './Lobby';
 import { go, showThemePicker } from './router';
 import { BORD_URL, openTableKey, tableTokenKey } from './server';
+import { tableTitle } from './texts';
 import { load, loadName, loadSession, remove, save, saveName, saveSession } from './storage';
 
 export function TableScreen({ code }: { code: string }) {
@@ -171,6 +172,7 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
         onTheme={() => (showThemePicker.value = true)}
         footer={
           <>
+            {lobby.tableName && <p class="dampad liten">{tableTitle(lobby.tableName, code)}</p>}
             {banner}
             {view.phase === 'gameOver' && isHost && (
               <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>{t('Tillbaka till lobbyn')}</button>

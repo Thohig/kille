@@ -38,6 +38,8 @@ interface Snapshot {
   open: boolean;
   /** Snabbbord: fasta regler, startar självt. */
   quick: boolean;
+  /** Bordets namn (en ort) på servern. Saknas i sparningar från före namnen. */
+  tableName?: string;
 }
 
 export const SPECTATOR = '__åskådare';
@@ -97,6 +99,8 @@ export interface HostOptions {
   open?: boolean;
   /** Snabbbord (bara på servern). Sparas och återställs. */
   quick?: boolean;
+  /** Bordets namn, en ort som "Gränna" (bara på servern). Sparas och återställs. */
+  tableName?: string;
   /**
    * Ger namn åt nya människor vid öppna bord, så att ingen kan skriva fritext till främlingar.
    * Får namnen som redan finns vid bordet. Namnet spelaren skickar används då inte.
@@ -134,6 +138,8 @@ export class GameHost {
   createdAt: number;
   /** Öppet bord: syns i listan, och lobbyn tar emot högst spelets maxPlayers. */
   open: boolean;
+  /** Bordets namn (en ort) på servern, eller null i rum i fliken. */
+  tableName: string | null;
   /** Snabbbord: fasta regler, startar självt. Alltid öppet. */
   quick: boolean;
   /** Senast en människa gjorde något: ett drag, ett kommando, en röst eller tog en ny plats. */
@@ -165,6 +171,7 @@ export class GameHost {
     this.lastActiveAt = this.now();
     this.quick = !!opts.quick;
     this.open = !!opts.open || this.quick;
+    this.tableName = opts.tableName ?? null;
     if (!opts.manualClock) {
       // Tidsstämplar i stället för långa setTimeout: tål att webbläsaren bromsar bakgrundsflikar.
       this.interval = setInterval(() => this.tick(), 500);
@@ -212,6 +219,7 @@ export class GameHost {
       if (snap.version === 4) {
         host.quick = snap.quick === true;
         host.open = snap.open === true || host.quick;
+        if (typeof snap.tableName === 'string') host.tableName = snap.tableName;
       }
       host.rules = host.def.withDefaults(snap.rules as never);
     } catch {
@@ -248,6 +256,7 @@ export class GameHost {
       started: this.state !== null,
       open: this.open,
       quick: this.quick,
+      ...(this.tableName ? { tableName: this.tableName } : {}),
       maxSeats: this.maxSeats,
       startsInMs: this.state === null && this.quickStartsAt !== null ? Math.max(0, this.quickStartsAt - this.now()) : null,
       vote: this.quickVote(),
@@ -949,6 +958,7 @@ export class GameHost {
       nextSeat: this.nextSeat,
       open: this.open,
       quick: this.quick,
+      ...(this.tableName ? { tableName: this.tableName } : {}),
     };
     try {
       this.storage.setItem(this.opts.storageKey, JSON.stringify(snap));

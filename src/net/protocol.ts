@@ -85,6 +85,8 @@ export interface LobbyInfo {
   open?: boolean;
   /** Snabbbord: fasta regler och ingen värd som ändrar dem. */
   quick?: boolean;
+  /** Bordets namn på servern, en ort som "Gränna". Visas som "Bordet i Gränna". */
+  tableName?: string;
   /** Högst så här många platser (spelets maxPlayers vid öppna bord, annars 10). */
   maxSeats?: number;
   /** Snabbbord i lobbyn: partiet startar senast om så här många ms. */

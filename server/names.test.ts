@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADJECTIVES, ANIMALS, randomName } from './names';
+import { ADJECTIVES, ANIMALS, PLACES, randomName, randomPlace } from './names';
 
 describe('slumpade namn', () => {
   it('är ett adjektiv och ett djur, högst 20 tecken', () => {
@@ -27,5 +27,22 @@ describe('slumpade namn', () => {
 
   it('lägger till en siffra om slumpen bara ger upptagna namn', () => {
     expect(randomName(new Set(['Glada Ekorren', 'Glada Ekorren 2']), () => 0)).toBe('Glada Ekorren 3');
+  });
+});
+
+describe('orter för bord', () => {
+  it('orterna är unika och skiljer sig från spelarnamnens ord', () => {
+    expect(new Set(PLACES).size).toBe(PLACES.length);
+    expect(PLACES.length).toBeGreaterThanOrEqual(100);
+    for (const p of PLACES) expect(ANIMALS.includes(p) || ADJECTIVES.includes(p)).toBe(false);
+  });
+
+  it('väljer bara lediga orter, och lägger till en siffra när alla är tagna', () => {
+    const taken = new Set(PLACES.slice(1));
+    expect(randomPlace(taken)).toBe(PLACES[0]);
+    const all = new Set(PLACES);
+    expect(randomPlace(all, () => 0)).toBe(`${PLACES[0]} 2`);
+    all.add(`${PLACES[0]} 2`);
+    expect(randomPlace(all, () => 0)).toBe(`${PLACES[0]} 3`);
   });
 });

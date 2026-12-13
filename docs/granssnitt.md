@@ -44,6 +44,8 @@ just nu. Vid ett bord finns dessutom:
   "Bordet stängs om N minuter" (10 minuter innan bordet når 12 timmar) och bord som stängs;
 - vid öppna bord en rad om att bordet syns för alla och att alla får ett slumpat namn, och ingen
   fråga om namn för den som kommer från startsidan;
+- bordets namn, "Bordet i Gränna", under rubriken (bara bord på servern; samma namn står under bordet
+  under partiet och i Pågår just nu);
 - vid snabbbord rubriken Snabbspel, omröstningen (Redo att börja, hur många som är redo och hur
   många som behövs, antalet botar man vill ha och hur många partiet får, och reservklockan) och de
   fasta reglerna i stället för spelväljaren, timern och husreglerna. Bordskoden och länken

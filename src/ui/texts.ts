@@ -137,3 +137,8 @@ export function playerRange(g: { minPlayers: number; maxPlayers: number }): stri
   }
   return t('{min}–{max} spelare', { min: g.minPlayers, max: g.maxPlayers });
 }
+
+/** Bordets namn på servern: orten blir "Bordet i Gränna". Utan namn (äldre bordstjänst) koden. */
+export function tableTitle(name: string | undefined, code: string): string {
+  return name ? t('Bordet i {place}', { place: name }) : t('Bord {code}', { code });
+}

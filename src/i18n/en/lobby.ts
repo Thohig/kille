@@ -28,7 +28,7 @@ export const lobby: Record<string, string> = {
   'Pågår just nu': 'In progress now',
   '{players} spelare, {humans} människa': '{players} players, {humans} human',
   '{players} spelare, {humans} människor': '{players} players, {humans} humans',
-  'Titta på bordet {code}, {game}': 'Watch table {code}, {game}',
+  'Titta på {table}, {game}': 'Watch {table}, {game}',
   'Titta': 'Watch',
 
   // Lobbyn
@@ -85,6 +85,7 @@ export const lobby: Record<string, string> = {
   'Gå med': 'Join',
   'Tillbaka': 'Back',
   'Bord {code}': 'Table {code}',
+  'Bordet i {place}': 'Table at {place}',
   'Anslutningen bröts. Försöker igen…': 'Connection lost. Retrying…',
   'Servern svarar inte. Försöker igen…': 'The server isn’t responding. Retrying…',
   'Lämna bordet?': 'Leave the table?',

@@ -147,16 +147,16 @@ ingen värdpanel (bara Lämna bordet).
 
 ```json
 {
-  "lobby": [{ "code": "K7PQ2M", "game": "vandatta", "players": 2, "max": 10, "turnSeconds": 30, "quick": false, "customRules": true }],
-  "pagar": [{ "code": "X2H2TH", "game": "hjarter", "players": 4, "humans": 2 }],
+  "lobby": [{ "code": "K7PQ2M", "name": "Gränna", "game": "vandatta", "players": 2, "max": 10, "turnSeconds": 30, "quick": false, "customRules": true }],
+  "pagar": [{ "code": "X2H2TH", "name": "Kivik", "game": "hjarter", "players": 4, "humans": 2 }],
   "antal": { "vandatta": 3, "hjarter": 1 }
 }
 ```
 
 - Bygger på `Tables`, ingen ny lagring. Svaret räknas om högst en gång per sekund och har
   `Cache-Control: max-age=2`.
-- Innehåller **inga namn**, bara spel och antal. Koderna står där eftersom det är hela poängen med
-  ett öppet bord.
+- Innehåller **inga spelarnamn**, bara bordets namn (en ort, se [beslut.md](beslut.md)), spel och
+  antal. Koderna står där eftersom det är hela poängen med ett öppet bord.
 - HTTP i stället för WebSocket: startsidan behöver bara en lista, och en hämtning var 5:e sekund
   från några hundra flikar är lite.
 

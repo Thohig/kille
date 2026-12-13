@@ -5,6 +5,7 @@ import { getGame, type GameId } from '../games';
 import { t } from '../i18n';
 import type { Listing } from '../net/ws';
 import { go } from './router';
+import { tableTitle } from './texts';
 import { fetchListing, openTableKey } from './server';
 import { saveSession } from './storage';
 
@@ -57,10 +58,10 @@ export function PlayWithOthers({ game }: { game: GameId }) {
             {listing.pagar.map((row) => (
               <li key={row.code}>
                 <span class="vaxer">
-                  <strong>{getGame(row.game).name}</strong>
-                  <span class="dampad liten"> · {t(row.humans === 1 ? '{players} spelare, {humans} människa' : '{players} spelare, {humans} människor', { players: row.players, humans: row.humans })}</span>
+                  <strong>{tableTitle(row.name, row.code)}</strong>
+                  <span class="dampad liten"> · {getGame(row.game).name} · {t(row.humans === 1 ? '{players} spelare, {humans} människa' : '{players} spelare, {humans} människor', { players: row.players, humans: row.humans })}</span>
                 </span>
-                <button class="btn btn-diskret" onClick={() => watch(row.code)} aria-label={t('Titta på bordet {code}, {game}', { code: row.code, game: getGame(row.game).name })}>{t('Titta')}</button>
+                <button class="btn btn-diskret" onClick={() => watch(row.code)} aria-label={t('Titta på {table}, {game}', { table: tableTitle(row.name, row.code), game: getGame(row.game).name })}>{t('Titta')}</button>
               </li>
             ))}
           </ul>

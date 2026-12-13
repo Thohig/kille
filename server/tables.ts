@@ -4,7 +4,7 @@ import { newRoomCode } from '../src/net/code';
 import { GameHost, type HostOptions } from '../src/net/host';
 import type { CreateRequest, ListedGame, ListedLobby, Listing } from '../src/net/ws';
 import type { FileStorage } from './fileStorage';
-import { randomName } from './names';
+import { randomName, randomPlace } from './names';
 
 export interface TablesConfig {
   /** Högst så här många bord samtidigt. */
@@ -85,7 +85,7 @@ export class Tables {
     const length = open ? 6 : PRIVATE_CODE_LENGTH;
     let code = newRoomCode(length);
     while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode(length);
-    const host = new GameHost({ ...this.hostOptions(code), open });
+    const host = new GameHost({ ...this.hostOptions(code), open, tableName: this.newTableName() });
     host.setGame(req.game);
     const seat = host.addHuman(typeof req.name === 'string' ? req.name : '', true, owner);
     // Samma kontroller som för värdkommandon över nätverket.
@@ -130,7 +130,7 @@ export class Tables {
       if (ok !== true) throw new Error(typeof ok === 'string' ? ok : TOO_MANY_TABLES);
       let code = newRoomCode();
       while (this.tables.has(code) || this.config.storage?.getItem(code)) code = newRoomCode();
-      const host = new GameHost({ ...this.hostOptions(code), quick: true });
+      const host = new GameHost({ ...this.hostOptions(code), quick: true, tableName: this.newTableName() });
       host.setGame(game);
       host.setSettings({ turnSeconds: 30, takeover: true });
       table = { code, host, createdAt: host.createdAt, lastHumanAt: this.now() };
@@ -158,10 +158,19 @@ export class Tables {
         storage.removeItem(code);
         continue;
       }
+      // Bord som sparades före namnen får ett nu.
+      host.tableName ??= this.newTableName();
       this.tables.set(code, { code, host, createdAt: host.createdAt, lastHumanAt: now });
       restored++;
     }
     return restored;
+  }
+
+  /** En ort som inget annat bord heter just nu. */
+  private newTableName(): string {
+    const taken = new Set<string>();
+    for (const t of this.tables.values()) if (t.host.tableName) taken.add(t.host.tableName);
+    return randomPlace(taken);
   }
 
   private hostOptions(code: string): HostOptions {
@@ -185,6 +194,7 @@ export class Tables {
    * ansluten människa, äldst först. Pågående: nyast först. Inga namn, bara spel och antal.
    */
   listing(): Listing {
+    const named = (h: GameHost) => (h.tableName ? { name: h.tableName } : {});
     const lobby: (ListedLobby & { at: number })[] = [];
     const pagar: (ListedGame & { at: number })[] = [];
     const antal: Partial<Record<GameId, number>> = {};
@@ -195,13 +205,14 @@ export class Tables {
       if (!h.open) continue;
       const humans = h.seats.filter((s) => s.kind === 'human' && !s.left);
       if (started) {
-        pagar.push({ code: t.code, game: h.game, players: h.seats.length, humans: humans.length, at: t.createdAt });
+        pagar.push({ code: t.code, ...named(h), game: h.game, players: h.seats.length, humans: humans.length, at: t.createdAt });
         continue;
       }
       const connected = h.lobby().seats.some((s) => s.kind === 'human' && s.connected);
       if (!connected || h.seats.length >= h.maxSeats) continue;
       lobby.push({
         code: t.code,
+        ...named(h),
         game: h.game,
         players: h.seats.length,
         max: h.maxSeats,
