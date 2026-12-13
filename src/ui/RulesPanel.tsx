@@ -95,15 +95,15 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
             </section>
           );
         })}
-        <section>
+        {doc.ranking.length > 0 && <section>
           <h3>{t('Kortens rang')}</h3>
-          <p class="dampad liten">{kille ? t('Högst till vänster, lägst till höger. Det finns två av varje.') : t('Högst till vänster, lägst till höger.')}</p>
+          <p class="dampad liten">{game === 'enkortskille' ? t('Högst till vänster, lägst till höger. Det finns två av varje.') : t('Högst till vänster, lägst till höger.')}</p>
           <ol class="rang-lista">
             {doc.ranking.map((n) => (
               <li key={n}>{n}</li>
             ))}
           </ol>
-        </section>
+        </section>}
         <section>
           <h3>{t('Ord i spelet')}</h3>
           <ul>

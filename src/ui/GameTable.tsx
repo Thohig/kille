@@ -8,6 +8,7 @@ import { Table, type HostControls } from './Table';
 import { TrickTable } from './TrickTable';
 import { ChicagoTable } from './ChicagoTable';
 import { VandattaTable } from './VandattaTable';
+import { MahjongTable } from './MahjongTable';
 
 interface Props {
   game: GameId;
@@ -30,7 +31,7 @@ export function GameTable({ game, view, ...rest }: Props) {
     ) : game === 'vandatta' ? (
       <VandattaTable view={view as never} {...rest} onAct={act} />
     ) : game === 'mahjong' ? (
-      <p class="dampad">Mahjong</p>
+      <MahjongTable view={view as never} {...rest} onAct={act} />
     ) : game === 'chicago' ? (
       <ChicagoTable view={view as never} {...rest} onAct={act} />
     ) : (

@@ -14,8 +14,6 @@ export const mahjong: GameDef<State, Action, View, Rules> = {
   description: t('Klassiska brickor för fyra. Bilda fyra kombinationer och ett par.'),
   minPlayers: PLAYERS,
   maxPlayers: PLAYERS,
-  // Parkerat tills bordet i UI:t är klart, så att ett halvfärdigt spel aldrig syns.
-  parked: true,
   withDefaults,
   create: (players, rules, seed) => createGame(players, rules, seed),
   apply: applyAction,

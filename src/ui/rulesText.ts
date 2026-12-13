@@ -5,6 +5,7 @@ import type { Rules as HjarterRules } from '../games/hjarter';
 import type { Rules as PlumpRules } from '../games/plump';
 import type { Rules as VandattaRules } from '../games/vandatta';
 import type { Rules as ChicagoRules } from '../games/chicago';
+import type { Rules as MahjongRules } from '../games/mahjong';
 import { t } from '../i18n';
 
 /** Ett avsnitt i regelpanelen. */
@@ -262,6 +263,58 @@ function chicagoDoc(r: ChicagoRules): RulesDoc {
   };
 }
 
+function mahjongDoc(r: MahjongRules): RulesDoc {
+  return {
+    intro: t('Ett brickspel för fyra. Bilda fyra kombinationer och ett par – den som först gör det vinner given.'),
+    sections: [
+      {
+        title: t('Så går en giv till'),
+        ordered: true,
+        items: [
+          r.flowers
+            ? t('Brickor: 144 – bambu, cirklar och tecken 1–9, vindar, drakar, och blommor och årstider som läggs fram och ersätts.')
+            : t('Brickor: 136 – bambu, cirklar och tecken 1–9 (fyra av varje), fyra vindar och tre drakar.'),
+          t('Utdelning: alla får 13 brickor. Given är öst och börjar med att dra en fjortonde.'),
+          t('Din tur: du drar en bricka och slänger en.'),
+          t('Anrop: efter varje kast får de som kan anropa brickan svara inom 5 sekunder. Svarar du inte passar du.'),
+          t('Slut: given slutar när någon vinner. Tar muren slut blir det oavgjort och inga poäng delas ut.'),
+          r.rounds === 1
+            ? t('Partiet: ett östvarv med fyra givar. Given flyttar efter varje giv, och flest poäng vinner.')
+            : t('Partiet: {n} varv med fyra givar var. Given flyttar efter varje giv, och flest poäng vinner.', { n: r.rounds }),
+        ],
+      },
+      {
+        title: t('Kombinationer och anrop'),
+        items: [
+          t('Chow: tre i följd i samma färg. Får bara anropas av nästa spelare.'),
+          t('Pung: tre lika. Får anropas av alla.'),
+          t('Kong: fyra lika. Du drar en ersättningsbricka från murens slut. Fyra lika på handen (dold kong) och tillägg till en synlig pung görs på din tur.'),
+          t('Mahjong!: vinst på en slängd bricka får alla anropa. Vinst går före pung och kong, som går före chow. Vid flera vinstanrop vinner den som sitter närmast efter den som slängde.'),
+          t('Efter en pung eller chow slänger du direkt utan att dra.'),
+        ],
+      },
+      {
+        title: t('Poäng'),
+        items: [
+          t('Handens värde: 1 + summan av faan.'),
+          t('+1 faan: själv-dragen vinst, dold hand, varje drakpung, pung i egen vind, pung i varvets vind.'),
+          t('+3 faan: bara pungar och kongar, eller blandad färg (en färg plus vindar och drakar).'),
+          t('+6 faan: ren färg (bara en färg).'),
+          t('Vinst på slängd bricka: den som slängde betalar 2 × värdet. Själv-dragen: var och en av de tre andra betalar värdet.'),
+        ],
+      },
+      {
+        title: t('Husregler i det här partiet'),
+        items: [
+          r.flowers ? t('Blommor och årstider: med. Den egna ger 1 faan.') : t('Blommor och årstider: av.'),
+          r.minFaan ? t('Minsta antal faan för vinst: {n}.', { n: r.minFaan }) : t('Minsta antal faan för vinst: inget.'),
+        ],
+      },
+    ],
+    ranking: [],
+  };
+}
+
 export function rulesDoc(game: GameId, rules: unknown): RulesDoc {
   switch (game) {
     case 'vandatta':
@@ -272,6 +325,8 @@ export function rulesDoc(game: GameId, rules: unknown): RulesDoc {
       return hjarterDoc(rules as HjarterRules);
     case 'plump':
       return plumpDoc(rules as PlumpRules);
+    case 'mahjong':
+      return mahjongDoc(rules as MahjongRules);
     default:
       return killeDoc(rules as KilleRules);
   }

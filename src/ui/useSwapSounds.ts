@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { GameEvent } from '../engine/types';
 import type { GameEvent as ChicagoEvent } from '../games/chicago';
 import type { GameEvent as HjEvent } from '../games/hjarter';
+import type { GameEvent as MahjongEvent } from '../games/mahjong';
 import type { GameEvent as PlumpEvent } from '../games/plump';
 import type { GameEvent as VandattaEvent } from '../games/vandatta';
 import { newEvents } from './newEvents';
@@ -61,6 +62,23 @@ export function useTrickSounds(log: CardEvent[]): void {
     // Hinner man inte se dem ändå: spela högst de tre senaste dragen.
     const moves = out.slice(-3);
     if ((fresh as CardEvent[]).some((e) => e.type === 'gameOver' && e.winner)) moves.push('win');
+    return moves;
+  });
+}
+
+/** Mahjong: kast, anrop, kong, blommor, vinst och oavgjort. */
+export function useMahjongSounds(log: MahjongEvent[]): void {
+  useLogSounds(log, (fresh) => {
+    const out: SoundName[] = [];
+    for (const e of fresh) {
+      if (e.type === 'handStarted') out.push('deal');
+      else if (e.type === 'discarded') out.push('play');
+      else if (e.type === 'called' || e.type === 'kong') out.push('knock');
+      else if (e.type === 'flower') out.push('deck');
+      else if (e.type === 'won' || e.type === 'drawGame') out.push('reveal');
+    }
+    const moves = out.slice(-3);
+    if (fresh.some((e) => e.type === 'gameOver' && e.winner)) moves.push('win');
     return moves;
   });
 }

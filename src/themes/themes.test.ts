@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDeck, createFrenchDeck, GNAV_KINDS, isKnownKind, KINDS, kindOf } from '../engine/cards';
 import { SUIT_COLORS } from './french';
 import { contrast } from './contrast';
+import { cornerColor, TILE_COLORS, tileBackSvg, tileFaceSvg } from './tiles';
 import { AVAILABLE_THEMES, cardFaceHtml, DEFAULT_THEME, getTheme, PARKED_THEMES, THEMES } from './index';
 
 describe('kortlekar', () => {
@@ -93,5 +94,32 @@ describe('kort från en värd man inte kan lita på', () => {
       expect(html).toBe(theme.renderBack());
       expect(html).not.toContain('onerror');
     }
+  });
+});
+
+describe('mahjongbrickor', () => {
+  const kinds = [
+    ...['b', 'c', 't'].flatMap((s) => Array.from({ length: 9 }, (_, i) => `${s}${i + 1}`)),
+    'w1', 'w2', 'w3', 'w4', 'd1', 'd2', 'd3',
+    ...Array.from({ length: 8 }, (_, i) => `f${i + 1}`),
+  ];
+
+  it('ritar alla 42 sorter, var och en olika, med hörnmarkering och skrafferad kant', () => {
+    const faces = kinds.map((k) => tileFaceSvg(k, 'X'));
+    expect(new Set(faces).size).toBe(kinds.length);
+    for (const f of faces) {
+      expect(f).toContain('url(#grv-h3)');
+      expect(f).toContain('>X</text>');
+    }
+    expect(tileFaceSvg('b1', '1')).toContain(TILE_COLORS.olive);
+    expect(tileFaceSvg('t5', '5')).toContain('萬');
+    expect(tileFaceSvg('t5', '5')).toContain(TILE_COLORS.rust);
+    expect(tileFaceSvg('c1', '1')).toContain(TILE_COLORS.rust);
+    expect(tileBackSvg('1700')).toContain('url(#grv-back-1700)');
+  });
+
+  it('hörnmarkeringar och accenter har minst 4.5:1 i kontrast mot papperet', () => {
+    for (const k of kinds) expect(contrast(cornerColor(k), TILE_COLORS.paper), k).toBeGreaterThanOrEqual(4.5);
+    for (const c of [TILE_COLORS.sepia, TILE_COLORS.rust, TILE_COLORS.olive]) expect(contrast(c, TILE_COLORS.paper), c).toBeGreaterThanOrEqual(4.5);
   });
 });

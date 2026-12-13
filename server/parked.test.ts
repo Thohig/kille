@@ -26,8 +26,7 @@ function config(extra: Record<string, unknown> = {}) {
 
 describe('parkerade spel', () => {
   it('Hjärter och Vändåtta är parkerade; resten syns', () => {
-    // Mahjong är parkerat tills bordet i UI:t är klart.
-    expect(GAMES.filter((g) => g.parked).map((g) => g.id).sort()).toEqual(['hjarter', 'mahjong', 'vandatta']);
+    expect(GAMES.filter((g) => g.parked).map((g) => g.id).sort()).toEqual(['hjarter', 'vandatta']);
     expect(isParked('hjarter')).toBe(true);
     expect(isParked('plump')).toBe(false);
     expect(isParked('finns-inte')).toBe(false);
@@ -38,6 +37,8 @@ describe('parkerade spel', () => {
     expect(built).not.toContain('hjarter');
     expect(built).not.toContain('vandatta');
     expect(built).toContain('plump');
+    expect(built).toContain('mahjong');
+    expect(built).toContain('esskille');
     expect(pickableGames(true).map((g) => g.id)).toEqual(GAMES.map((g) => g.id));
     expect(canCreateGame('hjarter', false)).toBe(false);
     expect(canCreateGame('hjarter', true)).toBe(true);

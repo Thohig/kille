@@ -11,6 +11,8 @@ const NUMBER_FIELDS: Record<string, { label: string; min: number; max: number; s
   handSize: { label: t('Kort per spelare'), min: 3, max: 10 },
   maxDraws: { label: t('Kort man får dra per tur'), min: 1, max: 10 },
   targetScore: { label: t('Partiet slutar vid poäng'), min: 12, max: 200, step: 4 },
+  minFaan: { label: t('Minsta antal faan för vinst'), min: 0, max: 8 },
+  rounds: { label: t('Antal varv (fyra givar var)'), min: 1, max: 4 },
 };
 const BOOL_FIELDS: Record<string, string> = {
   mustHead: t('Måste ta över sticket om man kan (annars får man krypa)'),
@@ -19,6 +21,7 @@ const BOOL_FIELDS: Record<string, string> = {
   trump: t('Spela med trumf (kortet efter utdelningen vänds)'),
   chicago: t('Chicago: den som ropar och tar alla fem stick får 15 poäng (annars −15)'),
   lockAt46: t('Den som har 46 poäng eller mer får inte byta kort'),
+  flowers: t('Blommor och årstider (144 brickor)'),
 };
 const SELECT_FIELDS: Record<string, { label: string; options: { value: string; label: string }[] }> = {
   order: {
