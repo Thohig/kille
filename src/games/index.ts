@@ -9,7 +9,7 @@ import { vandatta } from './vandatta';
 export type { AnyGameDef, GameDef, GameId, BaseView, BaseAction, Phase } from './types';
 
 /**
- * Alla spel som värden kan köra, även de parkerade (Hjärter och Vändåtta), så att sparade bord och
+ * Alla spel som värden kan köra, även de parkerade (allt utom Enkortskille och Esskille), så att sparade bord och
  * partier med dem läses in och går att spela klart. Vad som syns och får skapas avgör
  * `pickableGames` och `canCreateGame`.
  */

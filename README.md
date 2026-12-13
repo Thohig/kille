@@ -1,9 +1,9 @@
 # Kille
 
-Kortspel i webbläsaren: svenska **Enkortskille** med killeleken, **Esskille**, **Chicago** och
-**Plump** med vanlig kortlek, och **Mahjong** med klassiska brickor. **Hjärter** och **Vändåtta**
-är parkerade, liksom patienserna **Harpan**, **Spindelharpan** och **Pyramiden**: koden finns
-kvar men spelen syns bara under `npm run dev`. Startsidan har ett enda läge,
+Kortspel i webbläsaren: svenska **Enkortskille** med killeleken och **Esskille** med vanlig
+kortlek. **Chicago**, **Plump**, **Mahjong**, **Hjärter** och **Vändåtta** är parkerade, liksom
+patienserna **Harpan**, **Spindelharpan** och **Pyramiden**: koden finns kvar men spelen syns bara
+under `npm run dev`. Startsidan har ett enda läge,
 **Snabbspel**: ett bord på servern med andra, och ett parti mot botar när servern inte svarar. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
 dessutom köras i en liten bordstjänst på en egen server.
 Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
@@ -16,9 +16,9 @@ Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
 |---|---|---|
 | Enkortskille | 2–10 | Ett dolt kort var. Behåll eller byt med grannen; lägst kort förlorar ett liv. |
 | Esskille | 2–10 | Enkortskille med vanlig kortlek: ess är lägst, och kungen vägrar byte. |
-| Chicago | 2–8 | Tre byten med pokerpoäng, sedan fem stick där sista sticket ger 5. Först till 52. |
-| Plump | 3–7 | Bjud på hur många stick du tar; precis rätt ger 10 + budet, annars plump. |
-| Mahjong | 4 | Dra och släng brickor; bilda fyra kombinationer och ett par. Ett östvarv med fyra givar. |
+| Chicago (parkerad) | 2–8 | Tre byten med pokerpoäng, sedan fem stick där sista sticket ger 5. Först till 52. |
+| Plump (parkerad) | 3–7 | Bjud på hur många stick du tar; precis rätt ger 10 + budet, annars plump. |
+| Mahjong (parkerad) | 4 | Dra och släng brickor; bilda fyra kombinationer och ett par. Ett östvarv med fyra givar. |
 | Hjärter (parkerad) | 4 | Undvik hjärter (1 poäng) och spader dam (13); lägst poäng vinner. |
 | Vändåtta (parkerad) | 2–6 | Lägg samma färg eller valör; åttan byter färg. Först utan kort vinner given. |
 | Harpan (parkerad) | 1 | Patiens: bygg fyra grundhögar från ess till kung. |

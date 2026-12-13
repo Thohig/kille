@@ -80,9 +80,9 @@ Värden, timern, AI:n, rummen och spelväljaren känner bara till `GameDef`.
 |---|---|---|---|
 | Enkortskille | `engine/` + `games/kille.ts` | 2–10 | `Table.tsx` |
 | Esskille | `engine/` + `games/kille.ts` (`ESS_RULES`) | 2–10 | `Table.tsx` |
-| Chicago | `games/chicago/` | 2–8 | `ChicagoTable.tsx` |
-| Plump | `games/plump/` | 3–7 | `TrickTable.tsx` |
-| Mahjong | `games/mahjong/` | 4 | `MahjongTable.tsx` |
+| Chicago (parkerad) | `games/chicago/` | 2–8 | `ChicagoTable.tsx` |
+| Plump (parkerad) | `games/plump/` | 3–7 | `TrickTable.tsx` |
+| Mahjong (parkerad) | `games/mahjong/` | 4 | `MahjongTable.tsx` |
 | Vändåtta (parkerad) | `games/vandatta/` | 2–6 | `VandattaTable.tsx` |
 | Hjärter (parkerad) | `games/hjarter/` | 4 | `TrickTable.tsx` |
 
@@ -102,7 +102,8 @@ Ett spel med `parked: true` finns kvar i `GAMES` men syns inte i det byggda spel
   använder samma regel som klienten.
 - **Pågående och sparade** bord och partier läses in och spelas klart som förut.
 
-Parkerade nu: Hjärter och Vändåtta. Patienserna parkeras för sig (`PATIENCE_PARKED`).
+Parkerade nu: allt utom Enkortskille och Esskille (Chicago, Plump, Mahjong, Hjärter och
+Vändåtta). Patienserna parkeras för sig (`PATIENCE_PARKED`).
 
 ### Särskilt för Hjärter
 

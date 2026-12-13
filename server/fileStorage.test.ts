@@ -69,7 +69,7 @@ describe('Tables med lagring', () => {
   const MIN = 60_000;
   function setup(dir: string, now = () => 1_000_000) {
     const storage = new FileStorage(dir, 60_000);
-    const tables = new Tables({ maxTables: 10, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now, storage });
+    const tables = new Tables({ maxTables: 10, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now, storage, allowParked: true });
     return { storage, tables };
   }
 

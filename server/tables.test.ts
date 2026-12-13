@@ -12,7 +12,7 @@ const MIN = 60_000;
 
 function setup(maxTables = 3) {
   const clock = fakeClock();
-  const tables = new Tables({ maxTables, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now: clock.now });
+  const tables = new Tables({ maxTables, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now: clock.now, allowParked: true });
   const closed: [string, CloseReason][] = [];
   tables.onClose((t, r) => closed.push([t.code, r]));
   return { clock, tables, closed };

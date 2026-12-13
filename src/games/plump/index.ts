@@ -30,6 +30,7 @@ export const plump: GameDef<State, Action, View, Rules> = {
   description: t('Stickspel med vanlig kortlek – bjud på hur många stick du tar och få precis så många.'),
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,
+  parked: true,
   withDefaults,
   create: (players, rules, seed) => createGame(players, rules, seed),
   apply: applyAction,

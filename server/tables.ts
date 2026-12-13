@@ -26,7 +26,7 @@ export interface TablesConfig {
   /** Lagring per bord. Utan den försvinner borden vid omstart. */
   storage?: FileStorage;
   /**
-   * Utvecklingsmiljö: nya bord får ha parkerade spel (Hjärter, Vändåtta). Sätts med
+   * Utvecklingsmiljö: nya bord får ha parkerade spel (allt utom Enkortskille och Esskille). Sätts med
    * KILLE_PARKERADE=tillat, som `npm run bord` gör. Annars vägras de; sparade bord läses in ändå.
    */
   allowParked?: boolean;

@@ -34,6 +34,7 @@ export const chicago: GameDef<State, Action, View, Rules> = {
   description: t('Poker och stick – byt kort för poänghänder och ta sista sticket. Först till 52.'),
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,
+  parked: true,
   withDefaults,
   create: (players, rules, seed) => createGame(players, rules, seed),
   apply: applyAction,

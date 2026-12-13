@@ -42,6 +42,8 @@ async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?:
     emptyMs: 600_000,
     maxAgeMs: 43_200_000,
     botDelay: 0,
+    // Testerna använder Chicago och Plump, som är parkerade.
+    allowParked: true,
     now: opts.now,
     // Testerna kommer alla från 127.0.0.1, så platsgränsen per IP höjs om testet inte gäller den.
     limits: { ...DEFAULT_LIMITS, seatsPerIp: 10, ...opts.limits },

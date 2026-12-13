@@ -1,4 +1,4 @@
-// Parkerade spel (Hjärter och Vändåtta): syns inte och kan inte skapas i det byggda spelet eller i
+// Parkerade spel (allt utom Enkortskille och Esskille): syns inte och kan inte skapas i det byggda spelet eller i
 // den utlagda bordstjänsten, men sparade bord och partier läses in och går att spela klart.
 import { describe, expect, it } from 'vitest';
 import { canCreateGame, GAMES, isParked, pickableGames } from '../src/games';
@@ -25,20 +25,16 @@ function config(extra: Record<string, unknown> = {}) {
 }
 
 describe('parkerade spel', () => {
-  it('Hjärter och Vändåtta är parkerade; resten syns', () => {
-    expect(GAMES.filter((g) => g.parked).map((g) => g.id).sort()).toEqual(['hjarter', 'vandatta']);
+  it('allt utom Enkortskille och Esskille är parkerat', () => {
+    expect(GAMES.filter((g) => g.parked).map((g) => g.id).sort()).toEqual(['chicago', 'hjarter', 'mahjong', 'plump', 'vandatta']);
     expect(isParked('hjarter')).toBe(true);
-    expect(isParked('plump')).toBe(false);
+    expect(isParked('plump')).toBe(true);
+    expect(isParked('esskille')).toBe(false);
     expect(isParked('finns-inte')).toBe(false);
   });
 
   it('syns inte i det byggda spelets spelväljare, men under utveckling', () => {
-    const built = pickableGames(false).map((g) => g.id);
-    expect(built).not.toContain('hjarter');
-    expect(built).not.toContain('vandatta');
-    expect(built).toContain('plump');
-    expect(built).toContain('mahjong');
-    expect(built).toContain('esskille');
+    expect(pickableGames(false).map((g) => g.id)).toEqual(['enkortskille', 'esskille']);
     expect(pickableGames(true).map((g) => g.id)).toEqual(GAMES.map((g) => g.id));
     expect(canCreateGame('hjarter', false)).toBe(false);
     expect(canCreateGame('hjarter', true)).toBe(true);
@@ -65,11 +61,11 @@ describe('parkerade spel', () => {
 
   it('värden kan inte byta till ett parkerat spel i lobbyn', () => {
     const tables = new Tables(config());
-    const { code } = tables.create({ name: 'Anna', game: 'plump' });
+    const { code } = tables.create({ name: 'Anna', game: 'enkortskille' });
     const host = tables.get(code)!.host;
-    expect(host.command(host.seats[0].id, { type: 'setGame', game: 'hjarter' })).toBe('Spelet är parkerat.');
-    expect(host.game).toBe('plump');
-    expect(host.command(host.seats[0].id, { type: 'setGame', game: 'chicago' })).toBe(null);
+    expect(host.command(host.seats[0].id, { type: 'setGame', game: 'plump' })).toBe('Spelet är parkerat.');
+    expect(host.game).toBe('enkortskille');
+    expect(host.command(host.seats[0].id, { type: 'setGame', game: 'esskille' })).toBe(null);
     tables.dispose();
   });
 

@@ -124,7 +124,7 @@ server/
 | Skapa | Ny kod med `newRoomCode()` (flyttas från `webrtc.ts` till en egen fil), kontroll att koden är ledig. `GameHost` med `manualClock: true`, värdens plats, spel, regler och inställningar som i `CreateRoom`. |
 | Klocka | En `setInterval` på 500 ms anropar `tick()` på alla bord, i stället för en per bord. |
 | Ansluta | `bord`-meddelandet slår upp koden och kör `host.attach(hostLinkFromSocket(socket))`. |
-| Parkerade spel | Nya bord och snabbbord med ett parkerat spel (Hjärter, Vändåtta) vägras med `'Spelet är parkerat.'`, och `setGame` får inte byta till dem (`HostOptions.allowGame`). `KILLE_PARKERADE=tillat` tillåter dem; `npm run bord` sätter den. Sparade bord läses in som förut. |
+| Parkerade spel | Nya bord och snabbbord med ett parkerat spel (allt utom Enkortskille och Esskille) vägras med `'Spelet är parkerat.'`, och `setGame` får inte byta till dem (`HostOptions.allowGame`). `KILLE_PARKERADE=tillat` tillåter dem; `npm run bord` sätter den. Sparade bord läses in som förut. |
 | Gränser | Se tabellen nedan. |
 | Städning | Varje minut: stäng bord utan anslutna människor sedan 10 minuter, bord där ingen människa gjort något på 30 minuter, och alla bord äldre än 12 timmar. Stänga = skicka `fel` med förklaring, `dispose()`, ta bort filen. Bord som stängs inom 10 minuter för att de är gamla får `closing` (se nedan). |
 | Hälsa | `GET /halsa` svarar `{ ok: true, bord: 17 }`. Används av sidan för att avgöra om servern går att använda. |
