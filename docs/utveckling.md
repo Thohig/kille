@@ -94,12 +94,13 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
     `translateMessage`.
   - Text som används i logik (t.ex. `message.startsWith('Servern är full')`) översätts aldrig.
   - Kortnamnen i Kille- och Gnav-leken, spelarnas slumpade namn och botarnas namn är svenska även
-    på engelska. Spelnamnen också, utom Vändåtta (Crazy Eights), Hjärter (Hearts), Harpan (Klondike), Spindelharpan (Spider)
-    och Pyramiden (Pyramid).
+    på engelska. Spelnamnen också, utom Esskille (Chase the Ace), Vändåtta (Crazy Eights), Hjärter (Hearts), Harpan (Klondike), Spindelharpan (Spider)
+    och Pyramiden (Pyramid). Mahjongbrickornas namn och hörn (E/S/W/N, R/G/W) översätts.
 - **Regelmotorn är ren:** inga DOM-anrop, inget nätverk, ingen `Date.now()` eller `Math.random()`.
   Slumpen kommer från seeden i statet.
 - **Husregler** har standardvärden i ett `rules`-objekt per spel. Ett nytt antagande som behöver
-  bekräftas markeras med `BEKRÄFTA` i koden tills det är bestämt. Just nu finns inga sådana.
+  bekräftas markeras med `BEKRÄFTA` i koden tills det är bestämt. Standardreglerna för Esskille och
+  Mahjong är inte bekräftade av ägaren än (se [beslut.md](beslut.md)).
 - **Ingen läcka:** varje spel har ett test som spelar många slumpade partier och kontrollerar att
   `viewFor` aldrig visar andras dolda kort.
 - **Snapshot-testet för kortlekarna** uppdateras med `npx vitest run src/themes -u`. Granska diffen:
@@ -110,12 +111,15 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
 
 1. Skapa `src/games/<spel>/` med `types.ts`, `engine.ts`, `bot.ts`, `index.ts` och
    `engine.test.ts` (Plump och Chicago är bra förlagor).
-2. Exportera ett `GameDef` från `index.ts` och lägg till det i `GAMES` och id:t i `GameId`.
+2. Exportera ett `GameDef` från `index.ts` och lägg till det i `GAMES`, id:t i `GameId` och
+   snabbspelsstorleken i `QUICK_SIZE` (`net/host.ts`). Sätt `parked: true` tills bordet i UI:t
+   fungerar, så att ett halvfärdigt spel aldrig syns i det byggda spelet.
 3. Välj bord: kille-spel använder `Table.tsx`, enkla stickspel `TrickTable.tsx` (lägg till spelets
    status, information om sticket och resultattext där). Spel med andra moment får ett eget bord,
-   som `VandattaTable.tsx` och `ChicagoTable.tsx`, och kopplas in i `GameTable.tsx`.
+   som `ChicagoTable.tsx` och `MahjongTable.tsx`, och kopplas in i `GameTable.tsx`. Behöver en fas
+   en egen tidsgräns, som Mahjongs anrop, används `turnLimit` och `timeoutAction` i `GameDef`.
 4. Lägg till regeltexter i `rulesText.ts` och fält för husreglerna i `TrickRulesEditor.tsx`.
-5. Lägg till spelets händelser i `useTrickSounds` om de ska låta.
+5. Lägg till spelets händelser i `useSwapSounds.ts` om de ska låta.
 6. Testa: regler, poäng, partiets slut, att `viewFor` aldrig läcker och att botarnas drag alltid är
    tillåtna. Provspela mot botar på mobilbredd och på bred skärm.
 7. Beskriv reglerna i [regler.md](regler.md) och spelet i README.
@@ -124,9 +128,13 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
 
 - **Rum i fliken** (reserven när servern inte svarar): värden måste ha fliken öppen, och stängs
   den stannar partiet tills värden öppnar rummet igen. Vid bord på servern flyttar värdskapet.
-- **Hjärter** spelas bara av fyra. Varianterna för tre och fem spelare, ruter knekt (−10) och
+- **Mahjong** är förenklat: ingen död mur (ersättningsbrickor tas från murens slut), ingen rån av
+  kong, inga specialhänder (sju par, tretton föräldralösa), given flyttar alltid, och vilken bricka
+  en dold kong består av syns för alla. Det är tydligt för alla när spelet väntar på ett anrop,
+  men inte vem som tillfrågas. Mahjong i ett rum med flera flikar är inte provat.
+- **Hjärter** (parkerad) spelas bara av fyra. Varianterna för tre och fem spelare, ruter knekt (−10) och
   "ta hem allt" som minuspoäng finns inte. Hjärter i ett rum med två flikar är inte provat.
-- **Vändåtta** har inga specialkort utom åttan (inga tvåor som tvingar nästa att dra, inga ess
+- **Vändåtta** (parkerad) har inga specialkort utom åttan (inga tvåor som tvingar nästa att dra, inga ess
   som hoppar över), och man lägger ett kort åt gången.
 - **Chicago** har inte varianten där sista sticket med en tvåa ger dubbla poäng, och pokerhänderna
   visas inte när någon får poäng efter ett byte (bara vilken sorts hand det var).

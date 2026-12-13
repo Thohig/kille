@@ -2,7 +2,7 @@
 
 | Sida | Innehåll |
 |---|---|
-| [regler.md](regler.md) | Reglerna för alla fem spel, med husreglernas standardvärden. |
+| [regler.md](regler.md) | Reglerna för alla spel, också de parkerade, med husreglernas standardvärden. |
 | [arkitektur.md](arkitektur.md) | Lagren, regelmotorn, `GameDef`, värden, timer och AI, botar, sparade partier, tester. |
 | [natverk.md](natverk.md) | Protokollet, transporterna, rum, WebRTC och återanslutning. |
 | [kortlekar.md](kortlekar.md) | Kortlekarna, de parkerade lekarna, gravyrskriptet och den vanliga kortleken. |

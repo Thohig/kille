@@ -100,11 +100,12 @@ TURN: [docs/utveckling.md](docs/utveckling.md).
 
 ```
 src/
-  engine/   Regelmotor för Enkortskille, kortlekarna och seedad slump
-  games/    Ett GameDef per spel: kille.ts, vandatta/, chicago/, hjarter/, plump/
-  bots/     Botarna för Enkortskille
+  engine/   Regelmotor för Enkortskille och Esskille, kortlekarna och seedad slump
+  games/    Ett GameDef per spel: kille.ts (Enkortskille, Esskille), chicago/, plump/, mahjong/,
+            och de parkerade vandatta/ och hjarter/
+  bots/     Botarna för Enkortskille och Esskille
   net/      Värden, klienten, protokollet och transporterna: lokal, WebRTC (Trystero) och WebSocket
-  themes/   Kortlekarnas utseende (används bara av ui/)
+  themes/   Kortlekarnas och Mahjongbrickornas utseende (används bara av ui/)
   ui/       Preact-komponenter, ljud, lagring och navigering
 server/     Bordstjänsten (Node): bord, WebSocket och lagring per bord
 design/     Originalfilerna till gravyrlekarna

@@ -9,13 +9,14 @@ beskriver lagren, hur ett drag går från knapp till vy, och var saker finns.
 
 ```
 src/
-  engine/   Regelmotor för Enkortskille. Kortlekarna (cards.ts) och seedad slump (rng.ts). Motorn klarar
-            också Gnavleken och dess regler, som inte längre är ett spel.
-  games/    Ett GameDef per spel: kille.ts (Enkortskille), vandatta/, chicago/, hjarter/, plump/.
+  engine/   Regelmotor för Enkortskille och Esskille. Kortlekarna (cards.ts) och seedad slump (rng.ts).
+            Motorn klarar också Gnavleken och dess regler, som inte längre är ett spel.
+  games/    Ett GameDef per spel: kille.ts (Enkortskille, Esskille), chicago/, plump/, mahjong/, och de
+            parkerade vandatta/ och hjarter/.
             Patienserna (harpan/, spindel/, pyramiden/) står utanför GAMES.
-  bots/     Botarna för Enkortskille. De andra spelen har sina botar i games/<spel>/bot.ts.
+  bots/     Botarna för Enkortskille och Esskille. De andra spelen har sina botar i games/<spel>/bot.ts.
   net/      GameHost, GameClient, protokollet och transporterna (lokal, WebRTC och WebSocket).
-  themes/   Kortlekarnas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
+  themes/   Kortlekarnas och Mahjongbrickornas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
   ui/       Preact-komponenter, ljud, lagring och navigering.
   dev/      Utvecklingssidan /teman/ (byggs inte med).
 server/     Bordstjänsten: Tables, WebSocket-servern och lagring per bord. Se server.md.
@@ -53,7 +54,7 @@ om vad som hänt och för ljuden.
 
 ```ts
 interface GameDef<S, A, V, R> {
-  id: GameId;               // 'enkortskille' | 'vandatta' | 'chicago' | 'hjarter' | 'plump'
+  id: GameId;               // 'enkortskille' | 'esskille' | 'chicago' | 'plump' | 'mahjong' | 'vandatta' | 'hjarter'
   name: string;
   description: string;
   minPlayers: number;

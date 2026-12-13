@@ -197,7 +197,8 @@ Den med flest poäng vinner; lika ger ingen vinnare.
 | Antal varv | 1 (1–4) |
 
 **Förenklingar:** ingen död mur (ersättningsbrickor tas från murens slut), ingen rån av kong,
-inga specialhänder (sju par, tretton föräldralösa), och given flyttar alltid.
+inga specialhänder (sju par, tretton föräldralösa), och given flyttar alltid. En dold kong läggs
+fram med brickorna synliga.
 
 ## Harpan (patiens)
 
@@ -251,8 +252,8 @@ variant, så det får vänta tills det finns en säker regelbeskrivning.
 
 ## Gemensamt för alla spel
 
-- **Kortleken.** Enkortskille använder killeleken. Vändåtta, Chicago, Hjärter och Plump använder
-  en vanlig kortlek med 52 kort. Rangen är ett index och hålls skild från hur kortet ser ut och
+- **Kortleken.** Enkortskille använder killeleken. Esskille, Chicago och Plump (och de parkerade
+  Vändåtta och Hjärter) använder en vanlig kortlek med 52 kort. Mahjong använder egna brickor. Rangen är ett index och hålls skild från hur kortet ser ut och
   från eventuella poäng.
 - **Hörnet på killekorten** visar en förkortning för klädda kort: K, G, H, Gr, Kv och V, och 0
   för Krans, Potta och Blare. Bekräftat 2026-12-11.

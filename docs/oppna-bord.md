@@ -74,8 +74,8 @@ Inget nytt i själva spelet: ett öppet bord är ett vanligt bord med en flagga.
 4. **Start.** Partiet startar när **över hälften** av de anslutna människorna är redo. En ensam
    spelare startar alltså direkt, och två måste båda vara redo. Antalet botar är **medianen** av
    rösterna (den lägre vid jämnt antal), rättad så att människor och botar blir minst spelets
-   `minPlayers` och högst spelets **snabbspelsstorlek**: Enkortskille 5, Vändåtta 4, Chicago 4,
-   Hjärter 4, Plump 4. Medianen är ett antal som en majoritet kan godta, och en
+   `minPlayers` och högst spelets **snabbspelsstorlek**: Enkortskille 5, Esskille 5, Chicago 4,
+   Plump 4, Mahjong 4 (parkerade: Vändåtta 4, Hjärter 4). Medianen är ett antal som en majoritet kan godta, och en
    enda röst kan inte dra den långt.
 5. **Reservklocka.** När första människan sätter sig startar en klocka på 2 minuter, som alla ser.
    Är den ute startar partiet ändå, med det antal botar som rösterna ger. Så fastnar ingen vid ett

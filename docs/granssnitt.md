@@ -78,7 +78,7 @@ just nu. Vid ett bord finns dessutom:
 
 [`GameTable.tsx`](../src/ui/GameTable.tsx) väljer bord efter spel och lägger regelpanelen bredvid.
 
-**Enkortskille** ([`Table.tsx`](../src/ui/Table.tsx))
+**Enkortskille och Esskille** ([`Table.tsx`](../src/ui/Table.tsx))
 
 - Motspelarna överst med namn, liv och kort. Märken: Giv, Granne (ockra ram), Ute, Bot, AI och
   "känt" när du vet vilket kort någon har.
@@ -144,7 +144,8 @@ just nu. Vid ett bord finns dessutom:
 - **Från 960 px bredd** ligger panelen till höger om spelet. På mindre skärmar fälls den ut över
   spelet och stängs med ✕, Esc eller ett tryck bredvid.
 - Avsnitt: Så går en runda/giv till, Särskilda kort eller Att spela ett stick, Husregler i det här
-  partiet (eller Poäng för Hjärter), Kortens rang och Ord i spelet.
+  partiet (eller Poäng för Hjärter och Mahjong), Kortens rang och Ord i spelet. Mahjong har
+  Kombinationer och anrop i stället för Kortens rang.
 - Valet visa/dölj sparas (`kille.regelpanel`). Första gången visas panelen på bred skärm men inte
   på mobil.
 
@@ -209,13 +210,13 @@ Alla ljud skapas med Web Audio i [`sound.ts`](../src/ui/sound.ts); det finns ing
 | Ljud | När |
 |---|---|
 | `swap` | Byte med grannen (och när ett kort säger "förbi") |
-| `deck` | Given byter med leken |
-| `knock` | Ett kort vägrar, stoppar, hugger eller tar tillbaka bytena; någon ropar Chicago |
-| `reveal` | Korten visas i slutet av rundan (Enkortskille); pokerpoäng i Chicago |
-| `play` | Ett kort spelas i sticket |
+| `deck` | Given byter med leken; en blomma läggs fram i Mahjong |
+| `knock` | Ett kort vägrar, stoppar, hugger eller tar tillbaka bytena; någon ropar Chicago; ett anrop eller en kong i Mahjong |
+| `reveal` | Korten visas i slutet av rundan (Enkortskille, Esskille); pokerpoäng i Chicago; vinst eller oavgjort i Mahjong |
+| `play` | Ett kort spelas i sticket; en bricka slängs i Mahjong |
 | `trick` | Någon tar ett stick |
 | `pass` | Ett bud i Plump, ett pass i Vändåtta |
-| `deal` | Korten byts i Hjärter och Chicago, ett kort dras i Vändåtta |
+| `deal` | Korten byts i Hjärter och Chicago, ett kort dras i Vändåtta, en ny giv i Mahjong |
 | `out` | Någon åker ut |
 | `win` | Någon vinner partiet |
 
