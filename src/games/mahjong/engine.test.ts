@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, currentPlayer, dealerSeat, legalActions, MahjongError, roundWind, seatWind, withDefaults } from './engine';
+import { applyAction, createGame, currentPlayer, dealerSeat, legalActions, MahjongError, roundWind, seatWind, viewFor, withDefaults } from './engine';
 import type { Action, State } from './types';
 import { meld, P4, rig, tiles } from './testUtils';
 import { chowStarts, countKinds, createTiles, decompositions, isWinningHand, KINDS, shanten, sortTiles } from './tiles';
@@ -278,5 +278,99 @@ describe('Mahjong: vinst och poäng', () => {
     s0.players[0].flowers = [{ id: 9001, kind: 'f1' }, { id: 9002, kind: 'f5' }, { id: 9003, kind: 'f2' }];
     const s = act(s0, { type: 'win', player: 'a' });
     expect(s.result!.faan.filter((f) => f.key === 'flower')).toHaveLength(2);
+  });
+});
+
+describe('Mahjong: vyn läcker aldrig dolda brickor', () => {
+  /** Alla brickor (id) i ett värde. */
+  function tileIds(value: unknown, out: number[] = []): number[] {
+    if (Array.isArray(value)) value.forEach((v) => tileIds(v, out));
+    else if (value && typeof value === 'object') {
+      const o = value as Record<string, unknown>;
+      if (typeof o.id === 'number' && typeof o.kind === 'string') out.push(o.id);
+      else Object.values(o).forEach((v) => tileIds(v, out));
+    }
+    return out;
+  }
+
+  /** Brickor som alla får se: kombinationer, slänghögar, blommor, loggen och vinnarens hand. */
+  function publicIds(s: State): Set<number> {
+    const ids = new Set<number>();
+    for (const p of s.players) tileIds([p.melds, p.discards, p.flowers], []).forEach((i) => ids.add(i));
+    if (s.lastDiscard) ids.add(s.lastDiscard.tile.id);
+    if (s.calls) ids.add(s.calls.tile.id);
+    tileIds(s.log).forEach((i) => ids.add(i));
+    if (s.phase !== 'playing' && s.result?.winningHand) tileIds(s.result.winningHand).forEach((i) => ids.add(i));
+    return ids;
+  }
+
+  function check(s: State) {
+    const pub = publicIds(s);
+    const wall = new Set(s.wall.map((t) => t.id));
+    for (const viewer of ['a', 'b', 'c', 'd', 'åskådare']) {
+      const v = viewFor(s, viewer);
+      const me = s.players.find((p) => p.id === viewer);
+      const own = new Set(me?.hand.map((t) => t.id) ?? []);
+      // Loggen från tidigare givar har samma bricknummer som den nya muren men säger bara vad som hände då.
+      const start = v.log.map((e) => e.type).lastIndexOf('handStarted');
+      for (const id of tileIds({ ...v, log: v.log.slice(Math.max(0, start)) })) {
+        if (wall.has(id)) throw new Error(`${viewer} ser en bricka i muren (${id})`);
+        if (!pub.has(id) && !own.has(id)) throw new Error(`${viewer} ser en dold bricka (${id})`);
+      }
+      expect(v.wallCount).toBe(s.wall.length);
+      for (const p of v.players) expect(p.handCount).toBe(s.players.find((q) => q.id === p.id)!.hand.length);
+      if (!me) expect(v.hand).toEqual([]);
+      if (s.step === 'calls' && v.calls) expect(v.calls.youAreAsked).toBe(!!me && s.calls!.asked.includes(viewer));
+    }
+  }
+
+  it('i många slumpade partier med slumpade drag', () => {
+    let rng = 12345;
+    const rand = (n: number) => {
+      rng = (Math.imul(rng, 1103515245) + 12345) | 0;
+      return Math.abs(rng) % n;
+    };
+    for (let g = 0; g < 20; g++) {
+      let s = createGame(P4, { flowers: g % 3 === 0 }, `läcka-${g}`);
+      for (let step = 0; step < 3000 && s.phase !== 'gameOver'; step++) {
+        // Varje anropsfas och var tredje drag i övrigt, så att testet går fort.
+        if (s.step === 'calls' || s.phase !== 'playing' || step % 3 === 0) check(s);
+        if (s.phase === 'roundOver') {
+          s = applyAction(s, { type: 'nextRound' });
+          continue;
+        }
+        const who = currentPlayer(s)!;
+        const legal = legalActions(s, who);
+        expect(legal.length).toBeGreaterThan(0);
+        // Föredra vinst och anrop ibland, så att alla vägar provas.
+        const special = legal.filter((a) => a.type !== 'discard' && a.type !== 'pass');
+        const a = special.length && rand(3) === 0 ? special[rand(special.length)] : legal[rand(legal.length)];
+        s = applyAction(s, a);
+        // Alla brickor finns kvar någonstans, en gång.
+        if (step % 10) continue;
+        const all = [...s.wall, ...s.players.flatMap((p) => [...p.hand, ...p.melds.flatMap((m) => m.tiles), ...p.discards, ...p.flowers])];
+        expect(new Set(all.map((t) => t.id)).size).toBe(s.rules.flowers ? 144 : 136);
+        expect(all).toHaveLength(s.rules.flowers ? 144 : 136);
+      }
+      expect(s.phase).toBe('gameOver');
+    }
+  });
+
+  it('under anropsfasen ser bara de tillfrågade att de får svara', () => {
+    const s = act(rig({ hands: { a: 'b5 c9', b: 'b3 b4 w1', c: 'b5 b5 t1', d: 'c1' }, drawn: 'w2' }), { type: 'discard', player: 'a', kind: 'b5' });
+    expect(viewFor(s, 'b')).toMatchObject({ currentPlayer: 'b', calls: { youAreAsked: true, youAnswered: false } });
+    expect(viewFor(s, 'c')).toMatchObject({ currentPlayer: 'c', calls: { youAreAsked: true } });
+    expect(viewFor(s, 'd')).toMatchObject({ currentPlayer: null, calls: { youAreAsked: false }, legalActions: [] });
+    expect(viewFor(s, 'a').calls?.youAreAsked).toBe(false);
+    expect(viewFor(s, 'b').legalActions).toEqual([{ type: 'chow', start: 'b3' }, { type: 'pass' }]);
+    const after = act(s, { type: 'pass', player: 'c' });
+    expect(viewFor(after, 'c')).toMatchObject({ currentPlayer: null, calls: { youAnswered: true } });
+  });
+
+  it('bara den som har turen ser sin dragna bricka', () => {
+    const s = rig({ hands: { a: 'b1', b: 'c2' }, drawn: 'd1' });
+    expect(viewFor(s, 'a').drawn?.kind).toBe('d1');
+    expect(viewFor(s, 'b').drawn).toBeNull();
+    expect(viewFor(s, 'åskådare').drawn).toBeNull();
   });
 });

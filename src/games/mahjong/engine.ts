@@ -1,7 +1,7 @@
 import { randomInt, seedFrom, shuffle } from '../../engine/rng';
 import type { PlayerId, PlayerSetup } from '../../engine/types';
-import { chowStarts, countKinds, createTiles, isFlower, KINDS, scoreHand, total, type ScoreContext } from './tiles';
-import type { Action, CallAnswer, GameEvent, HostAction, Meld, PlayerState, Rules, State, Tile, TileKind } from './types';
+import { chowStarts, countKinds, createTiles, isFlower, KINDS, scoreHand, sortTiles, total, type ScoreContext } from './tiles';
+import type { Action, CallAnswer, GameEvent, HostAction, Meld, PlayerState, Rules, State, Tile, TileKind, View } from './types';
 
 // Mahjong för fyra spelare i förenklad Hongkong-stil. 136 brickor (144 med blommor och årstider).
 // Alla får 13 brickor och given börjar. På sin tur drar man en bricka och slänger en. Efter varje
@@ -11,6 +11,7 @@ import type { Action, CallAnswer, GameEvent, HostAction, Meld, PlayerState, Rule
 export const PLAYERS = 4;
 export const HAND_SIZE = 13;
 const LOG_LIMIT = 200;
+const VIEW_LOG_LIMIT = 50;
 
 export const DEFAULT_RULES: Rules = {
   flowers: false,
@@ -423,4 +424,55 @@ function endHand(s: State): void {
   s.winner = top.length === 1 ? top[0].id : null;
   s.phase = 'gameOver';
   log(s, { type: 'gameOver', winner: s.winner });
+}
+
+// ── Vy för en spelare ────────────────────────────────────────────────
+
+/**
+ * Det spelaren får se: sina egna dolda brickor, allas kombinationer, slänghögar och blommor, och
+ * hur många dolda brickor var och en har. Aldrig muren, andras dolda brickor eller
+ * ersättningsbrickor. Under anropsfasen ser bara de tillfrågade att de får svara; för dem är
+ * `currentPlayer` de själva, så att alla tillfrågade kan svara samtidigt. Okänt id ger en åskådarvy.
+ */
+export function viewFor(s: State, viewer: PlayerId): View {
+  const me = s.players.find((p) => p.id === viewer);
+  const c = s.calls;
+  const asked = !!me && s.phase === 'playing' && !!c && c.asked.includes(viewer);
+  const answered = asked && viewer in c!.answers;
+  const currentPlayer =
+    s.phase !== 'playing' ? null : s.step === 'calls' ? (asked && !answered ? viewer : null) : s.turn;
+  const dealer = s.players[dealerSeat(s)].id;
+  return {
+    you: viewer,
+    phase: s.phase,
+    currentPlayer,
+    winner: s.winner,
+    players: s.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      score: p.score,
+      seatWind: seatWind(s, p.id),
+      isDealer: p.id === dealer,
+      handCount: p.hand.length,
+      melds: structuredClone(p.melds),
+      discards: structuredClone(p.discards),
+      flowers: structuredClone(p.flowers),
+    })),
+    hand: me ? sortTiles(me.hand).map((t) => ({ ...t })) : [],
+    drawn: me && s.turn === viewer && s.drawn ? { ...s.drawn } : null,
+    turn: s.turn,
+    step: s.step,
+    wallCount: s.wall.length,
+    wallTotal: s.rules.flowers ? 144 : 136,
+    roundWind: roundWind(s),
+    handNumber: s.hand + 1,
+    totalHands: totalHands(s),
+    dealer,
+    lastDiscard: s.lastDiscard ? structuredClone(s.lastDiscard) : null,
+    calls: c && s.phase === 'playing' ? { discarder: c.discarder, tile: { ...c.tile }, youAreAsked: asked, youAnswered: answered } : null,
+    legalActions: me ? legalActions(s, viewer).map(({ player: _, ...a }) => a) : [],
+    result: s.phase === 'playing' ? null : structuredClone(s.result),
+    rules: { ...s.rules },
+    log: structuredClone(s.log.slice(-VIEW_LOG_LIMIT)),
+  };
 }
