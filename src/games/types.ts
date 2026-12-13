@@ -1,7 +1,7 @@
 import type { Personality } from '../bots/bot';
 import type { PlayerSetup } from '../engine/types';
 
-export type GameId = 'enkortskille' | 'vandatta' | 'chicago' | 'hjarter' | 'plump';
+export type GameId = 'enkortskille' | 'esskille' | 'vandatta' | 'chicago' | 'hjarter' | 'plump';
 export type Phase = 'playing' | 'roundOver' | 'gameOver';
 
 /** Alla drag har en typ och en spelare. Värden fyller i spelaren. */

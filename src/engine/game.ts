@@ -1,4 +1,4 @@
-import { createDeck, kindOf, type Card } from './cards';
+import { createDeck, sortKey, type Card } from './cards';
 import { randomInt, seedFrom, shuffle } from './rng';
 import { withDefaults, type Rules } from './rules';
 import {
@@ -324,7 +324,7 @@ function swapWithDeck(s: GameState, dealer: PlayerId): void {
 function resolveSwap(s: GameState, asker: PlayerId, target: PlayerId, visited: Set<PlayerId>): void {
   visited.add(target);
   const card = s.round.hands[target]!;
-  const reaction = s.rules.swapReactions[kindOf(card)];
+  const reaction = s.rules.swapReactions[sortKey(card)];
 
   if (!reaction) {
     exchange(s, asker, target);

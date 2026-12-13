@@ -54,7 +54,7 @@ export const AUTO_NEXT_ROUND_MS = 8_000;
 export const HOST_AWAY_MS = 60_000;
 
 /** Platser vid ett snabbbord. Människorna röstar om hur många av de tomma som fylls med botar. */
-export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, vandatta: 4, chicago: 4, hjarter: 4, plump: 4 };
+export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, esskille: 5, vandatta: 4, chicago: 4, hjarter: 4, plump: 4 };
 /**
  * Reserv: så länge ett snabbbord väntar på att en majoritet röstar för att börja. Därefter startar
  * partiet ändå, med det antal botar som rösterna ger.

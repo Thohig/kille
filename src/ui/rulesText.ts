@@ -1,4 +1,4 @@
-import { DECKS, kindName, type CardKind, type DeckId } from '../engine/cards';
+import { DECKS, kindName, type DeckId, type SortKey } from '../engine/cards';
 import type { Rules as KilleRules, SwapReaction } from '../engine/rules';
 import type { GameId } from '../games';
 import type { Rules as HjarterRules } from '../games/hjarter';
@@ -39,11 +39,12 @@ function lives(n: number): string {
 }
 
 function killeDoc(r: KilleRules): RulesDoc {
-  const reactions = (Object.entries(r.swapReactions) as [CardKind, SwapReaction][])
+  const reactions = (Object.entries(r.swapReactions) as [SortKey, SwapReaction][])
     .filter(([, v]) => v)
     .map(([k, v]) => `${kindName(k)}: ${REACTION_TEXT[v]}`);
 
   const special: string[] = [...reactions];
+  if (r.deck === 'french') special.unshift(t('Kortleken: vanlig kortlek med 52 kort. Ess är lägst och kung högst; färgen spelar ingen roll.'));
   if (reactions.length === 0) special.push('Inga kort reagerar vid byte i det här partiet. Alla byten går igenom.');
   for (const k of r.revealOnDeal) {
     special.push(t('{card}: visas för alla direkt när korten delas ut.', { card: kindName(k) }));

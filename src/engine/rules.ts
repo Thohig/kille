@@ -1,4 +1,4 @@
-import type { CardKind, DeckId } from './cards';
+import type { CardKind, DeckId, SortKey } from './cards';
 
 /**
  * Vad som händer när någon begär byte med en spelare som håller kortet.
@@ -22,7 +22,8 @@ export interface Rules {
   /** Vilken kortlek som används. */
   deck: DeckId;
   startingLives: number;
-  swapReactions: Partial<Record<CardKind, SwapReaction>>;
+  /** Reaktion vid byte per sort (i den vanliga leken per valör, t.ex. `kung`). */
+  swapReactions: Partial<Record<SortKey, SwapReaction>>;
   tieRule: TieRule;
   /**
    * true: utslagna spelare får fortfarande ett kort som grannen kan byta med
@@ -77,8 +78,18 @@ export const GNAV_RULES: Rules = {
   dealerRedraw: ['hest', 'hus'],
 };
 
+// Esskille (Chase the Ace): vanlig kortlek, ess lägst och kung högst. Kungen visas och vägrar
+// bytet, som Kille i killeleken. Övrigt som i Enkortskille. Inte bekräftade av ägaren än.
+export const ESS_RULES: Rules = {
+  ...DEFAULT_RULES,
+  deck: 'french',
+  swapReactions: { kung: 'refuse' },
+};
+
+const BASE_FOR: Record<DeckId, Rules> = { kille: DEFAULT_RULES, gnav: GNAV_RULES, french: ESS_RULES };
+
 export function withDefaults(partial?: Partial<Rules>, base: Rules = DEFAULT_RULES): Rules {
-  const deckBase = partial?.deck === 'gnav' && base.deck !== 'gnav' ? GNAV_RULES : base;
+  const deckBase = partial?.deck && partial.deck !== base.deck ? BASE_FOR[partial.deck] ?? base : base;
   return {
     ...deckBase,
     ...partial,

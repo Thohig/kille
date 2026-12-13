@@ -1,4 +1,4 @@
-import { DECKS, type CardKind } from '../engine/cards';
+import { DECKS, type SortKey } from '../engine/cards';
 import type { Rules, SwapReaction } from '../engine/rules';
 import { t } from '../i18n';
 
@@ -20,7 +20,7 @@ interface Props {
 export function RulesEditor({ rules, onChange }: Props) {
   const ro = !onChange;
   const figureKinds = DECKS[rules.deck].filter((k) => k.figure).slice().reverse();
-  const setReaction = (kind: CardKind, value: string) => {
+  const setReaction = (kind: SortKey, value: string) => {
     const next = { ...rules.swapReactions };
     if (value) next[kind] = value as SwapReaction;
     else delete next[kind];
@@ -59,7 +59,7 @@ export function RulesEditor({ rules, onChange }: Props) {
       {figureKinds.map((k) => (
         <label class="rad" key={k.key}>
           <span class="vaxer">{k.name}</span>
-          <select style="width:auto;max-width:62%" disabled={ro} value={rules.swapReactions[k.key as CardKind] ?? ''} onChange={(e) => setReaction(k.key as CardKind, (e.target as HTMLSelectElement).value)}>
+          <select style="width:auto;max-width:62%" disabled={ro} value={rules.swapReactions[k.key as SortKey] ?? ''} onChange={(e) => setReaction(k.key as SortKey, (e.target as HTMLSelectElement).value)}>
             {REACTIONS.map((r) => (
               <option value={r.value} key={r.value}>{r.label}</option>
             ))}

@@ -1,6 +1,6 @@
 import { chooseAction } from '../bots/bot';
 import { applyAction, createGame, currentPlayer, legalActions, viewFor } from '../engine/game';
-import { DEFAULT_RULES, withDefaults, type Rules } from '../engine/rules';
+import { DEFAULT_RULES, ESS_RULES, withDefaults, type Rules } from '../engine/rules';
 import type { GameState, PlayerAction, PlayerView } from '../engine/types';
 import { t } from '../i18n';
 import type { GameDef } from './types';
@@ -27,4 +27,11 @@ export const enkortskille = def(DEFAULT_RULES, {
   id: 'enkortskille',
   name: 'Enkortskille',
   description: t('Ett kort var. Behåll eller byt – lägst kort förlorar ett liv.'),
+});
+
+/** Esskille (Chase the Ace): Enkortskille med vanlig kortlek, ess lägst och kung högst. */
+export const esskille = def(ESS_RULES, {
+  id: 'esskille',
+  name: t('Esskille'),
+  description: t('Enkortskille med vanlig kortlek. Ess är lägst, och kungen vägrar byte.'),
 });

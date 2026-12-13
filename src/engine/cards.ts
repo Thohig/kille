@@ -34,16 +34,35 @@ export const GNAV_KINDS = [
   { key: 'gjok', name: 'Gjøk', figure: true },
 ] as const;
 
-export type DeckId = 'kille' | 'gnav';
+/**
+ * Valörerna i den vanliga kortleken som den används i Esskille, från lägst till högst: ess lägst
+ * och kung högst. Färgen spelar ingen roll. Husreglernas reaktioner vid byte gäller en valör
+ * (`kung`), så att alla fyra kungar reagerar likadant.
+ */
+export const FRENCH_SORTS = [
+  { key: 'ess', name: t('Ess'), figure: false },
+  ...Array.from({ length: 9 }, (_, i) => num(i + 2)),
+  { key: 'knekt', name: t('Knekt'), figure: true },
+  { key: 'dam', name: t('Dam'), figure: true },
+  { key: 'kung', name: t('Kung'), figure: true },
+] as const;
+
+export type FrenchSort = (typeof FRENCH_SORTS)[number]['key'];
+
+/** Killeleken, Gnavleken eller den vanliga kortleken med ess lägst (Esskille). */
+export type DeckId = 'kille' | 'gnav' | 'french';
 
 export const DECKS: Record<DeckId, readonly { key: string; name: string; figure: boolean }[]> = {
   kille: KINDS,
   gnav: GNAV_KINDS,
+  french: FRENCH_SORTS,
 };
 
 export type KilleKind = (typeof KINDS)[number]['key'];
 export type GnavKind = (typeof GNAV_KINDS)[number]['key'];
 export type CardKind = KilleKind | GnavKind | FrenchKind;
+/** Nyckeln som husreglernas reaktioner och rangordningen använder: sorten, eller valören i den vanliga leken. */
+export type SortKey = KilleKind | GnavKind | FrenchSort;
 
 // ── Vanlig kortlek (52 kort, fyra färger) för Hjärter ────────────────
 // Varje kort finns en gång. Rang = valören, 2 (lägst) … 14 (ess, högst).
@@ -104,8 +123,9 @@ export const RANK_OF: Record<KilleKind, Rank> = Object.fromEntries(
   KINDS.map((k, i) => [k.key, i]),
 ) as Record<KilleKind, Rank>;
 
-export function rankOf(deck: DeckId, kind: CardKind): Rank {
-  const i = DECKS[deck].findIndex((k) => k.key === kind);
+export function rankOf(deck: DeckId, kind: CardKind | SortKey): Rank {
+  const key = isFrenchKind(kind) ? frenchSort(kind) : kind;
+  const i = DECKS[deck].findIndex((k) => k.key === key);
   if (i < 0) throw new Error(`${kind} finns inte i ${deck}`);
   return i;
 }
@@ -118,6 +138,20 @@ export function kindOf(card: Card): CardKind {
   return card.kind;
 }
 
+/** Valören i Esskille: ess, 2–10, knekt, dam eller kung. */
+export function frenchSort(kind: FrenchKind): FrenchSort {
+  const v = valueOf(kind);
+  return FRENCH_SORTS[v === 14 ? 0 : v - 1].key;
+}
+
+/** Nyckeln för husreglernas reaktioner: sorten, eller valören för kort ur den vanliga leken. */
+export function sortKey(card: Card | CardKind): SortKey {
+  const kind = typeof card === 'string' ? card : card.kind;
+  return isFrenchKind(kind) ? frenchSort(kind) : (kind as SortKey);
+}
+
+const FRENCH_SORT_NAMES = new Map<string, string>(FRENCH_SORTS.map((k) => [k.key, k.name]));
+
 /**
  * Finns sorten i någon lek? Vyer från en annan webbläsare (rum i fliken) kan innehålla vad som
  * helst, och korten ritas som HTML, så bara kända sorter får ritas.
@@ -128,9 +162,9 @@ export function isKnownKind(kind: unknown): kind is CardKind {
   return isFrenchKind(kind) && valueOf(kind) >= 2 && valueOf(kind) <= 14;
 }
 
-export function kindName(kind: CardKind): string {
+export function kindName(kind: CardKind | SortKey): string {
   if (isFrenchKind(kind)) return frenchName(kind);
-  return NAMES.get(kind)?.name ?? kind;
+  return NAMES.get(kind)?.name ?? FRENCH_SORT_NAMES.get(kind) ?? kind;
 }
 
 export function isFigure(kind: CardKind): boolean {
@@ -143,6 +177,8 @@ export function cardName(card: Card): string {
 }
 
 export function createDeck(deck: DeckId = 'kille'): Card[] {
+  // Esskille: 52 kort, ess lägst (rang 0) och kung högst (rang 12).
+  if (deck === 'french') return createFrenchDeck().map((c) => ({ ...c, rank: rankOf('french', c.kind) }));
   const kinds = DECKS[deck];
   const out: Card[] = [];
   for (let rank = 0; rank < kinds.length; rank++) {
@@ -154,6 +190,7 @@ export function createDeck(deck: DeckId = 'kille'): Card[] {
 }
 
 export function cardById(id: number, deck: DeckId = 'kille'): Card {
+  if (deck === 'french') return createDeck('french')[id];
   const rank = Math.floor(id / COPIES_PER_KIND);
   return { id, rank, kind: DECKS[deck][rank].key as CardKind };
 }

@@ -1,4 +1,4 @@
-import { createDeck, kindOf, type Card } from '../engine/cards';
+import { createDeck, sortKey, type Card } from '../engine/cards';
 import type { PlayerView } from '../engine/types';
 import { t } from '../i18n';
 
@@ -45,7 +45,7 @@ export function swapScore(view: PlayerView): number {
   const base = survival(mine.rank, pool, opponents);
 
   const valueOf = (card: Card, viaDeck: boolean): number => {
-    const reaction = viaDeck ? undefined : view.rules.swapReactions[kindOf(card)];
+    const reaction = viaDeck ? undefined : view.rules.swapReactions[sortKey(card)];
     switch (reaction) {
       case undefined:
         return survival(card.rank, pool, opponents) - base;

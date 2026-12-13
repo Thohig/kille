@@ -85,7 +85,7 @@ export function Start() {
           <Card kind="7" size="md" />
         </div>
         <h1>Kille</h1>
-        <p class="dampad">{t('Enkortskille, Chicago och Plump – med andra eller mot botar.')}</p>
+        <p class="dampad">{t('Enkortskille, Esskille, Chicago och Plump – med andra eller mot botar.')}</p>
       </header>
 
       <section class="kort-ruta andra" aria-labelledby="snabbspel-rubrik">

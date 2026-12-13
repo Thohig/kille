@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameId } from '../games';
-import { getGame } from '../games';
+import { getGame, isOneCardGame } from '../games';
 import { t } from '../i18n';
 import { GENERAL_TERMS, NEIGHBOUR_TERM, rulesDoc } from './rulesText';
 import { load, save } from './storage';
@@ -58,7 +58,7 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
   const open = rulesOpen.value;
   const closeRef = useRef<HTMLButtonElement>(null);
   const doc = rulesDoc(game, rules);
-  const kille = game === 'enkortskille';
+  const kille = isOneCardGame(game);
   const terms = GENERAL_TERMS.filter((term) => kille || term !== NEIGHBOUR_TERM);
 
   useEffect(() => {

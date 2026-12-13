@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { PlayerView } from '../engine/types';
-import type { BaseView, GameId } from '../games';
+import { isOneCardGame, type BaseView, type GameId } from '../games';
 import type { ActionMsg } from '../net/protocol';
 import type { Extras } from './Extras';
 import { RulesPanel } from './RulesPanel';
@@ -25,7 +25,7 @@ interface Props {
 export function GameTable({ game, view, ...rest }: Props) {
   const act = rest.onAct as ((a: ActionMsg) => void) | undefined;
   const table =
-    game === 'enkortskille' ? (
+    isOneCardGame(game) ? (
       <Table view={view as PlayerView} {...rest} onAct={rest.onAct as ((a: 'keep' | 'swap') => void) | undefined} />
     ) : game === 'vandatta' ? (
       <VandattaTable view={view as never} {...rest} onAct={act} />
