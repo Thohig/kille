@@ -1,12 +1,12 @@
 import { t } from '../../i18n';
 import type { GameDef } from '../types';
 import { chooseMahjong } from './bot';
-import { applyAction, createGame, currentPlayer, legalActions, PLAYERS, viewFor, withDefaults } from './engine';
+import { applyAction, createGame, currentPlayer, legalActions, PLAYERS, timeoutAction, turnLimit, viewFor, withDefaults } from './engine';
 import type { Action, Rules, State, View } from './types';
 
 export * from './types';
 export { chooseMahjong } from './bot';
-export { applyAction, createGame, currentPlayer, DEFAULT_RULES, legalActions, MahjongError, viewFor, withDefaults } from './engine';
+export { applyAction, CALL_MS, createGame, currentPlayer, DEFAULT_RULES, legalActions, MahjongError, viewFor, withDefaults } from './engine';
 
 export const mahjong: GameDef<State, Action, View, Rules> = {
   id: 'mahjong',
@@ -24,4 +24,6 @@ export const mahjong: GameDef<State, Action, View, Rules> = {
   phase: (s) => s.phase,
   current: currentPlayer,
   bot: chooseMahjong,
+  turnLimit,
+  timeoutAction,
 };

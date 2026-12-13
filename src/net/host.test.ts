@@ -5,6 +5,8 @@ import { createLocalLink } from './local';
 import type { HostCommand, HostMsg } from './protocol';
 import { sanitizeRules } from './sanitize';
 import { cardsVisibleIn } from './testHelpers';
+import { CALL_MS, type State as MahjongState } from '../games/mahjong';
+import { rig } from '../games/mahjong/testUtils';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -1134,5 +1136,72 @@ describe('utskick och namn', () => {
     expect(cleanName('\u202E\u200B')).toBe('Spelare');
     expect(cleanName({ inte: 'text' })).toBe('Spelare');
     expect(Array.from(cleanName('😀'.repeat(30)))).toHaveLength(20);
+  });
+});
+
+describe('fasens egen tidsgräns (Mahjongs anropsfas)', () => {
+  /** Fyra människor vid Mahjong, med bestämda händer. Anna slänger b5; Bo kan chow och Cia pung. */
+  function setup(turnSeconds: number) {
+    const clock = fakeClock();
+    const host = new GameHost({ botDelay: 0, manualClock: true, now: clock.now });
+    host.setGame('mahjong');
+    const seats = ['Anna', 'Bo', 'Cia', 'Dan'].map((n, i) => host.addHuman(n, i === 0));
+    const links = seats.map((s) => connect(host, s.id));
+    host.setSettings({ turnSeconds, takeover: true });
+    host.start(1);
+    const s = rig({ hands: { a: 'b5 c9', b: 'b3 b4 w1', c: 'b5 b5 t1', d: 'c1' }, drawn: 'w2', wall: 'c2 c3 c4 c5' });
+    s.players.forEach((p, i) => (p.id = seats[i].id));
+    s.turn = seats[0].id;
+    host.state = s;
+    host.act(seats[0].id, { type: 'discard', kind: 'b5' });
+    return { clock, host, seats, links };
+  }
+
+  it('alla tillfrågade har samma 5 s, även utan tid per drag, och det syns inte vem som tillfrågas', async () => {
+    const { host, links } = setup(0);
+    expect((host.state as MahjongState).step).toBe('calls');
+    expect(host.clock().turn).toEqual({ seat: null, msLeft: CALL_MS, totalMs: CALL_MS, reason: 'phase' });
+    await tick();
+    const clockMsg = [...links[3].inbox].reverse().find((m) => m.t === 'clock');
+    expect(clockMsg?.t === 'clock' && clockMsg.clock.turn?.seat).toBe(null);
+  });
+
+  it('svaren samlas in samtidigt och tidsgränsen börjar inte om', () => {
+    const { host, clock, seats } = setup(30);
+    clock.advance(3000);
+    // Cia svarar före Bo, som värden väntar på.
+    expect(host.act(seats[2].id, { type: 'pass' })).toBe(null);
+    expect(host.clock().turn).toMatchObject({ seat: null, msLeft: 2000, reason: 'phase' });
+    expect(host.act(seats[1].id, { type: 'pass' })).toBe(null);
+    expect((host.state as MahjongState).step).toBe('discard');
+    // Sedan gäller vanlig tid per drag.
+    expect(host.clock().turn).toMatchObject({ seat: seats[1].id, reason: 'timer', totalMs: 30_000 });
+  });
+
+  it('när tiden går ut passar de som inte har svarat, utan att räknas som timeouts', async () => {
+    const { host, clock, seats, links } = setup(0);
+    clock.advance(CALL_MS);
+    host.tick();
+    host.tick();
+    const s = host.state as MahjongState;
+    expect(s.step).toBe('discard');
+    expect(s.turn).toBe(seats[1].id);
+    expect(s.players[0].discards.map((t) => t.kind)).toEqual(['b5']);
+    for (const seat of host.seats) expect(seat).toMatchObject({ ai: false, timeouts: 0 });
+    await tick();
+    expect(links.some((l) => l.inbox.some((m) => m.t === 'auto'))).toBe(false);
+    expect(host.clock().turn).toBe(null);
+  });
+
+  it('ett svar före tidsgränsen gäller', () => {
+    const { host, clock, seats } = setup(0);
+    clock.advance(1000);
+    expect(host.act(seats[2].id, { type: 'pung' })).toBe(null);
+    clock.advance(CALL_MS);
+    host.tick();
+    host.tick();
+    const s = host.state as MahjongState;
+    expect(s.turn).toBe(seats[2].id);
+    expect(s.players[2].melds[0].type).toBe('pung');
   });
 });

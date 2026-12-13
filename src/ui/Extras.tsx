@@ -24,7 +24,7 @@ function useNow(active: boolean, every = 250): number {
 }
 
 /** Kvarvarande ms för den tidsatta spelaren, räknat i lokal tid. */
-export function useTurnLeft(extras: Extras): { seat: string; msLeft: number; totalMs: number; reason: string } | null {
+export function useTurnLeft(extras: Extras): NonNullable<ClockInfo['turn']> | null {
   const turn = extras.clock?.turn ?? null;
   const now = useNow(!!turn);
   if (!turn || !extras.clock) return null;
@@ -53,7 +53,8 @@ export function TurnTimer({ extras, you, nameOf }: { extras: Extras; you: string
       navigator.vibrate?.(60);
     }
   }, [secs, mine]);
-  if (!turn) return null;
+  // Fasens egen tidsgräns (Mahjongs anropsfas) visar bordet självt.
+  if (!turn || turn.seat === null) return null;
   const frac = turn.totalMs ? turn.msLeft / turn.totalMs : 0;
   const label =
     turn.reason === 'disconnected'

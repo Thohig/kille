@@ -12,6 +12,8 @@ export const PLAYERS = 4;
 export const HAND_SIZE = 13;
 const LOG_LIMIT = 200;
 const VIEW_LOG_LIMIT = 50;
+/** Anropsfasens tidsgräns. När den går ut passar de som inte har svarat. */
+export const CALL_MS = 5_000;
 
 export const DEFAULT_RULES: Rules = {
   flowers: false,
@@ -475,4 +477,17 @@ export function viewFor(s: State, viewer: PlayerId): View {
     rules: { ...s.rules },
     log: structuredClone(s.log.slice(-VIEW_LOG_LIMIT)),
   };
+}
+
+// ── Anropsfasens timer (läses av värden; motorn har ingen klocka) ──────
+
+/** Anropsfasen har en egen, kort tidsgräns; nyckeln är kastet. */
+export function turnLimit(s: State): { ms: number; key: string } | null {
+  if (s.phase !== 'playing' || s.step !== 'calls') return null;
+  return { ms: CALL_MS, key: `anrop-${s.hand}-${s.discardCount}` };
+}
+
+/** När anropstiden går ut passar spelaren. */
+export function timeoutAction(s: State, player: PlayerId): { type: 'pass' } | null {
+  return legalActions(s, player).some((a) => a.type === 'pass') ? { type: 'pass' } : null;
 }

@@ -96,8 +96,15 @@ export interface LobbyInfo {
 }
 
 export interface ClockInfo {
-  /** Vems drag som tidsätts, och hur mycket tid som är kvar. */
-  turn: { seat: string; msLeft: number; totalMs: number; reason: 'timer' | 'disconnected' } | null;
+  /**
+   * Vems drag som tidsätts, och hur mycket tid som är kvar. `phase` är en egen tidsgräns för en
+   * fas där flera får svara samtidigt (Mahjongs anropsfas); då är `seat` null, så att det inte
+   * syns vem som får svara.
+   */
+  turn:
+    | { seat: string; msLeft: number; totalMs: number; reason: 'timer' | 'disconnected' }
+    | { seat: null; msLeft: number; totalMs: number; reason: 'phase' }
+    | null;
   /** Nästa runda startar automatiskt om så här många ms. */
   nextRoundMs: number | null;
 }
