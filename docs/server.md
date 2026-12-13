@@ -1,7 +1,7 @@
 # Bord på servern
 
-Status: **steg 1–8 byggda. Tjänsten körs på servern sedan 2026-12-12; sidan på GitHub Pages
-visar bord först när grenen `bord-pa-servern` är inne i `main`.** Förslaget
+Status: **steg 1–8 byggda. Tjänsten körs på servern sedan 2026-12-12, och sidan på GitHub Pages
+använder den: grenen `bord-pa-servern` är inne i `main`.** Förslaget
 skrevs 2026-12-12 och besluten togs samma dag (se [Beslut](#beslut)). Där bygget avvek från
 förslaget står det under [Steg](#steg-i-den-ordning-de-byggs).
 
