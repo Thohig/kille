@@ -62,6 +62,18 @@ export const deck: Record<string, string> = {
     'Number cards rank by value: {hi} is highest and {lo} lowest. The number of symbols on the card shows its value.',
   '{game}: ingen särskild verkan – bara rangen räknas.': '{game}: no special effect – only rank counts.',
 
+  // Vanliga kortleken (Esskille)
+  'Leken har 52 kort i fyra färger. I Esskille spelar färgen ingen roll: kung är högst, sedan dam, knekt och 10 ned till 2, och ess är lägst. Hörnet visar valören (Kn, D, K och E för knekt, dam, kung och ess).':
+    'The deck has 52 cards in four suits. In Chase the Ace the suit does not matter: king is highest, then queen, jack and 10 down to 2, and ace is lowest. The corner shows the rank (Kn, D, K and E for jack, queen, king and ace, from the Swedish names).',
+  'Kungarna är högst i Esskille, i alla fyra färger.': 'The kings are highest in Chase the Ace, in all four suits.',
+  'Damerna är näst högst.': 'The queens are second highest.',
+  'Knektarna är tredje högst.': 'The jacks are third highest.',
+  'Sifferkorten rangordnas efter värdet: 10 är högst och 2 lägst. Färgen spelar ingen roll, så två kort med samma värde är lika höga.':
+    'Number cards rank by value: 10 is highest and 2 lowest. The suit does not matter, so two cards of the same value rank equal.',
+  'Esset räknas som 1 och är lekens lägsta kort i Esskille – det kort man helst byter bort.':
+    'The ace counts as 1 and is the lowest card in Chase the Ace – the card you most want to swap away.',
+  parkerad: 'parked',
+
   // Vanliga kortleken (Hjärter)
   'Leken har 52 kort i fyra färger med 13 valörer i varje. Ess är högst, sedan kung, dam, knekt och 10 ned till 2. Hörnet visar valören (Kn, D, K och E för knekt, dam, kung och ess) och färgen.':
     'The deck has 52 cards in four suits with 13 ranks in each. Ace is highest, then king, queen, jack and 10 down to 2. The corner shows the rank (Kn, D, K and E for jack, queen, king and ace, from the Swedish names) and the suit.',

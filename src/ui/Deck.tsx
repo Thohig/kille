@@ -1,15 +1,24 @@
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Card } from './Card';
-import { deckEntries, FRENCH_INTRO, frenchDeckEntries } from './deckText';
-import { go, showThemePicker } from './router';
+import { deckEntries, essDeckEntries, ESS_INTRO, FRENCH_INTRO, frenchDeckEntries } from './deckText';
+import { GAMES_PARKED, go, showThemePicker } from './router';
 
-/** Sidan Kortleken: alla kort från högst till lägst, med förklaringar. */
-type Tab = 'kille' | 'fransk';
+/**
+ * Sidan Kortleken: alla kort från högst till lägst, med förklaringar för de spel som går att
+ * välja. Fliken Hjärter (parkerat) syns bara under utveckling.
+ */
+type Tab = 'kille' | 'ess' | 'hjarter';
+
+const INTRO: Record<Tab, () => string> = {
+  kille: () => t('Leken har 42 kort: 21 sorter, två av varje. Här står de från högst till lägst, med vad varje kort gör i spelen.'),
+  ess: () => ESS_INTRO,
+  hjarter: () => FRENCH_INTRO,
+};
 
 export function Deck() {
   const [deck, setDeck] = useState<Tab>('kille');
-  const entries = deck === 'fransk' ? frenchDeckEntries() : deckEntries(deck);
+  const entries = deck === 'hjarter' ? frenchDeckEntries() : deck === 'ess' ? essDeckEntries() : deckEntries('kille');
   return (
     <div class="sida sida-bred">
       <div class="topprad">
@@ -18,21 +27,23 @@ export function Deck() {
         <button class="btn btn-ikon" onClick={() => (showThemePicker.value = true)} aria-label={t('Välj kortlek')}>⚙︎</button>
       </div>
 
-      <p class="dampad">
-        {deck === 'fransk'
-          ? FRENCH_INTRO
-          : t('Leken har 42 kort: 21 sorter, två av varje. Här står de från högst till lägst, med vad varje kort gör i spelen.')}
-      </p>
+      <p class="dampad">{INTRO[deck]()}</p>
 
       <div class="flikar" role="group" aria-label={t('Vilken lek')}>
         <button class="flik" aria-pressed={deck === 'kille'} onClick={() => setDeck('kille')}>
           {t('Killeleken')}
           <span class="liten dampad">Enkortskille</span>
         </button>
-        <button class="flik" aria-pressed={deck === 'fransk'} onClick={() => setDeck('fransk')}>
+        <button class="flik" aria-pressed={deck === 'ess'} onClick={() => setDeck('ess')}>
           {t('Vanlig kortlek')}
-          <span class="liten dampad">{t('Vändåtta, Chicago, Hjärter och Plump')}</span>
+          <span class="liten dampad">{t('Esskille')}</span>
         </button>
+        {!GAMES_PARKED && (
+          <button class="flik" aria-pressed={deck === 'hjarter'} onClick={() => setDeck('hjarter')}>
+            {t('Hjärter')}
+            <span class="liten dampad">{t('parkerad')}</span>
+          </button>
+        )}
       </div>
 
       <ol class="lek-forklaring" key={deck}>

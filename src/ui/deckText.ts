@@ -1,5 +1,5 @@
-import { DECKS, type CardKind, type DeckId, type FrenchKind, type Suit } from '../engine/cards';
-import { DEFAULT_RULES, GNAV_RULES, type Rules } from '../engine/rules';
+import { DECKS, type CardKind, type DeckId, type FrenchKind, type SortKey, type Suit } from '../engine/cards';
+import { DEFAULT_RULES, ESS_RULES, GNAV_RULES, type Rules } from '../engine/rules';
 import { lang, t } from '../i18n';
 import { REACTION_TEXT } from './rulesText';
 
@@ -38,15 +38,18 @@ const ABOUT: Partial<Record<CardKind, string>> = {
 
 
 function effectsFor(deck: DeckId, kind: CardKind): string[] {
-  const rules: Rules = deck === 'gnav' ? GNAV_RULES : DEFAULT_RULES;
-  const game = deck === 'gnav' ? 'Gnav' : 'Enkortskille';
+  return deck === 'gnav' ? effectsIn(GNAV_RULES, 'Gnav', kind) : effectsIn(DEFAULT_RULES, 'Enkortskille', kind);
+}
+
+/** Vad sorten (eller valören, i den vanliga leken) gör med spelets standardregler. */
+function effectsIn(rules: Rules, game: string, kind: SortKey): string[] {
   const out: string[] = [];
   const reaction = rules.swapReactions[kind];
   if (reaction) out.push(t('{game}: när någon vill byta till sig kortet {reaction}.', { game, reaction: REACTION_TEXT[reaction].replace(/\.$/, '') }));
-  if (rules.revealOnDeal.includes(kind)) out.push(t('{game}: visas för alla direkt när korten delas ut.', { game }));
+  if (rules.revealOnDeal.includes(kind as CardKind)) out.push(t('{game}: visas för alla direkt när korten delas ut.', { game }));
   if (rules.foolKind === kind)
     out.push(t('{game}: är det lägst vid visningen förlorar även den eller de som har näst lägst kort ett liv.', { game }));
-  if (rules.dealerRedraw.includes(kind))
+  if (rules.dealerRedraw.includes(kind as CardKind))
     out.push(t('{game}: drar given det ur leken läggs det bort och given drar ett nytt kort.', { game }));
   if (out.length === 0)
     out.push(
@@ -108,7 +111,57 @@ export function deckEntries(deck: DeckId): DeckEntry[] {
   return entries;
 }
 
-// ── Vanliga kortleken (Hjärter) ──────────────────────────────────────
+// ── Vanliga kortleken i Esskille ─────────────────────────────────────
+
+export const ESS_INTRO = t(
+  'Leken har 52 kort i fyra färger. I Esskille spelar färgen ingen roll: kung är högst, sedan dam, knekt och 10 ned till 2, och ess är lägst. Hörnet visar valören (Kn, D, K och E för knekt, dam, kung och ess).',
+);
+
+const allSuits = (value: number): CardKind[] => (['hj', 'sp', 'ru', 'kl'] as Suit[]).map((s) => `${s}-${value}` as CardKind);
+
+/** Sidan Kortleken för Esskille: valörerna från kung ned till ess. */
+export function essDeckEntries(): DeckEntry[] {
+  const g = t('Esskille');
+  return [
+    {
+      kinds: allSuits(13),
+      title: t('Kung'),
+      place: t('Högst'),
+      about: t('Kungarna är högst i Esskille, i alla fyra färger.'),
+      effects: effectsIn(ESS_RULES, g, 'kung'),
+    },
+    {
+      kinds: allSuits(12),
+      title: t('Dam'),
+      place: place(1),
+      about: t('Damerna är näst högst.'),
+      effects: effectsIn(ESS_RULES, g, 'dam'),
+    },
+    {
+      kinds: allSuits(11),
+      title: t('Knekt'),
+      place: place(2),
+      about: t('Knektarna är tredje högst.'),
+      effects: effectsIn(ESS_RULES, g, 'knekt'),
+    },
+    {
+      kinds: Array.from({ length: 9 }, (_, i) => `hj-${10 - i}` as CardKind),
+      title: t('Sifferkort {hi}–{lo}', { hi: 10, lo: 2 }),
+      place: t('{from}–{to} högst', { from: ord(4), to: ord(12) }),
+      about: t('Sifferkorten rangordnas efter värdet: 10 är högst och 2 lägst. Färgen spelar ingen roll, så två kort med samma värde är lika höga.'),
+      effects: [t('{game}: ingen särskild verkan – bara rangen räknas.', { game: g })],
+    },
+    {
+      kinds: allSuits(14),
+      title: t('Ess'),
+      place: t('Lägst'),
+      about: t('Esset räknas som 1 och är lekens lägsta kort i Esskille – det kort man helst byter bort.'),
+      effects: effectsIn(ESS_RULES, g, 'ess'),
+    },
+  ];
+}
+
+// ── Vanliga kortleken (Hjärter, parkerat) ────────────────────────────
 
 export const FRENCH_INTRO = t(
   'Leken har 52 kort i fyra färger med 13 valörer i varje. Ess är högst, sedan kung, dam, knekt och 10 ned till 2. Hörnet visar valören (Kn, D, K och E för knekt, dam, kung och ess) och färgen.',

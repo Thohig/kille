@@ -3,7 +3,7 @@ export const newgames: Record<string, string> = {
   // Spelväljaren och startsidan
   'Lägg samma färg eller valör – åttan byter färg. Bli först av med korten.': 'Play the same suit or rank – an eight changes the suit. Be first to get rid of your cards.',
   'Poker och stick – byt kort för poänghänder och ta sista sticket. Först till 52.': 'Poker and tricks – swap cards for scoring hands and take the last trick. First to 52.',
-  'Enkortskille, Esskille, Chicago, Plump och Mahjong – med andra eller mot botar.': 'Enkortskille, Chase the Ace, Chicago, Plump and Mahjong – with others or against bots.',
+  'Enkortskille och Esskille – med andra eller mot botar.': 'Enkortskille and Chase the Ace – with others or against bots.',
   // Mahjong
   Mahjong: 'Mahjong',
   'Klassiska brickor för fyra. Bilda fyra kombinationer och ett par.': 'Classic tiles for four. Make four sets and a pair.',

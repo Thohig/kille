@@ -151,12 +151,15 @@ just nu. Vid ett bord finns dessutom:
 
 ## Korten förklarade
 
-[`Deck.tsx`](../src/ui/Deck.tsx) och [`deckText.ts`](../src/ui/deckText.ts) har tre flikar:
+[`Deck.tsx`](../src/ui/Deck.tsx) och [`deckText.ts`](../src/ui/deckText.ts) förklarar korten i de
+spel som går att välja:
 
-- **Killeleken:** högst först, med en beskrivning per klätt kort och vad det gör
+- **Killeleken** (Enkortskille): högst först, med en beskrivning per klätt kort och vad det gör
   i spelet. Texten om vad kortet gör hämtas från reglerna. Sifferkorten visas i en grupp.
-- **Vanlig kortlek** (Esskille, Chicago, Plump och de parkerade Vändåtta och Hjärter): spader dam och klöver 2 för sig, sedan en rad per färg (13 kort)
-  med vad färgen betyder i Hjärter.
+- **Vanlig kortlek** (Esskille): kung, dam och knekt i alla fyra färger, sifferkorten 10–2 i en
+  grupp och sist esset, med vad valören gör enligt Esskilles standardregler.
+- **Hjärter** (parkerat, bara under `npm run dev`): spader dam och klöver 2 för sig, sedan en rad
+  per färg (13 kort) med vad färgen betyder i Hjärter.
 
 **Från 1024 px bredd** använder sidan hela fönstrets bredd: enstaka kort i ett rutnät med flera
 kolumner, och grupperna (sifferkorten, färgerna) på en egen rad där alla kort ligger bredvid
