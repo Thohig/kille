@@ -118,6 +118,12 @@ export interface HostOptions {
    * efter en omstart har ingen ägare.
    */
   seatsPerOwner?: number;
+  /**
+   * Får värden byta till spelet i lobbyn (kommandot setGame)? Används för parkerade spel: i det
+   * byggda spelet och i bordstjänsten utan KILLE_PARKERADE går de inte att välja. Utan värde är
+   * alla spel tillåtna. Sparade partier läses in oavsett.
+   */
+  allowGame?: (id: GameId) => boolean;
 }
 
 type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
@@ -587,6 +593,7 @@ export class GameHost {
       switch (c.type) {
         case 'setGame':
           if (!GAMES.some((g) => g.id === c.game)) return 'Okänt spel.';
+          if (this.opts.allowGame && !this.opts.allowGame(c.game) && c.game !== this.game) return 'Spelet är parkerat.';
           this.setGame(c.game);
           return null;
         case 'addBot':

@@ -7,6 +7,7 @@ export const net: Record<string, string> = {
   'Servern är full just nu. Försök igen om en stund.': 'The server is full right now. Try again in a moment.',
   'Skriv ditt namn.': 'Enter your name.',
   'Okänt spel.': 'Unknown game.',
+  'Spelet är parkerat.': 'That game is parked.',
 
   // server/app.ts
   'Bordet stängdes eftersom ingen spelare var ansluten på länge.': 'The table was closed because no player was connected for a long time.',

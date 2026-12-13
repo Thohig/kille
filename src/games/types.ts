@@ -28,6 +28,11 @@ export interface GameDef<S = unknown, A extends BaseAction = BaseAction, V exten
   description: string;
   minPlayers: number;
   maxPlayers: number;
+  /**
+   * Parkerat spel: koden finns kvar och sparade partier går att spela klart, men spelet syns inte
+   * i det byggda spelet och nya bord med det går inte att skapa där. Se `canCreateGame`.
+   */
+  parked?: boolean;
   withDefaults(partial?: Partial<R>): R;
   create(players: PlayerSetup[], rules: R, seed: number | string): S;
   /** Spelardrag eller { type: 'nextRound' } från värden. */

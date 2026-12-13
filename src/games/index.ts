@@ -7,7 +7,30 @@ import { vandatta } from './vandatta';
 
 export type { AnyGameDef, GameDef, GameId, BaseView, BaseAction, Phase } from './types';
 
+/**
+ * Alla spel som värden kan köra, även de parkerade (Hjärter och Vändåtta), så att sparade bord och
+ * partier med dem läses in och går att spela klart. Vad som syns och får skapas avgör
+ * `pickableGames` och `canCreateGame`.
+ */
 export const GAMES: AnyGameDef[] = [enkortskille, vandatta, chicago, hjarter, plump];
+
+/** Är spelet parkerat? Ett okänt id räknas inte som parkerat. */
+export function isParked(id: unknown): boolean {
+  return GAMES.some((g) => g.id === id && g.parked === true);
+}
+
+/**
+ * Spelen som går att välja. `showParked` är sant under utveckling (`npm run dev`, eller servern
+ * med KILLE_PARKERADE=tillat); då syns de parkerade spelen också.
+ */
+export function pickableGames(showParked: boolean): AnyGameDef[] {
+  return GAMES.filter((g) => showParked || !g.parked);
+}
+
+/** Får ett nytt bord eller parti med spelet skapas? Parkerade spel bara under utveckling. */
+export function canCreateGame(id: unknown, showParked: boolean): id is GameId {
+  return isGameId(id) && (showParked || !isParked(id));
+}
 
 /** Finns spelet? Gamla bord och sparningar kan ha spel som har tagits bort. */
 export function isGameId(id: unknown): id is GameId {

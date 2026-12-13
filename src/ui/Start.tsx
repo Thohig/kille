@@ -1,11 +1,11 @@
 import { chooseLang, lang, t, translateMessage } from '../i18n';
 import { useEffect, useState } from 'preact/hooks';
 import { PERSONALITY_KEYS } from '../bots/bot';
-import { GAMES, getGame, type GameId } from '../games';
+import { canCreateGame, getGame, pickableGames, type GameId } from '../games';
 import { QUICK_SIZE } from '../net/host';
 import { quickPlay } from '../net/ws';
 import { Card } from './Card';
-import { go, PATIENCE_PARKED, showThemePicker } from './router';
+import { GAMES_PARKED, go, PATIENCE_PARKED, showThemePicker } from './router';
 import { BORD_URL, checkServer, openTableKey, serverState, tableTokenKey } from './server';
 import { startLocalGame } from './session';
 import { load, loadName, save, saveSession } from './storage';
@@ -26,7 +26,7 @@ const QUICK_GAME_KEY = 'kille.snabbspel';
 
 function loadQuickGame(): GameId {
   const g = load(QUICK_GAME_KEY);
-  return GAMES.some((x) => x.id === g) ? (g as GameId) : 'enkortskille';
+  return canCreateGame(g, !GAMES_PARKED) ? g : 'enkortskille';
 }
 
 /** Reserven när servern inte nås: samma sorts parti som vid ett snabbbord, men mot botar i fliken. */
@@ -85,7 +85,7 @@ export function Start() {
           <Card kind="7" size="md" />
         </div>
         <h1>Kille</h1>
-        <p class="dampad">{t('Enkortskille, Vändåtta, Chicago, Hjärter och Plump – med andra eller mot botar.')}</p>
+        <p class="dampad">{t('Enkortskille, Chicago och Plump – med andra eller mot botar.')}</p>
       </header>
 
       <section class="kort-ruta andra" aria-labelledby="snabbspel-rubrik">
@@ -94,8 +94,8 @@ export function Start() {
           <label class="falt">
             <span>{t('Spel')}</span>
             <select value={game} onChange={(e) => setGame((e.target as HTMLSelectElement).value as GameId)}>
-              {GAMES.map((g) => (
-                <option key={g.id} value={g.id}>{g.name}</option>
+              {pickableGames(!GAMES_PARKED).map((g) => (
+                <option key={g.id} value={g.id}>{g.name}{g.parked && t(' (parkerad)')}</option>
               ))}
             </select>
           </label>

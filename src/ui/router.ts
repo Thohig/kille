@@ -16,6 +16,11 @@ export type Route =
 
 /** Patienserna är parkerade: koden finns kvar men de nås bara under utveckling (npm run dev). */
 export const PATIENCE_PARKED = !import.meta.env.DEV;
+/**
+ * Parkerade spel (Hjärter och Vändåtta): syns inte i spelväljarna och nya partier med dem går inte
+ * att skapa i det byggda spelet. Under `npm run dev` syns de, märkta "parkerad".
+ */
+export const GAMES_PARKED = !import.meta.env.DEV;
 
 export function parseHash(hash: string): Route {
   const h = decodeURIComponent(hash.replace(/^#\/?/, ''));

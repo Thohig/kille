@@ -28,6 +28,7 @@ export const hjarter: GameDef<State, Action, View, Rules> = {
   description: t('Stickspel med vanlig kortlek – undvik hjärter och spader dam.'),
   minPlayers: 4,
   maxPlayers: 4,
+  parked: true,
   withDefaults,
   create: (players, rules, seed) => createGame(players, rules, seed),
   apply: applyAction,

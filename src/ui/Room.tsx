@@ -1,6 +1,6 @@
 import { signal, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { BaseView } from '../games';
+import { canCreateGame, type BaseView, type GameId } from '../games';
 import { t, translateMessage } from '../i18n';
 import { GameClient } from '../net/client';
 import { GameHost } from '../net/host';
@@ -11,13 +11,15 @@ import type { Extras } from './Extras';
 import { GameTable } from './GameTable';
 import { commandControls } from './hostControls';
 import { Lobby, NameField, savingControls } from './Lobby';
-import { go, showThemePicker } from './router';
+import { GAMES_PARKED, go, showThemePicker } from './router';
 import { BORD_URL, checkServer, openTableKey, serverState, tableTokenKey } from './server';
 import { loadGameChoice, loadRules } from './Setup';
 import { load, loadName, loadSession, save, saveName, saveSession } from './storage';
 
 const hostKey = (code: string) => `kille.rum.${code}`;
 const tokenKey = (code: string) => `kille.token.${code}`;
+/** Parkerade spel går inte att välja i lobbyn i det byggda spelet. */
+const allowGame = (id: GameId) => canCreateGame(id, !GAMES_PARKED);
 
 /** "Skapa rum": namn och var partiet ska köras, sedan skapas rummet eller bordet. */
 export function CreateRoom() {
@@ -35,7 +37,7 @@ export function CreateRoom() {
 
   const createInTab = () => {
     const code = newRoomCode();
-    const host = new GameHost({ storageKey: hostKey(code), manualClock: true });
+    const host = new GameHost({ storageKey: hostKey(code), manualClock: true, allowGame });
     const game = loadGameChoice();
     host.setGame(game);
     host.addHuman(name, true);
@@ -193,7 +195,7 @@ export function RoomScreen({ code }: { code: string }) {
 
 function HostRoomView({ code }: { code: string }) {
   const session = useMemo(() => {
-    const host = GameHost.restore({ storageKey: hostKey(code) })!;
+    const host = GameHost.restore({ storageKey: hostKey(code), allowGame })!;
     const own = host.seats.find((s) => s.isHost)!;
     const { host: h, client: c } = createLocalLink();
     const client = new GameClient(c);

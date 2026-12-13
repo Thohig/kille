@@ -1,12 +1,12 @@
 import { playerRange } from './texts';
 import { useState } from 'preact/hooks';
 import { PERSONALITIES, PERSONALITY_KEYS, type Personality } from '../bots/bot';
-import { GAMES, getGame, type GameId } from '../games';
+import { canCreateGame, GAMES, getGame, type GameId } from '../games';
 import { pick, t } from '../i18n';
 import { TimerSelect } from './Extras';
 import { GamePicker } from './GamePicker';
 import { RulesFor } from './RulesFor';
-import { go } from './router';
+import { GAMES_PARKED, go } from './router';
 import { startLocalGame } from './session';
 import { load, loadName, save, saveName } from './storage';
 
@@ -14,7 +14,9 @@ const rulesKey = (game: GameId) => `kille.regler.${game}`;
 const GAME_KEY = 'kille.spel';
 
 export function loadGameChoice(): GameId {
-  return getGame(load(GAME_KEY) ?? 'enkortskille').id;
+  const g = load(GAME_KEY);
+  // Ett parkerat spel som valdes förut går inte att starta nytt i det byggda spelet.
+  return canCreateGame(g, !GAMES_PARKED) ? g : 'enkortskille';
 }
 export function saveGameChoice(game: GameId): void {
   save(GAME_KEY, game);

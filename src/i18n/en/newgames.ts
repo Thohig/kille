@@ -3,7 +3,7 @@ export const newgames: Record<string, string> = {
   // Spelväljaren och startsidan
   'Lägg samma färg eller valör – åttan byter färg. Bli först av med korten.': 'Play the same suit or rank – an eight changes the suit. Be first to get rid of your cards.',
   'Poker och stick – byt kort för poänghänder och ta sista sticket. Först till 52.': 'Poker and tricks – swap cards for scoring hands and take the last trick. First to 52.',
-  'Enkortskille, Vändåtta, Chicago, Hjärter och Plump – med andra eller mot botar.': 'Enkortskille, Crazy Eights, Chicago, Hearts and Plump – with others or against bots.',
+  'Enkortskille, Chicago och Plump – med andra eller mot botar.': 'Enkortskille, Chicago and Plump – with others or against bots.',
   'Vändåtta, Chicago, Hjärter och Plump': 'Crazy Eights, Chicago, Hearts and Plump',
   'Högst till vänster, lägst till höger.': 'Highest on the left, lowest on the right.',
 

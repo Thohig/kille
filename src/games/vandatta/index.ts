@@ -32,6 +32,7 @@ export const vandatta: GameDef<State, Action, View, Rules> = {
   description: t('Lägg samma färg eller valör – åttan byter färg. Bli först av med korten.'),
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,
+  parked: true,
   withDefaults,
   create: (players, rules, seed) => createGame(players, rules, seed),
   apply: applyAction,

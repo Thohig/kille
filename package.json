@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "bord": "tsx watch server/main.ts",
+    "bord": "KILLE_PARKERADE=tillat tsx watch server/main.ts",
     "bord:build": "vite build --ssr server/main.ts --outDir dist-server && mv dist-server/main.js dist-server/main.mjs"
   },
   "devDependencies": {

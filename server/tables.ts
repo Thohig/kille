@@ -1,5 +1,5 @@
 // Alla bord i bordstjänsten: skapa, slå upp, gemensam klocka och städning.
-import { GAMES, getGame, type GameId } from '../src/games';
+import { canCreateGame, GAMES, getGame, type GameId } from '../src/games';
 import { newRoomCode } from '../src/net/code';
 import { GameHost, type HostOptions } from '../src/net/host';
 import type { CreateRequest, ListedGame, ListedLobby, Listing } from '../src/net/ws';
@@ -25,7 +25,14 @@ export interface TablesConfig {
   now?: () => number;
   /** Lagring per bord. Utan den försvinner borden vid omstart. */
   storage?: FileStorage;
+  /**
+   * Utvecklingsmiljö: nya bord får ha parkerade spel (Hjärter, Vändåtta). Sätts med
+   * KILLE_PARKERADE=tillat, som `npm run bord` gör. Annars vägras de; sparade bord läses in ändå.
+   */
+  allowParked?: boolean;
 }
+
+export const PARKED_GAME = 'Spelet är parkerat.';
 
 export interface Table {
   code: string;
@@ -80,6 +87,7 @@ export class Tables {
     // Vid öppna bord ger tjänsten ett namn, så där behövs inget.
     if (!open && (typeof req.name !== 'string' || !req.name.trim())) throw new Error('Skriv ditt namn.');
     if (!GAMES.some((g) => g.id === req.game)) throw new Error('Okänt spel.');
+    if (!canCreateGame(req.game, !!this.config.allowParked)) throw new Error(PARKED_GAME);
 
     // Öppna bord står i listan; privata skyddas bara av koden och får en längre.
     const length = open ? 6 : PRIVATE_CODE_LENGTH;
@@ -110,6 +118,7 @@ export class Tables {
    */
   quickPlay(game: GameId, canCreate: () => boolean | string = () => true, owner?: string): { code: string; token: string; created: boolean } {
     if (!GAMES.some((g) => g.id === game)) throw new Error('Okänt spel.');
+    if (!canCreateGame(game, !!this.config.allowParked)) throw new Error(PARKED_GAME);
     let table = [...this.tables.values()]
       .filter((t) => {
         const h = t.host;
@@ -184,6 +193,7 @@ export class Tables {
       nameFor: (taken) => randomName(taken),
       dropAbsent: true,
       seatsPerOwner: this.config.seatsPerIp,
+      allowGame: (id) => canCreateGame(id, !!this.config.allowParked),
       // Aldrig Nodes eget localStorage: fil per bord, eller ingen lagring alls.
       storage: this.config.storage,
     };

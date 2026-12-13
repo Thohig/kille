@@ -9,6 +9,7 @@
 //   KILLE_STILLA_MIN  30   (minuter utan drag eller kommando från en människa innan ett bord stängs)
 //   KILLE_MAX_TIMMAR  12
 //   KILLE_DATA        ./data/bord (en fil per bord)
+//   KILLE_PARKERADE   tillat: nya bord får ha parkerade spel (bara under utveckling; npm run bord sätter den)
 import { DEFAULT_LIMITS, startServer } from './app';
 import { FileStorage } from './fileStorage';
 
@@ -32,6 +33,7 @@ const server = await startServer({
   maxAgeMs: num('KILLE_MAX_TIMMAR', 12) * 3_600_000,
   limits: DEFAULT_LIMITS,
   storage,
+  allowParked: env.KILLE_PARKERADE === 'tillat',
   log,
 });
 
