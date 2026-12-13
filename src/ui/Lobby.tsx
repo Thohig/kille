@@ -11,6 +11,9 @@ import { showThemePicker } from './router';
 import { loadRules, saveGameChoice, saveRules } from './Setup';
 import { playerRange } from './texts';
 
+/** Bordskoden vid snabbbord är parkerad: rutan med kod och länk visas bara under utveckling (npm run dev). */
+export const QUICK_CODE_PARKED = !import.meta.env.DEV;
+
 /**
  * Värdens kontroller som också sparar valen lokalt: spelet, och husreglerna
  * per spel. Ett nytt spel får husreglerna som sparades för det senast.
@@ -173,14 +176,14 @@ export function Lobby({ code, kind = 'rum', lobby, you, controls, onLeave, onLea
       {lobby.open && !lobby.quick && (
         <p class="info">{t('Öppet bord: det syns på startsidan, så att vem som helst kan sätta sig. Alla får ett slumpat namn.')}</p>
       )}
-      <section class="kort-ruta">
+      {!(lobby.quick && QUICK_CODE_PARKED) && <section class="kort-ruta">
         <p class="dampad liten" style="text-align:center">{kind === 'bord' ? t('Bordskod') : t('Rumskod')}</p>
         <p class="kod">{code}</p>
         <div class="lank">
           <input type="text" readOnly value={link} aria-label={kind === 'bord' ? t('Länk till bordet') : t('Länk till rummet')} onFocus={(e) => (e.target as HTMLInputElement).select()} />
           <button class="btn btn-primar" onClick={copy}>{copied ? t('Kopierad!') : t('Dela')}</button>
         </div>
-      </section>
+      </section>}
 
       {!lobby.quick && <GamePicker value={lobby.game} onChange={isHost ? onGame : undefined} />}
 

@@ -46,7 +46,9 @@ just nu. Vid ett bord finns dessutom:
   fråga om namn för den som kommer från startsidan;
 - vid snabbbord rubriken Snabbspel, omröstningen (Redo att börja, hur många som är redo och hur
   många som behövs, antalet botar man vill ha och hur många partiet får, och reservklockan) och de
-  fasta reglerna i stället för spelväljaren, timern och husreglerna; åskådare i lobbyn får
+  fasta reglerna i stället för spelväljaren, timern och husreglerna. Bordskoden och länken
+  (Dela) är parkerade vid snabbbord och syns bara under `npm run dev` (`QUICK_CODE_PARKED` i
+  `Lobby.tsx`); åskådare i lobbyn får
   **Sätt dig vid bordet** när det finns plats;
 - för åskådare vid ett öppet bord, när partiet är slut, knappen **Ta en bots plats i nästa parti**;
 - **Nästa runda** och **Spela igen** för alla spelare, och **Lämna bordet** (med en fråga först);
