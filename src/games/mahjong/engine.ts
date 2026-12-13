@@ -1,7 +1,7 @@
 import { randomInt, seedFrom, shuffle } from '../../engine/rng';
 import type { PlayerId, PlayerSetup } from '../../engine/types';
-import { createTiles, isFlower } from './tiles';
-import type { GameEvent, PlayerState, Rules, State, Tile } from './types';
+import { chowStarts, countKinds, createTiles, isFlower, KINDS } from './tiles';
+import type { Action, CallAnswer, GameEvent, HostAction, Meld, PlayerState, Rules, State, Tile, TileKind } from './types';
 
 // Mahjong för fyra spelare i förenklad Hongkong-stil. 136 brickor (144 med blommor och årstider).
 // Alla får 13 brickor och given börjar. På sin tur drar man en bricka och slänger en. Efter varje
@@ -154,4 +154,238 @@ export function drawTile(s: State, p: PlayerState, fromEnd: boolean): Tile | nul
     p.hand.push(tile);
     return tile;
   }
+}
+
+// ── Frågor ───────────────────────────────────────────────────────────
+
+/**
+ * Vems drag värden väntar på. Under anropsfasen den första tillfrågade (efter den som slängde)
+ * som inte har svarat; de andra tillfrågade får svara samtidigt.
+ */
+export function currentPlayer(s: State): PlayerId | null {
+  if (s.phase !== 'playing') return null;
+  if (s.step === 'calls') return s.calls!.asked.find((id) => !(id in s.calls!.answers)) ?? null;
+  return s.turn;
+}
+
+/** Vad spelaren kan göra med den slängda brickan (utan pass). */
+export function callOptions(s: State, player: PlayerId, discarder: PlayerId, tile: Tile): CallAnswer[] {
+  if (player === discarder) return [];
+  const q = playerById(s, player);
+  const out: CallAnswer[] = [];
+  if (canWin(s, q, tile, false)) out.push({ type: 'win' });
+  const n = countKinds(q.hand)[KINDS.indexOf(tile.kind)];
+  if (n >= 3 && s.wall.length > 0) out.push({ type: 'kong' });
+  if (n >= 2) out.push({ type: 'pung' });
+  if (nextPlayer(s, discarder) === player) for (const start of chowStarts(q.hand, tile.kind)) out.push({ type: 'chow', start });
+  return out;
+}
+
+/** Går handen ihop med brickan (eller utan, vid själv-dragen vinst) och når minsta antal faan? */
+export function canWin(_s: State, _p: PlayerState, _tile: Tile | null, _selfDrawn: boolean): boolean {
+  return false;
+}
+
+const toAction = (player: PlayerId, a: CallAnswer, kind: TileKind): Action =>
+  a.type === 'chow' ? { type: 'chow', player, start: a.start } : a.type === 'kong' ? { type: 'kong', player, kind } : { type: a.type, player };
+
+export function legalActions(s: State, player: PlayerId): Action[] {
+  if (s.phase !== 'playing') return [];
+  if (s.step === 'calls') {
+    const c = s.calls!;
+    if (!c.asked.includes(player) || player in c.answers) return [];
+    return [...callOptions(s, player, c.discarder, c.tile).map((a) => toAction(player, a, c.tile.kind)), { type: 'pass', player }];
+  }
+  if (s.turn !== player) return [];
+  const p = playerById(s, player);
+  const out: Action[] = [];
+  if (s.drawn && canWin(s, p, null, true)) out.push({ type: 'win', player });
+  if (s.wall.length > 0) {
+    const counts = countKinds(p.hand);
+    counts.forEach((n, i) => n === 4 && out.push({ type: 'kong', player, kind: KINDS[i] }));
+    for (const m of p.melds) {
+      if (m.type === 'pung' && counts[KINDS.indexOf(m.tiles[0].kind)] > 0) out.push({ type: 'kong', player, kind: m.tiles[0].kind });
+    }
+  }
+  for (const kind of new Set(p.hand.map((t) => t.kind))) out.push({ type: 'discard', player, kind });
+  return out;
+}
+
+export function sameAction(a: Action, b: Action): boolean {
+  return (
+    a.type === b.type &&
+    a.player === b.player &&
+    (a as { kind?: string }).kind === (b as { kind?: string }).kind &&
+    (a as { start?: string }).start === (b as { start?: string }).start
+  );
+}
+
+// ── Utföra drag ──────────────────────────────────────────────────────
+
+export function applyAction(state: State, action: Action | HostAction): State {
+  const s = structuredClone(state);
+  if (action.type === 'nextRound') {
+    if (s.phase !== 'roundOver') throw new MahjongError('Given är inte slut.');
+    s.hand++;
+    startHand(s);
+    return s;
+  }
+  if (!legalActions(s, action.player).some((a) => sameAction(a, action))) throw new MahjongError('Det draget är inte tillåtet nu.');
+  const p = playerById(s, action.player);
+
+  if (s.step === 'calls') {
+    const c = s.calls!;
+    c.answers[p.id] =
+      action.type === 'chow' ? { type: 'chow', start: action.start } : ({ type: action.type } as CallAnswer);
+    if (c.asked.every((id) => id in c.answers)) resolveCalls(s);
+    return s;
+  }
+  switch (action.type) {
+    case 'discard':
+      discard(s, p, action.kind);
+      break;
+    case 'win':
+      finishWin(s, p, null);
+      break;
+    case 'kong':
+      declareKong(s, p, action.kind);
+      break;
+    default:
+      throw new MahjongError('Det draget är inte tillåtet nu.');
+  }
+  return s;
+}
+
+/** Tar en bricka av sorten ur handen (helst den nyss dragna, annars den sista). */
+function takeFromHand(p: PlayerState, kind: TileKind, prefer?: Tile | null): Tile {
+  let i = prefer && prefer.kind === kind ? p.hand.findIndex((t) => t.id === prefer.id) : -1;
+  if (i < 0) i = p.hand.map((t) => t.kind).lastIndexOf(kind);
+  if (i < 0) throw new MahjongError('Brickan finns inte på handen.');
+  return p.hand.splice(i, 1)[0];
+}
+
+function discard(s: State, p: PlayerState, kind: TileKind): void {
+  const tile = takeFromHand(p, kind, s.drawn);
+  p.discards.push(tile);
+  s.drawn = null;
+  s.lastDiscard = { player: p.id, tile: { ...tile } };
+  s.discardCount++;
+  log(s, { type: 'discarded', player: p.id, tile: { ...tile } });
+  const asked: PlayerId[] = [];
+  for (let k = 1; k < PLAYERS; k++) {
+    const q = s.players[(seatOf(s, p.id) + k) % PLAYERS];
+    if (callOptions(s, q.id, p.id, tile).length) asked.push(q.id);
+  }
+  if (asked.length) {
+    s.step = 'calls';
+    s.calls = { discarder: p.id, tile: { ...tile }, asked, answers: {} };
+  } else {
+    nextTurn(s, p.id);
+  }
+}
+
+/** Nästa spelare drar. Är muren slut blir given oavgjord. */
+function nextTurn(s: State, after: PlayerId): void {
+  s.calls = null;
+  const p = playerById(s, nextPlayer(s, after));
+  const tile = drawTile(s, p, false);
+  if (!tile) return drawGame(s);
+  s.turn = p.id;
+  s.step = 'discard';
+  s.drawn = tile;
+}
+
+/**
+ * Alla tillfrågade har svarat. Vinst går före pung och kong, som går före chow. Vid flera
+ * vinstanrop vinner den som sitter närmast efter den som slängde.
+ */
+function resolveCalls(s: State): void {
+  const c = s.calls!;
+  const answer = (types: CallAnswer['type'][]) => c.asked.find((id) => types.includes(c.answers[id].type));
+  const winner = answer(['win']);
+  if (winner) return finishWin(s, playerById(s, winner), c);
+  const claimer = answer(['pung', 'kong']) ?? answer(['chow']);
+  if (!claimer) return nextTurn(s, c.discarder);
+
+  const p = playerById(s, claimer);
+  const a = c.answers[claimer];
+  const tile = takeDiscard(s, c);
+  const kinds: TileKind[] =
+    a.type === 'chow'
+      ? [0, 1, 2].map((d) => KINDS[KINDS.indexOf(a.start) + d]).filter((k, i, all) => k !== tile.kind || all.indexOf(k) !== i)
+      : Array(a.type === 'kong' ? 3 : 2).fill(tile.kind);
+  const own = kinds.map((k) => takeFromHand(p, k));
+  const type = a.type === 'chow' ? 'chow' : a.type === 'kong' ? 'kong' : 'pung';
+  const meld: Meld = { type, tiles: [...own, tile].sort((x, y) => KINDS.indexOf(x.kind) - KINDS.indexOf(y.kind) || x.id - y.id), concealed: false, from: c.discarder };
+  p.melds.push(meld);
+  log(s, { type: 'called', player: p.id, call: type, tiles: meld.tiles.map((t) => ({ ...t })), from: c.discarder });
+  s.calls = null;
+  s.turn = p.id;
+  s.step = 'discard';
+  s.drawn = null;
+  if (type === 'kong') {
+    const replacement = drawTile(s, p, true);
+    if (!replacement) return drawGame(s);
+    s.drawn = replacement;
+  }
+}
+
+/** Den slängda brickan flyttas från slänghögen till den som anropade. */
+function takeDiscard(s: State, c: NonNullable<State['calls']>): Tile {
+  const from = playerById(s, c.discarder);
+  const tile = from.discards.pop();
+  if (!tile || tile.id !== c.tile.id) throw new MahjongError('Den slängda brickan saknas.');
+  return tile;
+}
+
+/** Dold kong (fyra på handen) eller tillägg till en synlig pung. Sedan en ersättningsbricka. */
+function declareKong(s: State, p: PlayerState, kind: TileKind): void {
+  const pung = p.melds.find((m) => m.type === 'pung' && m.tiles[0].kind === kind);
+  if (pung) {
+    pung.type = 'kong';
+    pung.tiles.push(takeFromHand(p, kind, s.drawn));
+    log(s, { type: 'kong', player: p.id, tiles: pung.tiles.map((t) => ({ ...t })), concealed: false, added: true });
+  } else {
+    const tiles = [0, 1, 2, 3].map(() => takeFromHand(p, kind));
+    p.melds.push({ type: 'kong', tiles, concealed: true, from: null });
+    log(s, { type: 'kong', player: p.id, tiles: tiles.map((t) => ({ ...t })), concealed: true, added: false });
+  }
+  const replacement = drawTile(s, p, true);
+  if (!replacement) return drawGame(s);
+  s.drawn = replacement;
+}
+
+function finishWin(_s: State, _p: PlayerState, _c: NonNullable<State['calls']> | null): void {
+  throw new MahjongError('Vinst kommer i nästa steg.');
+}
+
+/** Muren tog slut utan vinnare: oavgjort, inga poäng, given går vidare. */
+function drawGame(s: State): void {
+  s.calls = null;
+  s.drawn = null;
+  s.result = {
+    winner: null,
+    from: null,
+    selfDrawn: false,
+    faan: [],
+    value: 0,
+    payments: Object.fromEntries(s.players.map((p) => [p.id, 0])),
+    scores: Object.fromEntries(s.players.map((p) => [p.id, p.score])),
+    winningHand: null,
+  };
+  log(s, { type: 'drawGame' });
+  endHand(s);
+}
+
+/** Efter sista given är partiet slut; flest poäng vinner (lika ger ingen vinnare). */
+function endHand(s: State): void {
+  if (s.hand + 1 < totalHands(s)) {
+    s.phase = 'roundOver';
+    return;
+  }
+  const best = Math.max(...s.players.map((p) => p.score));
+  const top = s.players.filter((p) => p.score === best);
+  s.winner = top.length === 1 ? top[0].id : null;
+  s.phase = 'gameOver';
+  log(s, { type: 'gameOver', winner: s.winner });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, dealerSeat, MahjongError, roundWind, seatWind, withDefaults } from './engine';
-import { P4, tiles } from './testUtils';
+import { applyAction, createGame, currentPlayer, dealerSeat, legalActions, MahjongError, roundWind, seatWind, withDefaults } from './engine';
+import type { Action, State } from './types';
+import { meld, P4, rig, tiles } from './testUtils';
 import { chowStarts, countKinds, createTiles, decompositions, isWinningHand, KINDS, shanten, sortTiles } from './tiles';
 
 describe('Mahjong: brickor, mur och giv', () => {
@@ -83,5 +84,114 @@ describe('Mahjong: handanalys', () => {
     expect(shanten(tiles('b123 b456 c777 t99 w11'), 0)).toBe(0);
     expect(shanten(tiles('b123 b456 c77 t99 w11'), 1)).toBe(0);
     expect(shanten(tiles('b159 c159 t159 w1234'), 0)).toBeGreaterThanOrEqual(6);
+  });
+});
+
+const kinds = (ts: { kind: string }[]) => ts.map((t) => t.kind).sort();
+const act = (s: State, ...actions: Action[]) => actions.reduce((x, a) => applyAction(x, a), s);
+
+describe('Mahjong: drag, kast och anrop', () => {
+  it('den som har turen slänger; kan ingen anropa drar nästa spelare', () => {
+    const s0 = rig({ hands: { a: 'b1 b5 c9', b: 'c2', c: 't3', d: 'w4' }, drawn: 'd1', wall: 'b7 b8' });
+    expect(currentPlayer(s0)).toBe('a');
+    expect(legalActions(s0, 'b')).toEqual([]);
+    expect(legalActions(s0, 'a').map((a) => a.type)).toEqual(['discard', 'discard', 'discard', 'discard']);
+    const s = act(s0, { type: 'discard', player: 'a', kind: 'd1' });
+    expect(s.players[0].discards.map((t) => t.kind)).toEqual(['d1']);
+    expect(s.lastDiscard?.tile.kind).toBe('d1');
+    expect(s.step).toBe('discard');
+    expect(s.turn).toBe('b');
+    expect(s.drawn?.kind).toBe('b7');
+    expect(kinds(s.players[1].hand)).toEqual(['b7', 'c2']);
+  });
+
+  it('otillåtna drag kastar ett fel och ändrar inget', () => {
+    const s = rig({ hands: { a: 'b1', b: 'c2' }, drawn: 'd1' });
+    expect(() => applyAction(s, { type: 'discard', player: 'a', kind: 'c9' })).toThrow(MahjongError);
+    expect(() => applyAction(s, { type: 'discard', player: 'b', kind: 'c2' })).toThrow(MahjongError);
+  });
+
+  it('bara de som kan anropa tillfrågas; pung får göras av alla, chow bara av nästa spelare', () => {
+    const s = act(rig({ hands: { a: 'b5 c9', b: 'b3 b4 w1', c: 'b5 b5 t1', d: 'b6 b7 c1' }, drawn: 'w2' }), { type: 'discard', player: 'a', kind: 'b5' });
+    expect(s.step).toBe('calls');
+    expect(s.calls?.asked).toEqual(['b', 'c']);
+    expect(currentPlayer(s)).toBe('b');
+    expect(legalActions(s, 'b')).toEqual([
+      { type: 'chow', player: 'b', start: 'b3' },
+      { type: 'pass', player: 'b' },
+    ]);
+    expect(legalActions(s, 'c')).toEqual([
+      { type: 'pung', player: 'c' },
+      { type: 'pass', player: 'c' },
+    ]);
+    // d har b6 b7 men sitter inte närmast efter a.
+    expect(legalActions(s, 'd')).toEqual([]);
+  });
+
+  it('svaren samlas in samtidigt; pung går före chow, och den som anropar slänger utan att dra', () => {
+    let s = act(rig({ hands: { a: 'b5 c9', b: 'b3 b4 w1', c: 'b5 b5 t1', d: 'c1' }, drawn: 'w2' }), { type: 'discard', player: 'a', kind: 'b5' });
+    // c svarar före b, fast b är först i tur.
+    s = act(s, { type: 'pung', player: 'c' });
+    expect(s.step).toBe('calls');
+    expect(currentPlayer(s)).toBe('b');
+    s = act(s, { type: 'chow', player: 'b', start: 'b3' });
+    expect(s.turn).toBe('c');
+    expect(s.step).toBe('discard');
+    expect(s.drawn).toBeNull();
+    expect(s.players[2].melds).toMatchObject([{ type: 'pung', concealed: false, from: 'a' }]);
+    expect(kinds(s.players[2].melds[0].tiles)).toEqual(['b5', 'b5', 'b5']);
+    expect(kinds(s.players[2].hand)).toEqual(['t1']);
+    expect(s.players[0].discards).toEqual([]);
+    expect(s.log.at(-1)).toMatchObject({ type: 'called', player: 'c', call: 'pung', from: 'a' });
+  });
+
+  it('chow när ingen annan anropar', () => {
+    const s = act(rig({ hands: { a: 'b5 c9', b: 'b3 b4 b6 w1' }, drawn: 'w2' }), { type: 'discard', player: 'a', kind: 'b5' }, { type: 'chow', player: 'b', start: 'b4' });
+    expect(kinds(s.players[1].melds[0].tiles)).toEqual(['b4', 'b5', 'b6']);
+    expect(kinds(s.players[1].hand)).toEqual(['b3', 'w1']);
+    expect(s.turn).toBe('b');
+  });
+
+  it('alla passar: nästa efter den som slängde drar', () => {
+    const s = act(rig({ hands: { a: 'b5 c9', c: 'b5 b5 t1' }, drawn: 'w2', wall: 'c3 c4' }), { type: 'discard', player: 'a', kind: 'b5' }, { type: 'pass', player: 'c' });
+    expect(s.turn).toBe('b');
+    expect(s.drawn?.kind).toBe('c3');
+    expect(s.players[0].discards.map((t) => t.kind)).toEqual(['b5']);
+  });
+
+  it('kong på en slängd bricka ger en ersättningsbricka från murens slut', () => {
+    const s = act(rig({ hands: { a: 'd2 c9', d: 'd2 d2 d2 t1' }, drawn: 'w2', wall: 'c3 c4 c5' }), { type: 'discard', player: 'a', kind: 'd2' }, { type: 'kong', player: 'd', kind: 'd2' });
+    expect(s.players[3].melds[0]).toMatchObject({ type: 'kong', concealed: false, from: 'a' });
+    expect(s.turn).toBe('d');
+    expect(s.drawn?.kind).toBe('c5');
+    expect(s.wall.map((t) => t.kind)).toEqual(['c3', 'c4']);
+  });
+
+  it('dold kong och tillägg till en synlig pung på egen tur', () => {
+    const s0 = rig({ hands: { a: 't4 t4 t4 c1' }, drawn: 't4', wall: 'c3 c4 c5', melds: { a: [meld('pung', 'w333')] } });
+    expect(legalActions(s0, 'a').filter((x) => x.type === 'kong')).toEqual([{ type: 'kong', player: 'a', kind: 't4' }]);
+    const s = act(s0, { type: 'kong', player: 'a', kind: 't4' });
+    expect(s.players[0].melds[1]).toMatchObject({ type: 'kong', concealed: true, from: null });
+    expect(s.drawn?.kind).toBe('c5');
+    const added = act(rig({ hands: { a: 'c1' }, drawn: 'w3', melds: { a: [meld('pung', 'w333')] } }), { type: 'kong', player: 'a', kind: 'w3' });
+    expect(added.players[0].melds[0].type).toBe('kong');
+    expect(added.players[0].melds[0].tiles).toHaveLength(4);
+    expect(added.log.some((e) => e.type === 'kong' && e.added)).toBe(true);
+  });
+
+  it('muren tar slut utan vinnare: oavgjort, inga poäng, given går vidare', () => {
+    const s = act(rig({ hands: { a: 'b5 c9' }, drawn: 'w2', wall: '' }), { type: 'discard', player: 'a', kind: 'w2' });
+    expect(s.phase).toBe('roundOver');
+    expect(s.result).toMatchObject({ winner: null, value: 0, payments: { a: 0, b: 0, c: 0, d: 0 } });
+    expect(s.log.at(-1)).toEqual({ type: 'drawGame' });
+    const next = applyAction(s, { type: 'nextRound' });
+    expect(next.hand).toBe(1);
+    expect(next.turn).toBe('b');
+    expect(seatWind(next, 'b')).toBe(1);
+  });
+
+  it('ingen kong när muren är tom', () => {
+    const s = rig({ hands: { a: 't4 t4 t4' }, drawn: 't4', wall: '' });
+    expect(legalActions(s, 'a').some((x) => x.type === 'kong')).toBe(false);
   });
 });
