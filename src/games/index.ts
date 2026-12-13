@@ -1,5 +1,6 @@
 import { chicago } from './chicago';
 import { hjarter } from './hjarter';
+import { mahjong } from './mahjong';
 import { enkortskille, esskille } from './kille';
 import { plump } from './plump';
 import type { AnyGameDef, GameId } from './types';
@@ -12,7 +13,7 @@ export type { AnyGameDef, GameDef, GameId, BaseView, BaseAction, Phase } from '.
  * partier med dem läses in och går att spela klart. Vad som syns och får skapas avgör
  * `pickableGames` och `canCreateGame`.
  */
-export const GAMES: AnyGameDef[] = [enkortskille, esskille, vandatta, chicago, hjarter, plump];
+export const GAMES: AnyGameDef[] = [enkortskille, esskille, vandatta, chicago, hjarter, plump, mahjong];
 
 /** Spelen med ett kort var och Enkortskilles motor och bord. */
 export function isOneCardGame(id: GameId): id is 'enkortskille' | 'esskille' {

@@ -29,6 +29,8 @@ export function GameTable({ game, view, ...rest }: Props) {
       <Table view={view as PlayerView} {...rest} onAct={rest.onAct as ((a: 'keep' | 'swap') => void) | undefined} />
     ) : game === 'vandatta' ? (
       <VandattaTable view={view as never} {...rest} onAct={act} />
+    ) : game === 'mahjong' ? (
+      <p class="dampad">Mahjong</p>
     ) : game === 'chicago' ? (
       <ChicagoTable view={view as never} {...rest} onAct={act} />
     ) : (

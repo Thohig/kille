@@ -17,6 +17,7 @@ export const games: Record<string, string> = {
   // Fel från spelmotorerna (körs även på servern; översätts hos klienten med translateMessage)
   'Kille spelas av {min}–{max} spelare.': 'Kille is played by {min}–{max} players.',
   'Hjärter spelas av fyra spelare.': 'Hearts is played by four players.',
+  'Mahjong spelas av fyra spelare.': 'Mahjong is played by four players.',
   'Plump spelas av 3–7 spelare.': 'Plump is played by 3–7 players.',
   'Spelar-id måste vara unika.': 'Player IDs must be unique.',
   'Spelar-id får inte vara "{id}".': 'Player ID cannot be "{id}".',

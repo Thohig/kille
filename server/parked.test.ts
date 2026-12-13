@@ -26,7 +26,8 @@ function config(extra: Record<string, unknown> = {}) {
 
 describe('parkerade spel', () => {
   it('Hjärter och Vändåtta är parkerade; resten syns', () => {
-    expect(GAMES.filter((g) => g.parked).map((g) => g.id).sort()).toEqual(['hjarter', 'vandatta']);
+    // Mahjong är parkerat tills bordet i UI:t är klart.
+    expect(GAMES.filter((g) => g.parked).map((g) => g.id).sort()).toEqual(['hjarter', 'mahjong', 'vandatta']);
     expect(isParked('hjarter')).toBe(true);
     expect(isParked('plump')).toBe(false);
     expect(isParked('finns-inte')).toBe(false);

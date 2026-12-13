@@ -141,6 +141,9 @@ export type Action =
 
 export type HostAction = { type: 'nextRound' };
 
+/** Ett drag utan spelare (det värden fyller i), per sorts drag. */
+export type Choice = Action extends infer A ? (A extends Action ? Omit<A, 'player'> : never) : never;
+
 export interface PlayerSummary {
   id: PlayerId;
   name: string;
@@ -178,7 +181,7 @@ export interface View extends BaseView {
   lastDiscard: { player: PlayerId; tile: Tile } | null;
   /** Anropsfasen: brickan och om du får svara. Vem mer som kan anropa syns inte. */
   calls: { discarder: PlayerId; tile: Tile; youAreAsked: boolean; youAnswered: boolean } | null;
-  legalActions: Omit<Action, 'player'>[];
+  legalActions: Choice[];
   result: HandResult | null;
   rules: Rules;
   log: GameEvent[];
