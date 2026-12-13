@@ -1,8 +1,9 @@
 # Kille
 
-Kortspel i webbläsaren: svenska **Enkortskille** med killeleken, och **Vändåtta**, **Chicago**,
-**Hjärter** och **Plump** med vanlig kortlek. Patienserna
-**Harpan**, **Spindelharpan** och **Pyramiden** är parkerade. Startsidan har ett enda läge,
+Kortspel i webbläsaren: svenska **Enkortskille** med killeleken, **Esskille**, **Chicago** och
+**Plump** med vanlig kortlek, och **Mahjong** med klassiska brickor. **Hjärter** och **Vändåtta**
+är parkerade, liksom patienserna **Harpan**, **Spindelharpan** och **Pyramiden**: koden finns
+kvar men spelen syns bara under `npm run dev`. Startsidan har ett enda läge,
 **Snabbspel**: ett bord på servern med andra, och ett parti mot botar när servern inte svarar. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
 dessutom köras i en liten bordstjänst på en egen server.
 Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
@@ -14,10 +15,12 @@ Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
 | Spel | Spelare | I korthet |
 |---|---|---|
 | Enkortskille | 2–10 | Ett dolt kort var. Behåll eller byt med grannen; lägst kort förlorar ett liv. |
-| Vändåtta | 2–6 | Lägg samma färg eller valör; åttan byter färg. Först utan kort vinner given. |
+| Esskille | 2–10 | Enkortskille med vanlig kortlek: ess är lägst, och kungen vägrar byte. |
 | Chicago | 2–8 | Tre byten med pokerpoäng, sedan fem stick där sista sticket ger 5. Först till 52. |
-| Hjärter | 4 | Undvik hjärter (1 poäng) och spader dam (13); lägst poäng vinner. |
 | Plump | 3–7 | Bjud på hur många stick du tar; precis rätt ger 10 + budet, annars plump. |
+| Mahjong | 4 | Dra och släng brickor; bilda fyra kombinationer och ett par. Ett östvarv med fyra givar. |
+| Hjärter (parkerad) | 4 | Undvik hjärter (1 poäng) och spader dam (13); lägst poäng vinner. |
+| Vändåtta (parkerad) | 2–6 | Lägg samma färg eller valör; åttan byter färg. Först utan kort vinner given. |
 | Harpan (parkerad) | 1 | Patiens: bygg fyra grundhögar från ess till kung. |
 | Spindelharpan (parkerad) | 1 | Patiens med två lekar: bygg åtta följder kung–ess i samma färg. |
 | Pyramiden (parkerad) | 1 | Patiens: ta bort kort parvis som blir 13. |
@@ -71,6 +74,9 @@ Med bord på servern, i två terminaler:
 KILLE_ORIGINS=http://localhost:5173 npm run bord
 VITE_BORD_URL=ws://localhost:8787/kille npm run dev
 ```
+
+`npm run bord` sätter `KILLE_PARKERADE=tillat`, så att den lokala servern också tillåter de
+parkerade spelen, som `npm run dev` gör. Den utlagda tjänsten vägrar dem.
 
 Varje push till `main` testas, byggs och publiceras till GitHub Pages med
 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). Mer om utveckling, deploy och

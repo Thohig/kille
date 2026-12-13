@@ -82,9 +82,9 @@ id:n krockar. Baksidornas mönster (`grv-back-medeltid`, `grv-back-1700`) ligger
   Ugle i båda lekarna, Dragon i 1700-talet, Gnavs 0-kort (en tom kartusch) och baksidorna.
 - Typsnitt: IM Fell English SC för värde och namn. Färger: sepia `#2B1D14` på `#F4EBD8`.
 
-## Vanlig kortlek (Hjärter)
+## Vanlig kortlek
 
-Hjärter använder 52 kort med färg och valör (`kind` som `hj-12` för hjärter dam). Alla lekar ritar
+Esskille, Chicago och Plump (och de parkerade Hjärter och Vändåtta) använder 52 kort med färg och valör (`kind` som `hj-12` för hjärter dam). Alla lekar ritar
 dem på samma sätt med [`themes/french.ts`](../src/themes/french.ts):
 
 - **Mitten:** färgsymbolen ovanför valören.
@@ -95,6 +95,21 @@ dem på samma sätt med [`themes/french.ts`](../src/themes/french.ts):
   har minst 4.5:1 i kontrast mot kortet. I gravyrlekarna är svarta färger skrafferade och röda
   handkolorerade.
 
+## Mahjongbrickor
+
+Mahjong har egna brickor i [`themes/tiles.ts`](../src/themes/tiles.ts), ritade av
+[`ui/Tile.tsx`](../src/ui/Tile.tsx). De ser likadana ut i båda lekarna, i samma gravyrstil:
+
+- **Färger** (`TILE_COLORS`): sepia `#2B1D14` på papper `#F4EBD8`, rostrött `#8E3B26` för 萬,
+  mitten av cirkel 1 och röd drake (中), olivgrönt `#4F5A2E` för bambu och grön drake (發).
+  Skraffering med `grv-h1` och `grv-h3`.
+- **Motiv:** cirklar och bambustavar efter antal, tecknen som kinesisk siffra över 萬, vindarna
+  東南西北. Bambu 1 är en fågel och vit drake en dubbel ram. Blommor (kronblad) och årstider (sol)
+  har olika antal blad och strålar.
+- **Hörnet:** siffran, Ö/S/V/N för vindarna och R/G/V för drakarna (engelska E/S/W/N och R/G/W).
+- **Tjocklek:** en skrafferad kant nertill. **Baksidan** lånar baksidesmönstret från vald lek.
+- Okända sorter ritas som baksida.
+
 ## Kvalitetskrav
 
 [`themes.test.ts`](../src/themes/themes.test.ts) kontrollerar att:
@@ -103,6 +118,7 @@ dem på samma sätt med [`themes/french.ts`](../src/themes/french.ts):
 - alla 42 kort i båda lekarna och den vanliga kortleken ritas utan fel (snapshot),
 - värde och namn har minst 4.5:1 i kontrast mot kortet i varje lek,
 - bara Medeltiden och Svenskt 1700-tal går att välja, med Medeltiden som standard,
+- alla Mahjongbrickor ritas, olika, och hörn och accenter har minst 4.5:1 mot papperet,
 - regelmotor, botar och nätverk aldrig importerar något från `themes/`.
 
 ## Lägga till en ny lek

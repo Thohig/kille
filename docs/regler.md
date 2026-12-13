@@ -32,12 +32,35 @@ partiets inställningar, visas i regelpanelen under spelet (knappen **?**).
 | Byta med utslagen spelare | Nej, utslagna hoppas över |
 | Alla kvarvarande skulle åka ut | Rundan räknas inte |
 
+## Esskille (vanlig kortlek)
+
+Samma spel som Enkortskille, men med en vanlig kortlek med 52 kort. Engelskt namn: Chase the Ace.
+Standardvärdena är **inte bekräftade av ägaren än**. Regler i
+[`src/engine/rules.ts`](../src/engine/rules.ts) (`ESS_RULES`).
+
+**Rang:** ess är lägst och kung högst; färgen spelar ingen roll.
+
+> Kung, dam, knekt, 10, 9 … 2, ess
+
+1. Varje spelare får ett dolt kort. Alla börjar med 3 liv.
+2. Med början till vänster om given får var och en **behålla** eller **byta** med grannen till
+   vänster.
+3. **Kung vid bytesförsök:** kungen visas och bytet vägras (som Kille i killeleken).
+4. Given spelar sist och får byta med översta kortet i leken.
+5. Alla med lägsta kortet förlorar ett liv. Den som når 0 liv åker ut, och den som är kvar sist
+   vinner.
+
+Husreglerna är desamma som i Enkortskille: utslagna hoppas över, och rundan räknas inte om alla
+kvarvarande skulle åka ut. 2–10 spelare, snabbspelsstorlek 5.
+
 ## Fler spel
 
 Värden, botarna, rummen, timern och AI-övertagandet fungerar likadant för alla spel.
 Standardvärdena nedan är bekräftade och kan ändras under Husregler före partiet.
 
-## Vändåtta (vanlig kortlek)
+## Vändåtta (vanlig kortlek) (parkerad)
+
+Parkerad: syns bara under `npm run dev`. Pågående och sparade partier går att spela klart.
 
 2–6 spelare. Regler i [`src/games/vandatta/`](../src/games/vandatta/):
 
@@ -84,7 +107,10 @@ Standardvärdena nedan är bekräftade och kan ändras under Husregler före par
 | Chicago får ropas | Ja |
 | Inga byten från 46 poäng | Ja |
 
-## Hjärter (vanlig kortlek)
+## Hjärter (vanlig kortlek) (parkerad)
+
+Parkerad till förmån för Plump: syns bara under `npm run dev`. Pågående och sparade partier går att
+spela klart.
 
 4 spelare, 13 kort var ur en vanlig kortlek med 52 kort. Före varje giv ger alla tre kort,
 samtidigt: till vänster, till höger, till den mitt emot, och var fjärde giv inget byte. Klöver 2
@@ -117,6 +143,61 @@ Stickspel för 3–7 spelare där man bjuder på hur många stick man tar. Regle
   Finns inget kort kvar spelas given utan trumf.
 - **Poäng:** precis sitt bud ger 10 + budet (noll stick på budet 0 ger 5). Annars plump, 0 poäng.
 - **Slut:** efter sista given vinner den med flest poäng. Lika ger ingen vinnare.
+
+## Mahjong (brickor)
+
+Förenklad Hongkong-stil för exakt 4 spelare. Standardvärdena är **inte bekräftade av ägaren
+än**. Regler i [`src/games/mahjong/`](../src/games/mahjong/).
+
+**Brickorna:** 136 st. Tre färger, bambu, cirklar och tecken (萬), 1–9 med fyra av varje, vindarna
+öst, syd, väst och nord med fyra av varje, och drakarna röd (中), grön (發) och vit med fyra av
+varje. Hörnet visar siffran, Ö/S/V/N för vindarna och R/G/V för drakarna.
+
+**Så går en giv till**
+
+1. Muren blandas med seedad slump. Alla får 13 brickor. Given är öst och börjar med att dra.
+2. På din tur drar du en bricka och slänger en.
+3. **Kombinationer:** chow (tre i följd i samma färg), pung (tre lika) och kong (fyra lika). Efter
+   en kong drar man en ersättningsbricka från murens slut.
+4. **Vinsthand:** fyra kombinationer och ett par.
+5. **Anrop på en slängd bricka:** vinst och pung/kong får alla göra, chow bara nästa spelare.
+   Vinst går före pung/kong, som går före chow. Vid flera vinstanrop vinner den som sitter
+   närmast efter den som slängde. Efter en pung eller chow slänger man direkt; efter en kong drar
+   man först en ersättningsbricka.
+6. **Anropsfasen:** bara de som kan anropa tillfrågas, samtidigt, och har 5 sekunder på sig.
+   Svarar man inte räknas det som pass. Kan ingen anropa går spelet vidare direkt.
+7. **På egen tur** får man göra en dold kong (fyra lika på handen) eller lägga till en fjärde
+   bricka till en synlig pung.
+8. **Ingen vinnare:** tar muren slut blir det oavgjort, inga poäng delas ut och given går vidare.
+
+**Poäng.** Handens värde är 1 plus summan av faan:
+
+| Faan | Villkor |
+|---|---|
+| +1 | Själv-dragen vinst |
+| +1 | Dold hand (inga anrop före vinsten) |
+| +1 | Per drakpung eller drakkong |
+| +1 | Pung eller kong i egen vind |
+| +1 | Pung eller kong i varvets vind (öst) |
+| +3 | Bara pungar och kongar |
+| +3 | Blandad färg (en färg plus vindar och drakar) |
+| +6 | Ren färg (bara en färg) |
+| +1 | Egen blomma eller årstid (bara med husregeln blommor) |
+
+Handen räknas på den uppdelning som ger flest faan. Vid vinst på en slängd bricka betalar den som
+slängde 2 × värdet. Vid själv-dragen vinst betalar var och en av de tre andra värdet.
+
+**Partiet:** ett östvarv med fyra givar. Given flyttar efter varje giv, också när given vinner.
+Den med flest poäng vinner; lika ger ingen vinnare.
+
+| Husregel | Standard |
+|---|---|
+| Blommor och årstider (144 brickor) | Av |
+| Minsta antal faan för vinst | 0 (0–8) |
+| Antal varv | 1 (1–4) |
+
+**Förenklingar:** ingen död mur (ersättningsbrickor tas från murens slut), ingen rån av kong,
+inga specialhänder (sju par, tretton föräldralösa), och given flyttar alltid.
 
 ## Harpan (patiens)
 

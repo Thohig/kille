@@ -86,7 +86,7 @@ just nu. Vid ett bord finns dessutom:
   **Byt med <namn>** (fylld ockra). Given får **Byt med leken**.
 - Diskreta animationer för kortvändning och byte. `prefers-reduced-motion` stänger av dem.
 
-**Hjärter och Plump** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
+**Plump och Hjärter (parkerad)** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
 
 - Motspelarna med poäng, antal kort och stick.
 - Sticket i mitten (eller förra sticket, nedtonat, tills nästa kort spelas).
@@ -97,12 +97,29 @@ just nu. Vid ett bord finns dessutom:
 - Plump: buden och poängen vid varje namn. Budgivningen visar knappar 0 till antalet stick, där
   budet som skulle få det att gå jämnt ut är avstängt. Raden under sticket visar summan av buden och trumf.
 
-**Vändåtta** ([`VandattaTable.tsx`](../src/ui/VandattaTable.tsx))
+**Vändåtta (parkerad)** ([`VandattaTable.tsx`](../src/ui/VandattaTable.tsx))
 
 - Motspelarna med straffpoäng och antal kort; märket "Sista kortet" när någon har ett kort kvar.
 - Leken (tryck för att dra) och kasthögen med färgen som gäller.
 - Handen: kort som passar är upplysta. Väljer man en åtta visas fyra färgknappar. Knapparna
   **Dra ett kort** och **Passa** visas när de går att använda.
+
+**Mahjong** ([`MahjongTable.tsx`](../src/ui/MahjongTable.tsx))
+
+- Bordet ses från din plats: motspelaren mitt emot överst med liggande baksidor, de andra till
+  vänster och höger med baksidor från sidan. Namn, vind, poäng och märket Giv vid varje plats, och
+  synliga kombinationer under de dolda brickorna.
+- I mitten muren som en ring av staplar runt en ruta med varv, giv och antal brickor kvar. Varje
+  slänghög ligger mellan muren och spelaren, och den senast slängda brickan har en ockra ram.
+- Din hand nederst med stora brickor och den nyss dragna för sig längst till höger. Tryck en gång
+  för att välja och en gång till (eller på **Släng …**) för att slänga. **Mahjong!** och
+  **Kong: …** visas när de går.
+- Anropsfasen: brickan, nedräkningen från 5 sekunder och knapparna **Pung**, **Kong**, **Chow**,
+  **Mahjong!** och **Passa**. Anrop som inte går är nedtonade. Kan du bilda flera chow får du
+  välja vilken.
+- Efter given: vinnarens hand, faan, värdet och betalningarna.
+- **Mobil:** handen ligger på en rad som skrollas i sidled när den inte får plats; brickornas
+  storlek följer skärmbredden.
 
 **Chicago** ([`ChicagoTable.tsx`](../src/ui/ChicagoTable.tsx))
 
@@ -137,7 +154,7 @@ just nu. Vid ett bord finns dessutom:
 
 - **Killeleken:** högst först, med en beskrivning per klätt kort och vad det gör
   i spelet. Texten om vad kortet gör hämtas från reglerna. Sifferkorten visas i en grupp.
-- **Vanlig kortlek** (Vändåtta, Chicago, Hjärter och Plump): spader dam och klöver 2 för sig, sedan en rad per färg (13 kort)
+- **Vanlig kortlek** (Esskille, Chicago, Plump och de parkerade Vändåtta och Hjärter): spader dam och klöver 2 för sig, sedan en rad per färg (13 kort)
   med vad färgen betyder i Hjärter.
 
 **Från 1024 px bredd** använder sidan hela fönstrets bredd: enstaka kort i ett rutnät med flera
