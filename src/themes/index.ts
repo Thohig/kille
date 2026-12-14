@@ -2,6 +2,7 @@ import { isFrenchKind, isKnownKind, kindName as engineKindName, type CardKind } 
 import { frenchArt, frenchCorner } from './french';
 import { deco } from './deco';
 import { gravyr1700, gravyrMedeltid } from './gravyr';
+import { klassisk } from './klassisk';
 import { kurbits } from './kurbits';
 import { minimal } from './minimal';
 import { natt } from './natt';
@@ -10,7 +11,7 @@ import { isNumberKind, type Theme, type ThemeId } from './types';
 
 export type { Theme, ThemeId } from './types';
 
-export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco, gravyrMedeltid, gravyr1700];
+export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco, gravyrMedeltid, gravyr1700, klassisk];
 
 export { installGravyrDefs } from './gravyr/defs';
 

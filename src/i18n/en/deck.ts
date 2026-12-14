@@ -131,4 +131,6 @@ export const deck: Record<string, string> = {
   'Gravyr i sepia: hovnarr, kung, riddare och drake.': 'Sepia engraving: court jester, king, knight and dragon.',
   'Svenskt 1700-tal': 'Swedish 18th century',
   'Gravyr i sepia: harlekin, husar, postryttare och punsch.': 'Sepia engraving: harlequin, hussar, post rider and punch.',
+  Klassisk: 'Classic',
+  'Dubbelhövdade figurer i rött, blått och gult, i den gamla svenska stilen.': 'Double-headed figures in red, blue and yellow, in the old Swedish style.',
 };

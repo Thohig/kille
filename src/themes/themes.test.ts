@@ -47,8 +47,8 @@ describe('kortlekar', () => {
     }
   });
 
-  it('bara Medeltiden och Svenskt 1700-tal går att välja; standard är Medeltiden', () => {
-    expect(AVAILABLE_THEMES.map((t) => t.id)).toEqual(['gravyr-medeltid', 'gravyr-1700']);
+  it('Medeltiden, Svenskt 1700-tal och Klassisk går att välja; standard är Medeltiden', () => {
+    expect(AVAILABLE_THEMES.map((t) => t.id)).toEqual(['gravyr-medeltid', 'gravyr-1700', 'klassisk']);
     expect(DEFAULT_THEME).toBe('gravyr-medeltid');
     expect(getTheme('finns-inte').id).toBe('gravyr-medeltid');
     // Parkerade lekar finns kvar och kan fortfarande ritas.

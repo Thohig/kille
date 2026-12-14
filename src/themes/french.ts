@@ -22,6 +22,7 @@ export const SUIT_COLORS: Record<ThemeId, SuitColors> = {
   deco: { red: '#a3261d', black: '#1f3d33', cornerRed: '#f2a48f' },
   'gravyr-medeltid': { red: '#8e2a1e', black: '#2B1D14', cornerRed: '#8e2a1e' },
   'gravyr-1700': { red: '#8e2a1e', black: '#2B1D14', cornerRed: '#8e2a1e' },
+  klassisk: { red: '#B8262E', black: '#1A1A1A', cornerRed: '#B8262E' },
 };
 
 /** Färgsymbolerna i en ruta på 64×64. */
