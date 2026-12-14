@@ -1,5 +1,6 @@
 import type { Personality } from '../../bots/bot';
 import type { Card, Suit } from '../../engine/cards';
+import type { PlayerId } from '../../engine/types';
 import { cardPoints, isQueenOfSpades, suit, trickWinner } from './engine';
 import type { PassAction, PlayAction, View } from './types';
 
@@ -35,12 +36,84 @@ function queenOut(view: View): boolean {
   return ![...view.played, ...view.trick.map((p) => p.card), ...view.hand].some(isQueenOfSpades);
 }
 
+/**
+ * Motspelaren som ensam har tagit alla poäng hittills (minst 4) och kan ta hem
+ * alla 26, annars null. Då lönar det sig att själv ta en poäng för att stoppa det.
+ */
+export function moonThreat(view: View): PlayerId | null {
+  const taken = view.players.filter((p) => p.roundPoints > 0);
+  if (taken.length !== 1) return null;
+  const [p] = taken;
+  if (p.id === view.you || p.roundPoints < 4 || p.roundPoints >= 26) return null;
+  return p.id;
+}
+
+/** Färger som någon motspelare har visat sig sakna. */
+function opponentVoids(view: View): Set<Suit> {
+  const out = new Set<Suit>();
+  for (const [id, suits] of Object.entries(view.voids ?? {})) if (id !== view.you) suits.forEach((s) => out.add(s));
+  return out;
+}
+
+/** Högsta hjärter som varken har spelats eller finns i handen (0 om inget). */
+function highestHeartOut(view: View): number {
+  const seen = new Set(
+    [...view.played, ...view.trick.map((p) => p.card), ...view.hand].filter((c) => suit(c) === 'hj').map((c) => c.rank),
+  );
+  for (let r = 14; r >= 2; r--) if (!seen.has(r)) return r;
+  return 0;
+}
+
+/** Spel när en motspelare håller på att ta hem alla poäng: se till att någon annan får en poäng. */
+function defendMoon(view: View, legal: Card[], shooter: PlayerId): Card | null {
+  const trick = view.trick;
+  const voids = new Set(view.voids?.[shooter] ?? []);
+
+  if (trick.length === 0) {
+    const hearts = legal.filter((c) => suit(c) === 'hj');
+    const top = hearts.length ? high(hearts) : null;
+    // Ett hjärter som ingen kan slå: vi tar själva en poäng.
+    if (top && top.rank > highestHeartOut(view)) return top;
+    // En färg skytten saknar: skytten kan inte ta sticket och kastar kanske poäng på någon annan.
+    const shooterVoid = legal.filter((c) => voids.has(suit(c)) && !isQueenOfSpades(c));
+    if (shooterVoid.length) return high(shooterVoid);
+    // Ett hjärter som skytten kan slå ger bara skytten fler poäng: spela som vanligt.
+    return null;
+  }
+
+  const led = suit(trick[0].card);
+  const following = legal.every((c) => suit(c) === led);
+  const winner = trickWinner(trick);
+  const shooterPlayed = trick.some((p) => p.player === shooter);
+  const pointsNow = trick.reduce((n, p) => n + cardPoints(p.card), 0);
+
+  if (following) {
+    // Skytten vinner eller har inte spelat: försök ta sticket själv om det kan ge poäng.
+    if (winner === shooter || !shooterPlayed) {
+      if (pointsNow > 0 || led === 'hj' || !shooterPlayed) return high(legal);
+    }
+    return null;
+  }
+
+  // Renons: kasta poäng bara på ett stick som skytten inte kan vinna.
+  if (shooterPlayed && winner !== shooter) return null; // vanliga kastet: damen eller hjärter
+  const safe = legal.filter((c) => cardPoints(c) === 0);
+  if (safe.length) return high(safe);
+  return low(legal);
+}
+
 function choosePlay(view: View, personality: Personality, random: () => number): Choice {
   const ids = new Set(view.legalActions.filter((a) => a.type === 'play').map((a) => (a as { card: number }).card));
   const legal = view.hand.filter((c) => ids.has(c.id));
   const pick = (c: Card): Choice => ({ type: 'play', card: c.id });
   if (legal.length === 1) return pick(legal[0]);
   if (personality === 'slumpartad' && random() < 0.3) return pick(legal[Math.floor(random() * legal.length)]);
+
+  const shooter = moonThreat(view);
+  if (shooter) {
+    const card = defendMoon(view, legal, shooter);
+    if (card) return pick(card);
+  }
 
   const trick = view.trick;
   const qOut = queenOut(view);
@@ -53,7 +126,11 @@ function choosePlay(view: View, personality: Personality, random: () => number):
     const lowSpade = pool.filter((c) => suit(c) === 'sp' && c.rank < 12);
     if (personality !== 'slumpartad' && qOut && lowSpade.length) return pick(low(lowSpade));
     const nonHeart = pool.filter((c) => suit(c) !== 'hj');
-    return pick(low(nonHeart.length ? nonHeart : pool));
+    const base = nonHeart.length ? nonHeart : pool;
+    // Undvik färger som en motspelare saknar: där kan damen eller hjärter kastas på en.
+    const voids = opponentVoids(view);
+    const calm = base.filter((c) => !voids.has(suit(c)));
+    return pick(low(calm.length ? calm : base));
   }
 
   const led = suit(trick[0].card);

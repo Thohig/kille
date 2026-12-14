@@ -216,6 +216,15 @@ function applyPlay(s: State, player: PlayerId, cardId: number): State {
     throw new HjarterError('Du måste bekänna färg om du kan.');
   }
   const [card] = hand.splice(idx, 1);
+  if (round.trick.length > 0) {
+    const led = suit(round.trick[0].card);
+    if (suit(card) !== led) {
+      // Sparade partier från före renonserna saknar fältet.
+      const voids = (round.voids ??= {});
+      const mine = (voids[player] ??= []);
+      if (!mine.includes(led)) mine.push(led);
+    }
+  }
   round.trick.push({ player, card });
   round.played.push({ ...card });
   log(s, { type: 'played', player, card: { ...card } });
@@ -301,6 +310,7 @@ export function viewFor(s: State, player: PlayerId): View {
     heartsBroken: round.heartsBroken,
     ledSuit: round.trick.length ? suit(round.trick[0].card) : null,
     played: structuredClone(round.played),
+    voids: structuredClone(round.voids ?? {}),
     legalActions: passing
       ? [{ type: 'pass', cards: [] }]
       : playableCards(s, player).map((c) => ({ type: 'play' as const, card: c.id })),
@@ -353,6 +363,7 @@ function startRound(s: State, dealer: PlayerId, number: number): void {
     heartsBroken: false,
     lastTrick: null,
     played: [],
+    voids: {},
     result: null,
   };
   s.phase = 'playing';

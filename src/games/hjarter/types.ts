@@ -61,6 +61,8 @@ export interface RoundState {
   heartsBroken: boolean;
   lastTrick: CompletedTrick | null;
   played: Card[];
+  /** Färger varje spelare visat sig sakna (inte bekänt). Allmänt känt. */
+  voids?: Record<PlayerId, Suit[]>;
   result: RoundResult | null;
 }
 
@@ -134,6 +136,8 @@ export interface View extends BaseView {
   /** Färgen som spelats ut i sticket som pågår. */
   ledSuit: Suit | null;
   played: Card[];
+  /** Färger varje spelare visat sig sakna den här given (alla ser när någon inte bekänner). */
+  voids: Record<PlayerId, Suit[]>;
   /**
    * Under 'pass' innehåller den { type: 'pass', cards: [] } som tecken på att du
    * ska välja tre kort; vilka tre som helst ur handen är tillåtna.

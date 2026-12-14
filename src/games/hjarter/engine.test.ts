@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseHjarter } from './bot';
+import { chooseHjarter, moonThreat } from './bot';
 import {
   applyAction,
   cardPoints,
@@ -12,7 +12,7 @@ import {
   viewFor,
 } from './engine';
 import type { Card } from '../../engine/cards';
-import type { State } from './types';
+import type { State, TrickPlay, View } from './types';
 
 const PLAYERS = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase() }));
 const card = (kind: string, id = 0): Card => ({ id, rank: Number(kind.slice(3)), kind: kind as Card['kind'] });
@@ -226,5 +226,82 @@ describe('Hjärter', () => {
         expect(s.phase).toBe('gameOver');
       }
     }
+  });
+});
+
+describe('Hjärter-botens månförsvar och renonser', () => {
+  let nextId = 100;
+  const c = (kind: string): Card => ({ ...card(kind), id: nextId++ });
+  /** En vy för 'a' med bara det boten läser. */
+  function view(opts: { hand: Card[]; trick?: TrickPlay[]; points?: Record<string, number>; played?: Card[]; voids?: View['voids']; playable?: Card[] }): View {
+    const playable = opts.playable ?? opts.hand;
+    return {
+      you: 'a',
+      stage: 'play',
+      hand: opts.hand,
+      trick: opts.trick ?? [],
+      played: opts.played ?? [],
+      voids: opts.voids ?? {},
+      players: PLAYERS.map((p) => ({ id: p.id, roundPoints: opts.points?.[p.id] ?? 0 })),
+      legalActions: playable.map((x) => ({ type: 'play' as const, card: x.id })),
+    } as unknown as View;
+  }
+  const play = (v: View) => {
+    const choice = chooseHjarter(v, 'berakande', () => 0.9) as { card: number };
+    return v.hand.find((x) => x.id === choice.card)!.kind;
+  };
+
+  it('renonser syns i vyn när någon inte bekänner', () => {
+    const s = playUntil(createGame(PLAYERS, {}, 3), (x) => Object.keys(x.round.voids ?? {}).length > 0);
+    const [who, suits] = Object.entries(s.round.voids!)[0];
+    expect(suits.length).toBeGreaterThan(0);
+    expect(viewFor(s, 'a').voids[who]).toEqual(suits);
+  });
+
+  it('hotet räknas bara när en ensam motspelare har minst 4 poäng', () => {
+    expect(moonThreat(view({ hand: [], points: { b: 9 } }))).toBe('b');
+    expect(moonThreat(view({ hand: [], points: { b: 3 } }))).toBeNull();
+    expect(moonThreat(view({ hand: [], points: { b: 9, c: 1 } }))).toBeNull();
+    expect(moonThreat(view({ hand: [], points: { a: 9 } }))).toBeNull();
+  });
+
+  it('spelar ut ett hjärter som ingen kan slå när någon är på väg att ta hem allt', () => {
+    const higher = ['hj-14', 'hj-13'].map(c);
+    const hand = [c('kl-3'), c('hj-12'), c('ru-4')];
+    expect(play(view({ hand, points: { b: 10 }, played: higher }))).toBe('hj-12');
+    // Utan hot spelas lägsta kortet som vanligt.
+    expect(play(view({ hand, played: higher }))).toBe('kl-3');
+  });
+
+  it('kastar inte poäng på ett stick som skytten vinner, men gärna på någon annans', () => {
+    const hand = [c('hj-9'), c('kl-8')];
+    const playable = hand;
+    const shooterWins = [{ player: 'b', card: c('ru-13') }, { player: 'c', card: c('ru-4') }];
+    expect(play(view({ hand, playable, trick: shooterWins, points: { b: 12 } }))).toBe('kl-8');
+    const otherWins = [{ player: 'b', card: c('ru-4') }, { player: 'c', card: c('ru-13') }];
+    expect(play(view({ hand, playable, trick: otherWins, points: { b: 12 } }))).toBe('hj-9');
+  });
+
+  it('tar ett hjärterstick själv när skytten annars får det', () => {
+    const hand = [c('hj-3'), c('hj-11')];
+    const trick = [{ player: 'b', card: c('hj-10') }];
+    expect(play(view({ hand, trick, points: { b: 9 } }))).toBe('hj-11');
+    // Utan hot duckar boten under tian.
+    expect(play(view({ hand, trick }))).toBe('hj-3');
+  });
+
+  it('spelar helst ut i en färg som ingen motspelare saknar', () => {
+    const hand = [c('kl-3'), c('ru-5')];
+    expect(play(view({ hand, voids: { c: ['kl'] } }))).toBe('ru-5');
+    expect(play(view({ hand }))).toBe('kl-3');
+  });
+
+  it('botar med månförsvar låter sällan någon ta hem allt', () => {
+    let moons = 0;
+    for (let seed = 0; seed < 40; seed++) {
+      const s = playUntil(createGame(PLAYERS, {}, seed), (x) => x.phase !== 'playing');
+      if (s.round.result?.moonShooter) moons++;
+    }
+    expect(moons).toBeLessThanOrEqual(2);
   });
 });
