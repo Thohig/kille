@@ -1,4 +1,5 @@
 import { frenchShort, RED_SUITS, suitOf, SUIT_SYMBOL, valueOf, type FrenchKind, type Suit } from '../engine/cards';
+import { frenchPips } from './pappersklipp';
 import type { ThemeId } from './types';
 
 // Den vanliga kortleken (Hjärter) i varje tema: färgsymbol och valör i mitten,
@@ -60,6 +61,9 @@ export function frenchArt(themeId: ThemeId, kind: FrenchKind): string {
     : `fill="${fill}"${stroke}`;
   const label = frenchShort(kind);
   const court = valueOf(kind) >= 11;
+  // Julleken: sifferkorten 2–10 får lika många färgtecken som valören, som i killeleken.
+  // Tecknen krymps i sin ruta, annars går de ihop (stjärnorna är glesa, färgtecknen fyllda).
+  if (themeId === 'pappersklipp' && !court) return frenchPips(valueOf(kind), `<g transform="translate(10 10) scale(0.69)" ${shape}>${SUIT_PATHS[suit]}</g>`);
   const svg =
     `<svg class="kort-svg kort-farg" viewBox="0 0 64 64" aria-hidden="true">` +
     `<g transform="translate(14 0) scale(0.56)" ${shape}>${SUIT_PATHS[suit]}</g>` +

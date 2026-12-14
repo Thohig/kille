@@ -101,6 +101,9 @@ dem på samma sätt med [`themes/french.ts`](../src/themes/french.ts):
 - **Färger per lek** (`SUIT_COLORS`): röda och svarta färger i mitten, och en röd för hörnet som
   har minst 4.5:1 i kontrast mot kortet. I gravyrlekarna är svarta färger skrafferade och röda
   handkolorerade.
+- **Undantag, Pappersklipp:** sifferkorten 2–10 visar lika många färgsymboler som valören,
+  utlagda som halmstjärnorna i killeleken (`frenchPips` i `pappersklipp.ts`). Ess och klädda
+  kort ritas som i de andra lekarna.
 
 ## Kvalitetskrav
 

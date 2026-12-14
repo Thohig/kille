@@ -163,7 +163,8 @@ const STAR =
   `<g stroke="${RED}" stroke-width="4" stroke-linecap="round"><path d="M10 32 H54 M32 10 V54 M16 16 L48 48 M16 48 L48 16"/></g>` +
   `<circle cx="32" cy="32" r="6" ${r}/>`;
 
-function pips(n: number): string {
+/** n symboler i ett mönster mitt på kortet (rutan 120×120); symbolen ritas i en ruta på 64×64. */
+function pips(n: number, symbol: string = STAR): string {
   const cols = n <= 3 ? 1 : n <= 8 ? 2 : 3;
   const rows = Math.ceil(n / cols);
   const size = rows <= 2 ? 46 : rows === 3 ? 34 : rows === 4 ? 27 : 21;
@@ -176,7 +177,7 @@ function pips(n: number): string {
     const col = i % cols;
     const cx = 60 + (col - (inRow - 1) / 2) * gapX;
     const cy = 60 + (row - (rows - 1) / 2) * gapY;
-    out.push(`<svg x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" viewBox="0 0 64 64">${STAR}</svg>`);
+    out.push(`<svg x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" viewBox="0 0 64 64">${symbol}</svg>`);
   }
   return out.join('');
 }
@@ -188,6 +189,11 @@ const ZERO = `<g transform="translate(60 60)" stroke="${RED}" stroke-width="3" s
 
 function frame(inner: string): string {
   return `<svg class="kort-pappersklipp" viewBox="0 0 120 120" aria-hidden="true">${inner}</svg>`;
+}
+
+/** Sifferkort ur vanliga leken: lika många färgtecken som valören, utlagda som stjärnorna i killeleken. */
+export function frenchPips(n: number, symbol: string): string {
+  return frame(pips(n, symbol));
 }
 
 export const pappersklipp: Theme = {
