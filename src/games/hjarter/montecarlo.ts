@@ -13,8 +13,11 @@ export type Policy = (view: View) => number;
 /** Hur många utspelningar ett drag får kosta, totalt över alla kort. */
 const BUDGET = 240;
 const MIN_SAMPLES = 12;
-/** Längsta tänketid per drag; därefter räcker de utspelningar som hunnits (minst fyra givar). */
-const MAX_MS = 80;
+/**
+ * Längsta tänketid per drag; därefter räcker de utspelningar som hunnits (minst fyra givar).
+ * Testerna stänger av gränsen, så att resultatet inte beror på hur upptagen datorn är.
+ */
+export const LIMITS = { maxMs: 80 };
 
 interface Sim {
   order: PlayerId[];
@@ -177,7 +180,7 @@ export function chooseMonteCarlo(view: View, policy: Policy, random: () => numbe
   let done = 0;
   const start = Date.now();
   for (let i = 0; i < samples; i++) {
-    if (done >= 4 && Date.now() - start > MAX_MS) break;
+    if (done >= 4 && Date.now() - start > LIMITS.maxMs) break;
     let others: Map<PlayerId, Card[]> | null = null;
     for (let tries = 0; tries < 20 && !others; tries++) others = deal(view, random);
     if (!others) continue;

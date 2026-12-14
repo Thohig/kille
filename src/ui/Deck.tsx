@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Card } from './Card';
+import { getTheme } from '../themes';
+import { activeTheme } from './themeStore';
 import { deckEntries, essDeckEntries, ESS_INTRO, FRENCH_INTRO, frenchDeckEntries } from './deckText';
 import { go, showThemePicker } from './router';
 
@@ -15,6 +17,7 @@ const INTRO: Record<Tab, () => string> = {
 
 export function Deck() {
   const [deck, setDeck] = useState<Tab>('kille');
+  const theme = getTheme(activeTheme.value);
   const entries = deck === 'hjarter' ? frenchDeckEntries() : deck === 'ess' ? essDeckEntries() : deckEntries('kille');
   return (
     <div class="sida sida-bred">
@@ -55,6 +58,9 @@ export function Deck() {
                 <span class="etikett etikett-bot etikett-plats">{e.place}</span>
               </div>
               <p>{e.about}</p>
+              {deck === 'kille' && e.kinds.length === 1 && theme.pictures?.[e.kinds[0]] && (
+                <p class="dampad liten">{t('Bilden i {deck}: {picture}.', { deck: theme.name, picture: theme.pictures[e.kinds[0]]!.toLowerCase() })}</p>
+              )}
               <ul>
                 {e.effects.map((text) => {
                   const i = text.indexOf(': ');

@@ -18,9 +18,9 @@ const ABOUT: Partial<Record<CardKind, string>> = {
   // Killeleken
   kille: t('Harlekinen. Lekens högsta kort, och spelet har fått sitt namn efter det.'),
   gok: t('Göken. Lekens näst högsta kort.'),
-  husar: t('En ryttare i uniform. Tredje högst.'),
+  husar: t('Husaren. Tredje högst.'),
   gris: t('Grisen. Fjärde högst.'),
-  kavall: t('Kavallen, en riddarhjälm. Femte högst.'),
+  kavall: t('Kavallen. Femte högst.'),
   vardshus: t('Värdshuset. Det lägsta av de höga klädda korten, strax över 12.'),
   krans: t('Kransen. Det högsta av de tre låga klädda korten, under 1. Hörnet visar 0.'),
   potta: t('Pottan. Näst lägst i leken. Hörnet visar 0.'),

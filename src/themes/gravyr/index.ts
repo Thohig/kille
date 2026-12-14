@@ -57,7 +57,7 @@ function back(patternId: string): string {
 <text x="50" y="84" text-anchor="middle" fill="${SEPIA}" font-family="'IM Fell English', Georgia, serif" font-size="26">❦</text></svg>`;
 }
 
-function makeTheme(opts: { id: ThemeId; name: string; description: string; art: Art; backPattern: string }): Theme {
+function makeTheme(opts: { id: ThemeId; name: string; description: string; art: Art; backPattern: string; pictures: Theme['pictures'] }): Theme {
   const { art } = opts;
   return {
     id: opts.id,
@@ -85,6 +85,7 @@ function makeTheme(opts: { id: ThemeId; name: string; description: string; art: 
       return frame((HIGH.has(kind) ? art.bgHoga : art.bgLaga) + fig);
     },
     renderBack: () => back(opts.backPattern),
+    pictures: opts.pictures,
   };
 }
 
@@ -94,6 +95,17 @@ export const gravyrMedeltid = makeTheme({
   description: t('Gravyr i sepia: hovnarr, kung, riddare och drake.'),
   art: { ...ART_MEDELTID, ...EXTRA_MEDELTID },
   backPattern: 'grv-back-medeltid',
+  pictures: {
+    kille: t('Hovnarren'),
+    gok: t('Kungen'),
+    husar: t('Riddaren'),
+    gris: t('Draken'),
+    kavall: t('Budbäraren till häst'),
+    vardshus: t('Tavernan'),
+    krans: t('Majkransen'),
+    potta: t('Mjödstopet'),
+    blare: t('Tunnhjälmen'),
+  },
 });
 
 export const gravyr1700 = makeTheme({
@@ -102,4 +114,15 @@ export const gravyr1700 = makeTheme({
   description: t('Gravyr i sepia: harlekin, husar, postryttare och punsch.'),
   art: { ...ART_1700, ...EXTRA_1700 },
   backPattern: 'grv-back-1700',
+  pictures: {
+    kille: t('Harlekinen'),
+    gok: t('Göken i rokokoram'),
+    husar: t('Husaren'),
+    gris: t('Grisen på fatet'),
+    kavall: t('Postryttaren'),
+    vardshus: t('Gästgivargården'),
+    krans: t('Lagerkransen'),
+    potta: t('Punschbålen'),
+    blare: t('Maskeradmasken'),
+  },
 });

@@ -44,7 +44,9 @@ function show(card: HTMLElement): void {
   }
   const theme = getTheme(card.dataset.theme as ThemeId);
   const s = ZOOM_WIDTH / 120;
-  layer.innerHTML = `<div class="kort kort-zoom" data-theme="${theme.id}" data-kind="${kind}" style="--s:${s}" title="${kindName(kind)}">${cardFaceHtml(theme, kind)}</div>`;
+  // Rangstapeln ("17 av 21") följer med; den har kortkomponenten själv byggt.
+  const rank = card.querySelector('.kort-rang')?.outerHTML ?? '';
+  layer.innerHTML = `<div class="kort kort-zoom" data-theme="${theme.id}" data-kind="${kind}" style="--s:${s}" title="${kindName(kind)}">${cardFaceHtml(theme, kind)}${rank}</div>`;
   const w = ZOOM_WIDTH;
   const h = 180 * s;
   // Helst till höger om kortet, annars till vänster, annars ovanför.

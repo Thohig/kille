@@ -119,7 +119,8 @@ just nu. Vid ett bord finns dessutom:
 [`Deck.tsx`](../src/ui/Deck.tsx) och [`deckText.ts`](../src/ui/deckText.ts) förklarar korten i de
 spel som går att välja:
 
-- **Killeleken** (Enkortskille): högst först, med en beskrivning per klätt kort och vad det gör
+- **Killeleken** (Enkortskille): högst först, med en beskrivning per klätt kort, vad bilden föreställer i
+  den valda leken (`Theme.pictures`) och vad det gör
   i spelet. Texten om vad kortet gör hämtas från reglerna. Sifferkorten visas i en grupp.
 - **Vanlig kortlek** (Esskille): kung, dam och knekt i alla fyra färger, sifferkorten 10–2 i en
   grupp och sist esset, med vad valören gör enligt Esskilles standardregler.

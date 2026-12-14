@@ -17,10 +17,14 @@ export const previewTheme = signal<ThemeId | null>(null);
 export const activeTheme = computed(() => previewTheme.value ?? theme.value);
 
 const RANK_KEY = 'kille.rang';
-/** Visa hur högt korten är ("10 av 21") i Kille och Esskille. Av som standard. */
-export const showRank = signal<boolean>(load(RANK_KEY) === 'ja');
-export function setShowRank(on: boolean): void {
-  showRank.value = on;
+/** Sparat val: visa hur högt korten är ("10 av 21") i Kille och Esskille. Av som standard. */
+export const rankSetting = signal<boolean>(load(RANK_KEY) === 'ja');
+/** Tillfälligt val medan "Välj kortlek" är öppen. */
+export const previewRank = signal<boolean | null>(null);
+export const showRank = computed(() => previewRank.value ?? rankSetting.value);
+export function saveShowRank(on: boolean): void {
+  rankSetting.value = on;
+  previewRank.value = null;
   save(RANK_KEY, on ? 'ja' : 'nej');
 }
 

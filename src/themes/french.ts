@@ -11,6 +11,11 @@ interface SuitColors {
   black: string;
   /** Röd text i hörnet (mot kortets bakgrund, minst 4.5:1). */
   cornerRed: string;
+  /**
+   * Svart text i hörnet och i namnet, när lekens textfärg inte duger (Pappersklipp har röd
+   * text, så spader och klöver skulle se röda ut). Saknas den används lekens textfärg.
+   */
+  cornerBlack?: string;
 }
 
 export const SUIT_COLORS: Record<ThemeId, SuitColors> = {
@@ -23,7 +28,7 @@ export const SUIT_COLORS: Record<ThemeId, SuitColors> = {
   'gravyr-medeltid': { red: '#8e2a1e', black: '#2B1D14', cornerRed: '#8e2a1e' },
   'gravyr-1700': { red: '#8e2a1e', black: '#2B1D14', cornerRed: '#8e2a1e' },
   klassisk: { red: '#B8262E', black: '#1A1A1A', cornerRed: '#B8262E' },
-  pappersklipp: { red: '#A61B1B', black: '#2E2A28', cornerRed: '#A61B1B' },
+  pappersklipp: { red: '#A61B1B', black: '#2E2A28', cornerRed: '#A61B1B', cornerBlack: '#2E2A28' },
 };
 
 /** Färgsymbolerna i en ruta på 64×64. */
@@ -63,8 +68,14 @@ export function frenchArt(themeId: ThemeId, kind: FrenchKind): string {
   return themeId === 'deco' ? `<div class="kort-fonster">${svg}</div>` : svg;
 }
 
+/** Textfärgen för kortets färg: röd för hjärter och ruter, annars lekens egen svarta om den har en. */
+export function frenchTextColor(themeId: ThemeId, kind: FrenchKind): string | undefined {
+  const c = SUIT_COLORS[themeId];
+  return isRed(kind) ? c.cornerRed : c.cornerBlack;
+}
+
 /** Hörnet: valör och färgsymbol, i färgens kulör. */
 export function frenchCorner(themeId: ThemeId, kind: FrenchKind): string {
-  const color = isRed(kind) ? SUIT_COLORS[themeId].cornerRed : 'var(--card-text)';
+  const color = frenchTextColor(themeId, kind) ?? 'var(--card-text)';
   return `<span class="kort-value kort-value-farg" style="color:${color}">${frenchShort(kind)}<span class="kort-symbol">${SUIT_SYMBOL[suitOf(kind)]}</span></span>`;
 }

@@ -207,6 +207,17 @@ export const pappersklipp: Theme = {
     fontValue: "'Fraunces', Georgia, serif",
   },
   fonts: ['Fraunces:opsz,wght@9..144,700'],
+  pictures: {
+    kille: t('Tomten'),
+    gok: t('Domherren'),
+    husar: t('Pepparkaksgubben'),
+    gris: t('Julgrisen'),
+    kavall: t('Julbocken'),
+    vardshus: t('Stugan i snön'),
+    krans: t('Adventskransen'),
+    potta: t('Glöggkastrullen'),
+    blare: t('Lussekatten'),
+  },
   renderFace(kind) {
     if (isNumberKind(kind)) {
       const n = Number(kind);

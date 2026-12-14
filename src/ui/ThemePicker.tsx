@@ -2,26 +2,30 @@ import { useEffect } from 'preact/hooks';
 import { t } from '../i18n';
 import { AVAILABLE_THEMES, getTheme } from '../themes';
 import { Card } from './Card';
-import { activeTheme, loadAllFonts, previewTheme, saveTheme, setShowRank, showRank, theme } from './themeStore';
+import { activeTheme, loadAllFonts, previewRank, previewTheme, rankSetting, saveShowRank, saveTheme, showRank, theme } from './themeStore';
 
 /** "Välj kortlek". Valet förhandsvisas direkt; tillbaka utan att spara återställer. */
 export function ThemePicker({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     loadAllFonts();
     previewTheme.value = theme.value;
+    previewRank.value = rankSetting.value;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancel();
     addEventListener('keydown', onKey);
     return () => {
       removeEventListener('keydown', onKey);
       previewTheme.value = null;
+      previewRank.value = null;
     };
   }, []);
 
   const cancel = () => {
     previewTheme.value = null;
+    previewRank.value = null;
     onClose();
   };
   const confirm = () => {
+    saveShowRank(showRank.value);
     saveTheme(activeTheme.value);
     onClose();
   };
@@ -59,7 +63,7 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
         </div>
 
         <label class="kryss">
-          <input type="checkbox" checked={showRank.value} onChange={(e) => setShowRank((e.target as HTMLInputElement).checked)} />
+          <input type="checkbox" checked={showRank.value} onChange={(e) => (previewRank.value = (e.target as HTMLInputElement).checked)} />
           <span>{t('Visa hur högt korten är, som "21 av 21", i Kille och Esskille')}</span>
         </label>
 

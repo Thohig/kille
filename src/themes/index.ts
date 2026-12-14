@@ -1,5 +1,5 @@
-import { isFrenchKind, isKnownKind, kindName as engineKindName, type CardKind } from '../engine/cards';
-import { frenchArt, frenchCorner } from './french';
+import { isFrenchKind, isKnownKind, kindName as engineKindName, type CardKind, type FrenchKind } from '../engine/cards';
+import { frenchArt, frenchCorner, SUIT_COLORS, frenchTextColor } from './french';
 import { deco } from './deco';
 import { gravyr1700, gravyrMedeltid } from './gravyr';
 import { klassisk } from './klassisk';
@@ -77,6 +77,12 @@ export function kindName(kind: CardKind): string {
   return engineKindName(kind);
 }
 
+/** Namnet på ett kort ur vanliga leken; i lekar med egen svart (Pappersklipp) i färgens kulör. */
+function nameSpan(theme: Theme, kind: FrenchKind): string {
+  const color = SUIT_COLORS[theme.id].cornerBlack ? frenchTextColor(theme.id, kind) : undefined;
+  return `<span class="kort-name kort-name-fransk"${color ? ` style="color:${color}"` : ''}>${kindName(kind)}</span>`;
+}
+
 /** Hela kortets framsida som HTML. Används av kortkomponenten och testerna. */
 export function cardFaceHtml(theme: Theme, kind: CardKind): string {
   // Sorten byggs in i HTML:en. En okänd sort (t.ex. från en värd som ändrat sin klient) visas som baksida.
@@ -85,7 +91,7 @@ export function cardFaceHtml(theme: Theme, kind: CardKind): string {
     return (
       frenchCorner(theme.id, kind) +
       `<div class="kort-art">${frenchArt(theme.id, kind)}</div>` +
-      `<span class="kort-name kort-name-fransk">${kindName(kind)}</span>`
+      nameSpan(theme, kind)
     );
   }
   const figure = !isNumberKind(kind);

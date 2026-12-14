@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chooseHjarter, moonThreat } from './bot';
+import { LIMITS } from './montecarlo';
 import {
   applyAction,
   cardPoints,
@@ -310,6 +311,7 @@ describe('Hjärter-botens månförsvar och renonser', () => {
 
 describe('Hjärter-botens Monte Carlo (beräknande)', () => {
   it('tar färre poäng än de vanliga botarna', () => {
+    LIMITS.maxMs = Infinity; // samma utspelningar varje gång
     // a är beräknande, b–d försiktiga. Över 400 givar: ungefär 3,8 mot 7,5 poäng per giv.
     let r = 7;
     const random = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
@@ -323,6 +325,7 @@ describe('Hjärter-botens Monte Carlo (beräknande)', () => {
       }
       for (const id of Object.keys(taken)) taken[id] += s.round.result!.added[id];
     }
+    LIMITS.maxMs = 80;
     const others = (taken.b + taken.c + taken.d) / 3;
     expect(taken.a).toBeLessThan(others);
   }, 60_000);

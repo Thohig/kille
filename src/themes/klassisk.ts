@@ -261,6 +261,17 @@ export const klassisk: Theme = {
     fontValue: "'Old Standard TT', Georgia, serif",
   },
   fonts: ['Old+Standard+TT:wght@400;700'],
+  pictures: {
+    kille: t('Narren'),
+    gok: t('Kungen med göken på handen'),
+    husar: t('Husaren'),
+    gris: t('Grisen'),
+    kavall: t('Kavaljeren'),
+    vardshus: t('Värdshusvärden'),
+    krans: t('Kransen'),
+    potta: t('Pottan'),
+    blare: t('Maskeradmasken'),
+  },
   renderFace(kind) {
     if (isNumberKind(kind)) {
       const n = Number(kind);

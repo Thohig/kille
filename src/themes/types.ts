@@ -29,6 +29,8 @@ export interface Theme {
   /** Mitten av kortet: figur eller siffra. Returnerar HTML/SVG som sträng. */
   renderFace(card: CardKind): string;
   renderBack(): string;
+  /** Vad bilden på killelekens klädda kort föreställer i just den här leken (sidan Kortleken). */
+  pictures?: Partial<Record<CardKind, string>>;
 }
 
 export const NUMBER_KINDS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'] as const;
