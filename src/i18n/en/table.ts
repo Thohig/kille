@@ -147,4 +147,18 @@ export const table: Record<string, string> = {
 
   // Kort (Card.tsx)
   'Dolt kort': 'Hidden card',
+  '{n} av {of}': '{n} of {of}',
+
+  // Tips första gången (FirstTips.tsx)
+  Tips: 'Tips',
+  'Tips:': 'Tip:',
+  'Den som har lägst kort när korten visas förlorar ett liv. Behåll ett högt kort och byt bort ett lågt.':
+    'Whoever has the lowest card when the cards are shown loses a life. Keep a high card and swap away a low one.',
+  'Kille är högst och Blare lägst. Siffrorna ligger i mitten, med 12 högst.': 'Kille is highest and Blare lowest. The numbers are in the middle, with 12 highest.',
+  'Gjøk är högst och Narr lägst. Siffrorna ligger i mitten, med 12 högst.': 'Gjøk is highest and Narr lowest. The numbers are in the middle, with 12 highest.',
+  'Ess är lägst och kung högst. Färgen spelar ingen roll.': 'Ace is lowest and king highest. The suit does not matter.',
+  Under: 'Under',
+  'kan du låta korten visa hur högt de är.': 'you can make the cards show how high they are.',
+  Uppfattat: 'Got it',
+  'Visa hur högt korten är, som "21 av 21", i Kille och Esskille': 'Show how high the cards are, like "21 of 21", in Kille and Esskille',
 };

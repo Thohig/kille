@@ -19,6 +19,16 @@ function hide(): void {
   if (layer) layer.hidden = true;
 }
 
+/** Överkanten på synliga knapprader i nederkanten av skärmen. */
+function buttonBarTops(): number[] {
+  const tops: number[] = [];
+  for (const el of document.querySelectorAll<HTMLElement>('.drag')) {
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.top < innerHeight && r.bottom > innerHeight / 2) tops.push(r.top);
+  }
+  return tops;
+}
+
 function show(card: HTMLElement): void {
   const kind = card.dataset.kind;
   // Sorten byggs in i HTML:en nedan, så bara kända sorter.
@@ -47,7 +57,9 @@ function show(card: HTMLElement): void {
     if (y < 8) y = rect.bottom + GAP;
   }
   x = Math.max(8, Math.min(x, innerWidth - w - 8));
-  y = Math.max(8, Math.min(y, innerHeight - h - 8));
+  // Aldrig över knapparna i nederkanten (Spela, Byt, Ge tre kort …).
+  const bottom = Math.min(innerHeight, ...buttonBarTops()) - 8;
+  y = Math.max(8, Math.min(y, bottom - h));
   layer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   layer.hidden = false;
 }

@@ -33,7 +33,7 @@ const BUSTS: Record<'kille' | 'gok' | 'husar' | 'kavall' | 'vardshus', string> =
     head(31),
     smile(31),
     `<path d="M44 42 l4 -3.5 l4 3.5 l4 -3.5 l4 3.5 l4 -3.5 l4 3.5 l4 -3.5 l4 3.5 l-3 4 h-26 z" fill="${PAPER}" ${thin}/>`,
-    `<path d="M32 60 L39 46 H81 L88 60 Z" fill="${R}" ${ol}/>`,
+    `<path d="M16 60 Q16 48 34 46 H86 Q104 48 104 60 Z" fill="${R}" ${ol}/>`,
     `<path d="M60 46 V60 M49 48 L45 60 M71 48 L75 60" stroke="${Y}" stroke-width="2.2"/>`,
   ].join(''),
   // Kungen med göken på handen.
@@ -42,7 +42,7 @@ const BUSTS: Record<'kille' | 'gok' | 'husar' | 'kavall' | 'vardshus', string> =
     `<circle cx="60" cy="5" r="2" fill="${R}" ${thin}/>`,
     head(29),
     `<path d="M51.5 32 Q60 47 68.5 32 Q64 35 60 35 Q56 35 51.5 32 Z" fill="${INK}"/>`,
-    `<path d="M32 60 L39 42 H81 L88 60 Z" fill="${B}" ${ol}/>`,
+    `<path d="M16 60 Q16 44 34 42 H86 Q104 44 104 60 Z" fill="${B}" ${ol}/>`,
     `<path d="M50 42 L60 56 L70 42 Z" fill="${R}" ${thin}/>`,
     `<path d="M39 52 H47 M73 52 H81" stroke="${Y}" stroke-width="2.2"/>`,
     `<circle cx="90" cy="50" r="4" fill="${H}" ${thin}/>`,
@@ -58,7 +58,7 @@ const BUSTS: Record<'kille' | 'gok' | 'husar' | 'kavall' | 'vardshus', string> =
     `<path d="M65 6 Q70 1 74 2 Q70 5 67 9 Z" fill="${R}" ${thin}/>`,
     head(30),
     `<path d="M52 35 Q56 32 60 35 Q64 32 68 35 Q64 38 60 36 Q56 38 52 35 Z" fill="${INK}"/>`,
-    `<path d="M32 60 L38 42 H82 L88 60 Z" fill="${R}" ${ol}/>`,
+    `<path d="M16 60 Q16 44 34 42 H86 Q104 44 104 60 Z" fill="${R}" ${ol}/>`,
     `<path d="M48 46 H72 M46 51 H74 M44 56 H76" stroke="${Y}" stroke-width="1.8"/>`,
     `<path d="M82 42 Q95 48 91 60 H85 Z" fill="${B}" ${ol}/>`,
     `<path d="M33 58 L24 34" stroke="${INK}" stroke-width="2"/><path d="M29 46 h-7" stroke="${Y}" stroke-width="2"/>`,
@@ -72,7 +72,7 @@ const BUSTS: Record<'kille' | 'gok' | 'husar' | 'kavall' | 'vardshus', string> =
     head(30),
     smile(30),
     `<path d="M46 41 H74 L70 47 H50 Z" fill="${PAPER}" ${thin}/>`,
-    `<path d="M32 60 L39 45 H81 L88 60 Z" fill="${Y}" ${ol}/>`,
+    `<path d="M16 60 Q16 47 34 45 H86 Q104 47 104 60 Z" fill="${Y}" ${ol}/>`,
     `<path d="M44 47 L76 60" stroke="${B}" stroke-width="5"/>`,
   ].join(''),
   // Värdshusvärden: toppluva, förkläde och sejdel.
@@ -83,7 +83,7 @@ const BUSTS: Record<'kille' | 'gok' | 'husar' | 'kavall' | 'vardshus', string> =
     head(31),
     smile(31),
     `<circle cx="54" cy="34" r="2" fill="${R}" opacity="0.6"/><circle cx="66" cy="34" r="2" fill="${R}" opacity="0.6"/>`,
-    `<path d="M32 60 L39 43 H81 L88 60 Z" fill="${B}" ${ol}/>`,
+    `<path d="M16 60 Q16 45 34 43 H86 Q104 45 104 60 Z" fill="${B}" ${ol}/>`,
     `<path d="M50 43 H70 L73 60 H47 Z" fill="${PAPER}" ${thin}/>`,
     `<rect x="84" y="38" width="11" height="15" rx="1.5" fill="${Y}" ${ol}/>`,
     `<path d="M95 41 Q101 45 95 50" fill="none" stroke="${INK}" stroke-width="1.6"/>`,
@@ -149,12 +149,20 @@ const OBJECTS: Record<'gris' | 'krans' | 'potta' | 'blare' | 'katt' | 'ugle' | '
     `<path d="M46 76 q4 4 8 0 M56 80 q4 4 8 0 M66 76 q4 4 8 0" fill="none" stroke="${B}" stroke-width="2"/>`,
     `<path d="M48 98 v6 M72 98 v6" stroke="${INK}" stroke-width="2.4"/>`,
   ].join(''),
+  // Draken: från sidan, med vinge, taggar och svans.
   dragon: [
-    `<path d="M24 86 Q20 54 46 44 L60 30 L64 42 Q88 40 98 54 Q90 60 76 58 Q72 70 82 80 Q62 84 50 74 Q44 88 24 86 Z" fill="${R}" ${ol}/>`,
-    `<path d="M60 30 L54 22 M64 42 L72 30" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`,
-    `<circle cx="74" cy="48" r="3" fill="${Y}" ${thin}/>`,
-    `<path d="M98 54 L106 50 M98 54 L106 58" stroke="${Y}" stroke-width="2" stroke-linecap="round"/>`,
-    `<path d="M34 64 Q42 60 48 66 M30 74 Q38 70 44 76" fill="none" stroke="${Y}" stroke-width="2"/>`,
+    `<path d="M14 96 Q6 84 18 80 Q30 78 36 88 Q42 96 52 92" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`,
+    `<path d="M14 96 Q6 84 18 80 Q30 78 36 88 Q42 96 52 92" fill="none" stroke="${R}" stroke-width="4.6" stroke-linecap="round"/>`,
+    `<path d="M8 98 L14 92 L16 102 Z" fill="${R}" ${thin}/>`,
+    `<path d="M44 92 Q40 66 62 62 Q80 60 84 48 L90 36 Q96 30 104 34 L110 40 Q112 46 104 46 L96 46 Q94 60 86 72 Q80 92 64 96 Q52 98 44 92 Z" fill="${R}" ${ol}/>`,
+    `<path d="M50 70 L42 64 L52 64 Z M60 64 L56 56 L64 60 Z M72 62 L72 54 L78 60 Z M84 50 L86 42" fill="${Y}" ${thin}/>`,
+    `<path d="M60 70 Q46 34 66 18 Q68 34 80 30 Q76 44 86 46 Q76 56 60 70 Z" fill="${B}" ${ol}/>`,
+    `<path d="M62 64 Q60 42 68 26 M66 62 Q70 46 78 38" fill="none" stroke="${INK}" stroke-width="0.9"/>`,
+    `<path d="M96 34 L94 24 L100 32 M102 34 L104 24 L106 34" fill="${Y}" ${thin}/>`,
+    `<circle cx="100" cy="39" r="2" fill="${Y}" stroke="${INK}" stroke-width="0.8"/>`,
+    `<path d="M110 44 Q116 42 118 38 M110 44 Q116 46 118 50" fill="none" stroke="${Y}" stroke-width="2" stroke-linecap="round"/>`,
+    `<path d="M56 94 L54 104 L60 104 M74 92 L74 104 L80 104" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+    `<path d="M52 80 Q64 86 76 78" fill="none" stroke="${Y}" stroke-width="2"/>`,
   ].join(''),
   hest: [
     `<path d="M40 100 L44 70 Q40 46 58 32 L62 22 L68 32 Q86 36 92 58 Q94 66 86 68 Q78 66 74 60 L70 72 L76 100 Z" fill="${B}" ${ol}/>`,
@@ -218,13 +226,16 @@ const THINGS: Partial<Record<CardKind, keyof typeof OBJECTS>> = {
   hest: 'hest',
 };
 
+/** Ärmsömmar på de breda axlarna, så att överkroppen läses som en person. */
+const SLEEVES = `<path d="M30 60 Q32 50 38 46 M90 60 Q88 50 82 46" fill="none" stroke="${INK}" stroke-width="0.9"/>`;
+
 function frame(inner: string): string {
   return `<svg class="kort-klassisk" viewBox="0 0 120 120" aria-hidden="true"><rect x="0.6" y="0.6" width="118.8" height="118.8" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>${inner}</svg>`;
 }
 
 /** Dubbelhövdad: överkroppen och samma bild vänd 180°, med en linje emellan. */
 export function doubleHeaded(bust: string): string {
-  return `<g>${bust}</g><g transform="rotate(180 60 60)">${bust}</g><path d="M0 60 H120" stroke="${INK}" stroke-width="1"/>`;
+  return `<g>${bust}${SLEEVES}</g><g transform="rotate(180 60 60)">${bust}${SLEEVES}</g><path d="M0 60 H120" stroke="${INK}" stroke-width="1"/>`;
 }
 
 function lattice(): string {

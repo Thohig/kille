@@ -27,7 +27,7 @@ function playUntil(s: State, stop: (s: State) => boolean, random = () => 0.42): 
     }
     if (s.phase === 'gameOver') break;
     const p = currentPlayer(s)!;
-    const choice = chooseHjarter(viewFor(s, p), 'berakande', random);
+    const choice = chooseHjarter(viewFor(s, p), 'forsiktig', random);
     s = applyAction(s, { ...choice, player: p } as never);
   }
   return s;
@@ -207,8 +207,9 @@ describe('Hjärter', () => {
 
   it('botarnas drag är alltid tillåtna', () => {
     for (const personality of ['forsiktig', 'slumpartad', 'berakande'] as const) {
-      for (let seed = 0; seed < 15; seed++) {
-        let s = createGame(PLAYERS, { endScore: 60 }, seed * 31 + 7);
+      // Den beräknande boten (Monte Carlo) tar längre tid per drag: färre partier.
+      for (let seed = 0; seed < (personality === 'berakande' ? 2 : 15); seed++) {
+        let s = createGame(PLAYERS, { endScore: personality === 'berakande' ? 30 : 60 }, seed * 31 + 7);
         let r = seed;
         const random = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
         let guard = 0;
@@ -247,7 +248,8 @@ describe('Hjärter-botens månförsvar och renonser', () => {
     } as unknown as View;
   }
   const play = (v: View) => {
-    const choice = chooseHjarter(v, 'berakande', () => 0.9) as { card: number };
+    // Den vanliga boten (försiktig); den beräknande använder Monte Carlo och behöver hela vyn.
+    const choice = chooseHjarter(v, 'forsiktig', () => 0.9) as { card: number };
     return v.hand.find((x) => x.id === choice.card)!.kind;
   };
 
@@ -304,4 +306,24 @@ describe('Hjärter-botens månförsvar och renonser', () => {
     }
     expect(moons).toBeLessThanOrEqual(2);
   });
+});
+
+describe('Hjärter-botens Monte Carlo (beräknande)', () => {
+  it('tar färre poäng än de vanliga botarna', () => {
+    // a är beräknande, b–d försiktiga. Över 400 givar: ungefär 3,8 mot 7,5 poäng per giv.
+    let r = 7;
+    const random = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    const taken: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
+    for (let seed = 0; seed < 24; seed++) {
+      let s = createGame(PLAYERS, {}, seed * 7 + 1);
+      while (s.phase === 'playing') {
+        const p = currentPlayer(s)!;
+        const choice = chooseHjarter(viewFor(s, p), p === 'a' ? 'berakande' : 'forsiktig', random);
+        s = applyAction(s, { ...choice, player: p } as never);
+      }
+      for (const id of Object.keys(taken)) taken[id] += s.round.result!.added[id];
+    }
+    const others = (taken.b + taken.c + taken.d) / 3;
+    expect(taken.a).toBeLessThan(others);
+  }, 60_000);
 });

@@ -2,6 +2,7 @@ import type { Personality } from '../../bots/bot';
 import type { Card, Suit } from '../../engine/cards';
 import type { PlayerId } from '../../engine/types';
 import { cardPoints, isQueenOfSpades, suit, trickWinner } from './engine';
+import { chooseMonteCarlo } from './montecarlo';
 import type { PassAction, PlayAction, View } from './types';
 
 type Choice = Omit<PlayAction, 'player'> | Omit<PassAction, 'player'>;
@@ -165,5 +166,10 @@ function choosePlay(view: View, personality: Personality, random: () => number):
 
 export function chooseHjarter(view: View, personality: Personality, random: () => number = Math.random): Choice {
   if (view.stage === 'pass' && view.legalActions.some((a) => a.type === 'pass')) return choosePass(view, personality, random);
+  // Den beräknande boten provar varje kort i påhittade givar (Monte Carlo); de andra spelar på känn.
+  if (personality === 'berakande' && view.legalActions.length > 1) {
+    const policy = (v: View) => (choosePlay(v, 'berakande', random) as { card: number }).card;
+    return { type: 'play', card: chooseMonteCarlo(view, policy, random) };
+  }
   return choosePlay(view, personality, random);
 }

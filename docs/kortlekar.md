@@ -10,6 +10,12 @@ Varje spelare väljer själv hur korten ser ut. Valet är rent visuellt, sparas 
 | `gravyr-medeltid` | **Medeltiden** (standard) | Gravyr i sepia: hovnarr, kung, riddare och drake. Sifferkort med silvermynt. |
 | `gravyr-1700` | **Svenskt 1700-tal** | Gravyr i sepia: harlekin, husar, postryttare och punsch. Sifferkort med punschglas. |
 | `klassisk` | **Klassisk** | I den gamla svenska spelkortsstilen: dubbelhövdade figurer i rött, blått och gult med svart kontur. Sifferkort med rosetter, blått rutmönster på baksidan. Allt nyritat i `src/themes/klassisk.ts`. |
+| `pappersklipp` | **Pappersklipp** (jul) | Julleken: röda silhuetter på vitt (tomten, domherren, pepparkaksgubben, julgrisen, julbocken, stugan, adventskransen, glöggkastrullen, lussekatten), halmstjärnor på sifferkorten. Går bara att välja i december (`SEASONAL` i `src/themes/index.ts`); ett sparat val utanför säsongen ger standardleken. |
+
+**Visa hur högt korten är:** under "Välj kortlek" finns ett tillval (`kille.rang`, av som
+standard) som visar kortets plats i leken, till exempel "17 av 21", med en stapel uppe till höger
+på korten i Enkortskille och Esskille. Det gäller alla lekar. Första gången man spelar visas
+dessutom ett tips om målet och ordningen (`kille.tips`), med en länk till tillvalet.
 
 ## Parkerade lekar
 
@@ -103,7 +109,7 @@ dem på samma sätt med [`themes/french.ts`](../src/themes/french.ts):
 - varje sort i killeleken och Gnavleken har en figur i varje lek,
 - alla 42 kort i båda lekarna och den vanliga kortleken ritas utan fel (snapshot),
 - värde och namn har minst 4.5:1 i kontrast mot kortet i varje lek,
-- bara Medeltiden, Svenskt 1700-tal och Klassisk går att välja, med Medeltiden som standard,
+- bara Medeltiden, Svenskt 1700-tal och Klassisk går att välja, och Pappersklipp i december, med Medeltiden som standard,
 - regelmotor, botar och nätverk aldrig importerar något från `themes/`.
 
 ## Lägga till en ny lek

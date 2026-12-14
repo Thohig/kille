@@ -2,7 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { t } from '../i18n';
 import { AVAILABLE_THEMES, getTheme } from '../themes';
 import { Card } from './Card';
-import { activeTheme, loadAllFonts, previewTheme, saveTheme, theme } from './themeStore';
+import { activeTheme, loadAllFonts, previewTheme, saveTheme, setShowRank, showRank, theme } from './themeStore';
 
 /** "Välj kortlek". Valet förhandsvisas direkt; tillbaka utan att spara återställer. */
 export function ThemePicker({ onClose }: { onClose: () => void }) {
@@ -58,8 +58,13 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
+        <label class="kryss">
+          <input type="checkbox" checked={showRank.value} onChange={(e) => setShowRank((e.target as HTMLInputElement).checked)} />
+          <span>{t('Visa hur högt korten är, som "21 av 21", i Kille och Esskille')}</span>
+        </label>
+
         <div class="forhandsvisning">
-          <Card kind="kille" size="lg" theme={selected.id} key={selected.id} class="vand" />
+          <Card kind="kille" size="lg" theme={selected.id} key={selected.id} class="vand" rank={{ value: 21, of: 21 }} />
           <p class="dampad liten">{t('Valet gäller bara på din skärm. De andra spelarna ser sin egen lek.')}</p>
         </div>
 

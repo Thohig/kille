@@ -169,7 +169,7 @@ sin egen vy, aldrig dolda kort.
 | Spel | Fil | Strategi i korthet |
 |---|---|---|
 | Enkortskille, Esskille | [`bots/bot.ts`](../src/bots/bot.ts) | Räknar sannolikheten att inte ha lägst kort, med och utan byte, utifrån kända kort och husreglernas reaktioner (i Esskille kungens vägran). |
-| Hjärter | [`games/hjarter/bot.ts`](../src/games/hjarter/bot.ts) | Ger bort spader dam, höga spader och hjärter; duckar; kastar spader dam och höga hjärter när den är renons. Undviker att spela ut i färger som en motspelare saknar (vyns `voids`). **Månförsvar:** när en ensam motspelare har tagit alla poäng hittills (minst 4) tar boten själv en poäng när den kan: spelar ut ett hjärter ingen kan slå, går över skytten i poängstick och kastar poäng bara på stick som skytten inte vinner. Mot en spelare som alltid lägger lägsta kortet sjönk andelen givar där den tar hem alla 26 från 5,8 % till 1,5 %. |
+| Hjärter | [`games/hjarter/bot.ts`](../src/games/hjarter/bot.ts) | Ger bort spader dam, höga spader och hjärter; duckar; kastar spader dam och höga hjärter när den är renons. Undviker att spela ut i färger som en motspelare saknar (vyns `voids`). **Månförsvar:** när en ensam motspelare har tagit alla poäng hittills (minst 4) tar boten själv en poäng när den kan: spelar ut ett hjärter ingen kan slå, går över skytten i poängstick och kastar poäng bara på stick som skytten inte vinner. Mot en spelare som alltid lägger lägsta kortet sjönk andelen givar där den tar hem alla 26 från 5,8 % till 1,5 %. **Den beräknande boten** använder dessutom Monte Carlo ([`montecarlo.ts`](../src/games/hjarter/montecarlo.ts), idé från yyjhao/html5-hearts): den slumpar fram motspelarnas händer så att de stämmer med det den vet (antal kort, renonser, korten den själv gav bort), spelar ut resten av given med de vanliga reglerna för varje kort den kan lägga och väljer det som i snitt ger lägst poäng. Högst 240 utspelningar och 80 ms per drag. Mot tre försiktiga botar fick den 3,8 poäng per giv mot deras 7,1–7,8 (400 givar). |
 
 Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
 
@@ -192,7 +192,7 @@ Alla nycklar finns i [granssnitt.md](granssnitt.md#lagring).
 | Fil | Täcker |
 |---|---|
 | `engine/game.test.ts`, `engine/gnav.test.ts` | Giv, byte, givens byte med leken, reaktioner, utslagning, partiets slut. 200 slumpade partier där `viewFor` aldrig får läcka. |
-| `games/hjarter/engine.test.ts` | Hjärters regler, poäng, renonser och läckage, att botarnas drag alltid är tillåtna och botens månförsvar. |
+| `games/hjarter/engine.test.ts` | Hjärters regler, poäng, renonser och läckage, att botarnas drag alltid är tillåtna, botens månförsvar och att Monte Carlo-boten tar färre poäng än de vanliga. |
 | `bots/bot.test.ts` | Botarnas beslut i Enkortskille. |
 | `engine/esskille.test.ts` | Esskilles rang, kungens vägran, givens byte, lika lägsta kort, utslagning, läckage och botarnas drag. |
 | `server/parked.test.ts` | Att inget spel är parkerat, och parkeringen (med Hjärter tillfälligt parkerat): spelväljaren, servern vägrar nya bord och `setGame`, sparade bord läses in och spelas klart. |

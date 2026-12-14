@@ -132,5 +132,7 @@ export const deck: Record<string, string> = {
   'Svenskt 1700-tal': 'Swedish 18th century',
   'Gravyr i sepia: harlekin, husar, postryttare och punsch.': 'Sepia engraving: harlequin, hussar, post rider and punch.',
   Klassisk: 'Classic',
+  Pappersklipp: 'Paper cut',
+  'Julleken: röda silhuetter klippta ur papper. Går bara att välja i december.': 'The Christmas deck: red silhouettes cut from paper. Only available in December.',
   'Dubbelhövdade figurer i rött, blått och gult, i den gamla svenska stilen.': 'Double-headed figures in red, blue and yellow, in the old Swedish style.',
 };

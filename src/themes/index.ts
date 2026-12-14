@@ -7,11 +7,12 @@ import { kurbits } from './kurbits';
 import { minimal } from './minimal';
 import { natt } from './natt';
 import { original } from './original';
+import { isChristmasSeason, pappersklipp } from './pappersklipp';
 import { isNumberKind, type Theme, type ThemeId } from './types';
 
 export type { Theme, ThemeId } from './types';
 
-export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco, gravyrMedeltid, gravyr1700, klassisk];
+export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco, gravyrMedeltid, gravyr1700, klassisk, pappersklipp];
 
 export { installGravyrDefs } from './gravyr/defs';
 
@@ -20,8 +21,17 @@ export { installGravyrDefs } from './gravyr/defs';
  * går inte att välja. Ta bort en lek ur listan för att ta tillbaka den.
  */
 export const PARKED_THEMES: readonly ThemeId[] = ['original', 'kurbits', 'minimal', 'natt', 'deco'];
-/** Lekarna som går att välja. */
-export const AVAILABLE_THEMES: Theme[] = THEMES.filter((t) => !PARKED_THEMES.includes(t.id));
+/** Säsongslekar: går bara att välja när funktionen säger ja. Ett sparat val utanför säsongen ger standardleken. */
+export const SEASONAL: Partial<Record<ThemeId, (d: Date) => boolean>> = {
+  pappersklipp: isChristmasSeason,
+};
+
+/** Lekarna som går att välja ett visst datum. */
+export function availableThemes(d: Date = new Date()): Theme[] {
+  return THEMES.filter((t) => !PARKED_THEMES.includes(t.id) && (SEASONAL[t.id]?.(d) ?? true));
+}
+/** Lekarna som går att välja nu (när sidan laddades). */
+export const AVAILABLE_THEMES: Theme[] = availableThemes();
 export const DEFAULT_THEME: ThemeId = 'gravyr-medeltid';
 
 export function isAvailableTheme(id: string | null | undefined): id is ThemeId {

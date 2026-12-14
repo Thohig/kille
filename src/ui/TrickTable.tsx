@@ -53,6 +53,7 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
   const canPass = view.stage === 'pass' && (view.legalActions as { type: string }[]).some((a) => a.type === 'pass');
   const [passSel, setPassSel] = useState<number[]>([]);
   useEffect(() => setPassSel([]), [view.roundNumber, view.stage]);
+  // Korten man fick vid bytet markeras i första sticket och medan det syns som sista stick.
   const received = new Set(view.trickNumber <= 2 ? view.received.map((c) => c.id) : []);
   const myTurn = view.currentPlayer === view.you && view.legalActions.length > 0;
   const playable = new Set(
@@ -182,7 +183,7 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
       {view.stage === 'pass' && view.yourPass && (
         <p class="dampad liten" style="text-align:center">{t('Du ger {cards}.', { cards: joinNames(view.yourPass.map(cardName).map((n) => n.toLowerCase())) })}</p>
       )}
-      {view.stage === 'play' && view.trickNumber === 1 && view.received.length > 0 && (
+      {view.stage === 'play' && view.trickNumber <= 2 && view.received.length > 0 && (
         <p class="dampad liten" style="text-align:center">{t('Du fick {cards} (markerade).', { cards: joinNames(view.received.map(cardName).map((n) => n.toLowerCase())) })}</p>
       )}
       {/* Knappen stannar i nederkanten (.drag), så den syns även när handen tar två rader i mobilen. */}

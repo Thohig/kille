@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
-import type { Card as CardT } from '../engine/cards';
+import { DECKS, type Card as CardT } from '../engine/cards';
+import { FirstTips } from './FirstTips';
 import type { PlayerSummary, PlayerView } from '../engine/types';
 import { arcStyle } from './arc';
 import { Card } from './Card';
@@ -58,6 +59,9 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
   const flash = involved(view);
   const events = roundEventTexts(view);
 
+  const deckSize = DECKS[view.rules.deck].length;
+  const rankOf = (c: CardT | null) => (c ? { value: c.rank + 1, of: deckSize } : undefined);
+
   const cardFor = (p: PlayerSummary): { card: CardT | null; known: boolean } => {
     if (result?.cards[p.id]) return { card: result.cards[p.id], known: false };
     const k = view.known[p.id];
@@ -109,7 +113,7 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
               <span class="chip-namn">{p.name}</span>
               <Lives lives={p.lives} max={max} />
               {p.hasCard ? (
-                <Card card={card} faceDown={!card} size="sm" class={card ? 'vand' : ''} key={card ? card.id : 'dold'} />
+                <Card card={card} rank={rankOf(card)} faceDown={!card} size="sm" class={card ? 'vand' : ''} key={card ? card.id : 'dold'} />
               ) : (
                 <div class="chip-tomt-kort" />
               )}
@@ -127,6 +131,7 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
       </section>
 
       <section class="bord-mitt">
+        {me && view.phase !== 'gameOver' && <FirstTips deck={view.rules.deck} onTheme={onTheme} />}
         <p class="status" aria-live="polite">{status}</p>
         {view.phase === 'playing' && <TurnTimer extras={extras} you={view.you} nameOf={(id) => name(id)} />}
         <AutoNoteText extras={extras} nameOf={(id) => name(id)} you={view.you} />
@@ -139,7 +144,7 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
         {me && (
           <div class="min-plats">
             {ownCard ? (
-              <Card card={ownCard} size="lg" class={view.log.at(-1)?.type === 'swapped' || view.log.at(-1)?.type === 'swappedWithDeck' ? 'byt-in' : 'vand'} key={ownCard.id} />
+              <Card card={ownCard} rank={rankOf(ownCard)} size="lg" class={view.log.at(-1)?.type === 'swapped' || view.log.at(-1)?.type === 'swappedWithDeck' ? 'byt-in' : 'vand'} key={ownCard.id} />
             ) : (
               <Card faceDown size="lg" />
             )}
