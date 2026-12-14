@@ -161,7 +161,7 @@ export function essDeckEntries(): DeckEntry[] {
   ];
 }
 
-// ── Vanliga kortleken (Hjärter, parkerat) ────────────────────────────
+// ── Vanliga kortleken (Hjärter) ──────────────────────────────────────
 
 export const FRENCH_INTRO = t(
   'Leken har 52 kort i fyra färger med 13 valörer i varje. Ess är högst, sedan kung, dam, knekt och 10 ned till 2. Hörnet visar valören (Kn, D, K och E för knekt, dam, kung och ess) och färgen.',

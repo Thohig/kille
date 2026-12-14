@@ -388,8 +388,25 @@ input[type='text']::placeholder { color: var(--dampad); }
 .regel-bakgrund { display: none; }
 
 @media (min-width: 960px) {
+  /* Spelet i mitten och reglerna vid högerkanten. Med panelen öppen får högerspalten minst
+     panelens bredd, så att spelet bara flyttas åt vänster när fönstret inte räcker till. */
+  .spel-yta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--bredd, 480px)) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 24px;
+    padding: 0 16px;
+  }
+  .spel-yta:has(> .regelpanel) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--bredd, 480px)) minmax(340px, 1fr);
+  }
+  .spel-yta > .sida { grid-column: 2; }
+  .spel-yta > .regelpanel {
+    grid-column: 3;
+    justify-self: end;
+    width: 340px;
+  }
   .regelpanel {
-    flex: 0 0 340px;
     position: sticky;
     top: 16px;
     margin-top: 16px;
@@ -650,114 +667,3 @@ input[type='text']::placeholder { color: var(--dampad); }
 .pat-tackt { cursor: default; filter: brightness(0.82); }
 .pat-vandhog { cursor: default; }
 .pat-vandhog .pat-kort { position: absolute; inset: -2px; }
-
-/* ── Plump: budknappar ─────────────────────────────────── */
-.drag-bud { flex-wrap: wrap; gap: 8px; justify-content: center; }
-.drag.drag-bud > .btn { flex: 0 0 auto; min-width: 48px; }
-
-/* ── Mahjong ─────────────────────────────────────────────────────────── */
-/* Brickorna är 60×86 i viewBox; bredden styr storleken. */
-.bricka { display: inline-block; flex: none; width: var(--bw, 34px); line-height: 0; }
-.bricka svg { width: 100%; height: auto; display: block; }
-.bricka-xs { --bw: 18px; }
-.bricka-sm { --bw: 26px; }
-.bricka-md { --bw: 36px; }
-.bricka-lg { --bw: clamp(36px, calc((100vw - 48px) / 14.5), 58px); }
-/* Från sidan: brickan vriden ett kvarts varv. */
-.bricka-sida { width: calc(var(--bw) * 86 / 60); height: var(--bw); position: relative; }
-.bricka-sida svg { position: absolute; width: var(--bw); left: calc(var(--bw) * 13 / 60); top: calc(var(--bw) * -13 / 60); transform: rotate(90deg); }
-.mj-senast { border-radius: 3px; box-shadow: 0 0 0 2px var(--ockra); }
-
-.mj-bord {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-areas: 'topp topp topp' 'vanster mitt hoger';
-  gap: 6px;
-  align-items: start;
-  width: 100%;
-}
-.mj-motspelare { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-.mj-motspelare .chip { min-width: 0; }
-.mj-topp { grid-area: topp; }
-.mj-vanster { grid-area: vanster; }
-.mj-hoger { grid-area: hoger; }
-.mj-dolda { display: flex; }
-.mj-dolda > .bricka + .bricka { margin-left: -3px; }
-.mj-dolda-sida { flex-direction: column; }
-.mj-dolda-sida > .bricka + .bricka { margin-left: 0; margin-top: -7px; }
-.mj-vanster .mj-kombinationer, .mj-hoger .mj-kombinationer { max-width: 64px; }
-.mj-kombinationer { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
-.mj-kombination { display: inline-flex; gap: 1px; }
-
-.mj-mitt {
-  grid-area: mitt;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-areas: '. t .' 'v mur h' '. d .';
-  gap: 4px;
-  justify-items: center;
-  align-items: center;
-}
-.mj-slang { display: flex; flex-wrap: wrap; gap: 1px; align-content: flex-start; }
-.mj-slang-topp { grid-area: t; max-width: calc(19px * 8); flex-direction: row-reverse; }
-.mj-slang-du { grid-area: d; max-width: calc(19px * 8); }
-.mj-slang-vanster { grid-area: v; max-width: calc(19px * 2); justify-self: end; }
-.mj-slang-hoger { grid-area: h; max-width: calc(19px * 2); justify-self: start; }
-
-.mj-mur { grid-area: mur; position: relative; width: 148px; height: 148px; }
-.mj-murdel { position: absolute; display: flex; gap: 1px; }
-.mj-murdel-0 { left: 0; right: 0; bottom: 0; justify-content: center; }
-.mj-murdel-1 { top: 0; bottom: 0; right: 0; flex-direction: column; justify-content: center; }
-.mj-murdel-2 { left: 0; right: 0; top: 0; justify-content: center; flex-direction: row-reverse; }
-.mj-murdel-3 { top: 0; bottom: 0; left: 0; flex-direction: column-reverse; justify-content: center; }
-.mj-stapel {
-  width: 7px;
-  height: 10px;
-  border: 1px solid #2b1d14;
-  border-radius: 1px;
-  background: repeating-linear-gradient(45deg, #f4ebd8 0 2px, #2b1d14 2px 2.6px);
-}
-.mj-murdel-1 .mj-stapel, .mj-murdel-3 .mj-stapel { width: 10px; height: 7px; }
-.mj-mittruta {
-  position: absolute;
-  inset: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-size: 0.75rem;
-  text-align: center;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  opacity: 0.95;
-}
-
-.mj-status { flex: none; gap: 6px; }
-.mj-du { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
-.mj-namnrad { justify-content: center; gap: 8px; min-height: auto; }
-/* Handen ryms på en rad på breda skärmar och skrollas i sidled på smala. */
-.mj-hand { display: flex; gap: 3px; overflow-x: auto; max-width: 100%; padding: 14px 6px 8px; scroll-snap-type: x proximity; }
-.mj-handbricka { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; flex: none; scroll-snap-align: center; transition: transform 0.15s ease; }
-.mj-handbricka:disabled { cursor: default; }
-.mj-handbricka.vald { transform: translateY(-10px); }
-.mj-handbricka.vald .bricka { border-radius: 4px; box-shadow: 0 0 0 3px var(--ockra); }
-.mj-dragen { margin-left: 10px; }
-.mj-anrop { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-.mj-anropsknappar { flex-wrap: wrap; }
-.mj-anropsknappar > .btn { flex: 1 1 30%; }
-.mj-anropsknappar > .btn:disabled { opacity: 0.4; }
-.mj-chowval > .btn { display: inline-flex; gap: 1px; justify-content: center; }
-.mj-vinsthand { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
-.mj-resultat ul { margin: 4px 0; padding-left: 18px; text-align: left; }
-
-@media (min-width: 768px) {
-  .bricka-xs { --bw: 22px; }
-  .bricka-sm { --bw: 30px; }
-  .mj-slang-topp, .mj-slang-du { max-width: calc(23px * 8); }
-  .mj-slang-vanster, .mj-slang-hoger { max-width: calc(23px * 3); }
-  .mj-mur { width: 190px; height: 190px; }
-  .mj-stapel { width: 9px; height: 12px; }
-  .mj-murdel-1 .mj-stapel, .mj-murdel-3 .mj-stapel { width: 12px; height: 9px; }
-  .mj-vanster .mj-kombinationer, .mj-hoger .mj-kombinationer { max-width: 100px; }
-}

@@ -5,8 +5,6 @@ import { createLocalLink } from './local';
 import type { HostCommand, HostMsg } from './protocol';
 import { sanitizeRules } from './sanitize';
 import { cardsVisibleIn } from './testHelpers';
-import { CALL_MS, type State as MahjongState } from '../games/mahjong';
-import { rig } from '../games/mahjong/testUtils';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -72,22 +70,18 @@ describe('värden', () => {
     host.dispose();
   });
 
-  for (const game of ['vandatta', 'chicago'] as const) {
-    it(`kan köra ${game} med botar`, async () => {
-      const host = new GameHost({ botDelay: 0, manualClock: true });
-      host.setGame(game);
-      host.addBot();
-      host.addBot();
-      host.addBot();
-      host.start(3);
-      for (let i = 0; i < 5000 && host.phase() !== 'gameOver'; i++) {
-        await tick();
-        if (host.phase() === 'roundOver') host.nextRound();
-      }
-      expect(host.phase()).toBe('gameOver');
-      host.dispose();
-    });
-  }
+  it('kan köra Hjärter med botar', async () => {
+    const host = new GameHost({ botDelay: 0, manualClock: true });
+    host.setGame('hjarter');
+    for (let i = 0; i < 4; i++) host.addBot();
+    host.start(3);
+    for (let i = 0; i < 5000 && host.phase() !== 'gameOver'; i++) {
+      await tick();
+      if (host.phase() === 'roundOver') host.nextRound();
+    }
+    expect(host.phase()).toBe('gameOver');
+    host.dispose();
+  });
 
   it('nya spelare får plats via hello och kan återansluta med token', async () => {
     const host = new GameHost({ botDelay: 0, manualClock: true });
@@ -121,15 +115,15 @@ describe('värden', () => {
   it('sparar och återställer partiet', () => {
     const storage = memoryStorage();
     const host = new GameHost({ storageKey: 'k', storage, botDelay: 0, manualClock: true });
-    host.setGame('vandatta');
+    host.setGame('hjarter');
     host.addHuman('Anna', true);
-    host.addBot();
+    for (let i = 0; i < 3; i++) host.addBot();
     host.setSettings({ turnSeconds: 30 });
     host.start(9);
     const restored = GameHost.restore({ storageKey: 'k', storage, botDelay: 0, manualClock: true })!;
     expect(restored.state).toEqual(host.state);
     expect(restored.seats).toEqual(host.seats);
-    expect(restored.game).toBe('vandatta');
+    expect(restored.game).toBe('hjarter');
     expect(restored.settings.turnSeconds).toBe(30);
     host.dispose();
     restored.dispose();
@@ -260,17 +254,18 @@ describe('värdkommandon', () => {
   it('värden styr lobbyn och startar partiet över protokollet', async () => {
     const { host, ca, cmd } = setup();
     const commands: HostCommand[] = [
-      { type: 'setGame', game: 'chicago' },
+      { type: 'setGame', game: 'hjarter' },
       { type: 'addBot', personality: 'forsiktig' },
-      { type: 'setRules', rules: { targetScore: 40, chicago: false } },
+      { type: 'addBot' },
+      { type: 'setRules', rules: { endScore: 50, passing: false } },
       { type: 'setSettings', settings: { turnSeconds: 30, takeover: false } },
       { type: 'start' },
     ];
     for (const c of commands) cmd(ca, c);
     await tick();
-    expect(host.game).toBe('chicago');
-    expect(host.seats.map((s) => s.kind)).toEqual(['human', 'human', 'bot']);
-    expect(host.rules).toMatchObject({ targetScore: 40, chicago: false });
+    expect(host.game).toBe('hjarter');
+    expect(host.seats.map((s) => s.kind)).toEqual(['human', 'human', 'bot', 'bot']);
+    expect(host.rules).toMatchObject({ endScore: 50, passing: false });
     expect(host.settings).toEqual({ turnSeconds: 30, takeover: false });
     expect(host.phase()).toBe('playing');
     expect(ca.inbox.some((m) => m.t === 'error')).toBe(false);
@@ -280,7 +275,7 @@ describe('värdkommandon', () => {
   it('andra spelare får inte ge värdkommandon', async () => {
     const { host, cb, cmd, lastError } = setup();
     for (const c of [
-      { type: 'setGame', game: 'vandatta' },
+      { type: 'setGame', game: 'hjarter' },
       { type: 'addBot' },
       { type: 'setSettings', settings: { turnSeconds: 15 } },
       { type: 'start' },
@@ -922,14 +917,14 @@ describe('snabbbord', () => {
     expect(host.seats.map((s) => s.kind)).toEqual(['human', 'human']);
     host.dispose();
 
-    // Plump kräver tre: två människor som vill ha noll botar får en.
+    // Hjärter kräver fyra: två människor som vill ha noll botar får två.
     const p = quick('enkortskille');
-    p.host.setGame('plump');
+    p.host.setGame('hjarter');
     const [x, y] = ['X', 'Y'].map((n) => p.host.addHuman(n, false));
     for (const s of [x, y]) connect(p.host, s.id);
     p.host.command(x.id, { type: 'vote', bots: 0 });
     p.host.command(y.id, { type: 'vote', bots: 0 });
-    expect(p.host.lobby().vote).toMatchObject({ bots: 1, minBots: 1 });
+    expect(p.host.lobby().vote).toMatchObject({ bots: 2, minBots: 2 });
     p.host.dispose();
   });
 
@@ -1136,72 +1131,5 @@ describe('utskick och namn', () => {
     expect(cleanName('\u202E\u200B')).toBe('Spelare');
     expect(cleanName({ inte: 'text' })).toBe('Spelare');
     expect(Array.from(cleanName('😀'.repeat(30)))).toHaveLength(20);
-  });
-});
-
-describe('fasens egen tidsgräns (Mahjongs anropsfas)', () => {
-  /** Fyra människor vid Mahjong, med bestämda händer. Anna slänger b5; Bo kan chow och Cia pung. */
-  function setup(turnSeconds: number) {
-    const clock = fakeClock();
-    const host = new GameHost({ botDelay: 0, manualClock: true, now: clock.now });
-    host.setGame('mahjong');
-    const seats = ['Anna', 'Bo', 'Cia', 'Dan'].map((n, i) => host.addHuman(n, i === 0));
-    const links = seats.map((s) => connect(host, s.id));
-    host.setSettings({ turnSeconds, takeover: true });
-    host.start(1);
-    const s = rig({ hands: { a: 'b5 c9', b: 'b3 b4 w1', c: 'b5 b5 t1', d: 'c1' }, drawn: 'w2', wall: 'c2 c3 c4 c5' });
-    s.players.forEach((p, i) => (p.id = seats[i].id));
-    s.turn = seats[0].id;
-    host.state = s;
-    host.act(seats[0].id, { type: 'discard', kind: 'b5' });
-    return { clock, host, seats, links };
-  }
-
-  it('alla tillfrågade har samma 5 s, även utan tid per drag, och det syns inte vem som tillfrågas', async () => {
-    const { host, links } = setup(0);
-    expect((host.state as MahjongState).step).toBe('calls');
-    expect(host.clock().turn).toEqual({ seat: null, msLeft: CALL_MS, totalMs: CALL_MS, reason: 'phase' });
-    await tick();
-    const clockMsg = [...links[3].inbox].reverse().find((m) => m.t === 'clock');
-    expect(clockMsg?.t === 'clock' && clockMsg.clock.turn?.seat).toBe(null);
-  });
-
-  it('svaren samlas in samtidigt och tidsgränsen börjar inte om', () => {
-    const { host, clock, seats } = setup(30);
-    clock.advance(3000);
-    // Cia svarar före Bo, som värden väntar på.
-    expect(host.act(seats[2].id, { type: 'pass' })).toBe(null);
-    expect(host.clock().turn).toMatchObject({ seat: null, msLeft: 2000, reason: 'phase' });
-    expect(host.act(seats[1].id, { type: 'pass' })).toBe(null);
-    expect((host.state as MahjongState).step).toBe('discard');
-    // Sedan gäller vanlig tid per drag.
-    expect(host.clock().turn).toMatchObject({ seat: seats[1].id, reason: 'timer', totalMs: 30_000 });
-  });
-
-  it('när tiden går ut passar de som inte har svarat, utan att räknas som timeouts', async () => {
-    const { host, clock, seats, links } = setup(0);
-    clock.advance(CALL_MS);
-    host.tick();
-    host.tick();
-    const s = host.state as MahjongState;
-    expect(s.step).toBe('discard');
-    expect(s.turn).toBe(seats[1].id);
-    expect(s.players[0].discards.map((t) => t.kind)).toEqual(['b5']);
-    for (const seat of host.seats) expect(seat).toMatchObject({ ai: false, timeouts: 0 });
-    await tick();
-    expect(links.some((l) => l.inbox.some((m) => m.t === 'auto'))).toBe(false);
-    expect(host.clock().turn).toBe(null);
-  });
-
-  it('ett svar före tidsgränsen gäller', () => {
-    const { host, clock, seats } = setup(0);
-    clock.advance(1000);
-    expect(host.act(seats[2].id, { type: 'pung' })).toBe(null);
-    clock.advance(CALL_MS);
-    host.tick();
-    host.tick();
-    const s = host.state as MahjongState;
-    expect(s.turn).toBe(seats[2].id);
-    expect(s.players[2].melds[0].type).toBe('pung');
   });
 });

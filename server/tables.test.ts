@@ -21,12 +21,12 @@ function setup(maxTables = 3) {
 describe('Tables', () => {
   it('skapar ett bord med värden, spelet, reglerna och inställningarna', () => {
     const { tables } = setup();
-    const { code, token } = tables.create({ name: 'Anna', game: 'chicago', rules: { targetScore: 40 }, settings: { turnSeconds: 15 } });
+    const { code, token } = tables.create({ name: 'Anna', game: 'hjarter', rules: { endScore: 50 }, settings: { turnSeconds: 15 } });
     expect(code).toMatch(/^[A-HJKMNP-Z2-9]{8}$/);
     const t = tables.get(code.toLowerCase())!;
-    expect(t.host.game).toBe('chicago');
+    expect(t.host.game).toBe('hjarter');
     expect(t.host.seats).toMatchObject([{ name: 'Anna', isHost: true, token }]);
-    expect(t.host.rules).toMatchObject({ targetScore: 40 });
+    expect(t.host.rules).toMatchObject({ endScore: 50 });
     expect(t.host.settings).toEqual({ turnSeconds: 15, takeover: true });
     tables.dispose();
   });
@@ -142,19 +142,19 @@ describe('öppna bord i Tables', () => {
 
   it('listar öppna bord i lobbyn med lediga platser, äldst först, utan namn', () => {
     const { tables, clock } = setup(10);
-    const first = seated(tables, { name: 'Anna', game: 'plump', open: true });
+    const first = seated(tables, { name: 'Anna', game: 'hjarter', open: true });
     clock.advance(1000);
     const second = seated(tables, { name: 'Bo', game: 'enkortskille', open: true, rules: { startingLives: 2 }, settings: { turnSeconds: 60 } });
     seated(tables, { name: 'Privat', game: 'enkortskille' });
     // Öppet men ingen ansluten människa.
     tables.create({ name: 'Borta', game: 'enkortskille', open: true });
     // Öppet men fullt.
-    const full = seated(tables, { name: 'Full', game: 'plump', open: true });
-    for (let i = 0; i < 6; i++) full.host.addBot();
+    const full = seated(tables, { name: 'Full', game: 'hjarter', open: true });
+    for (let i = 0; i < 3; i++) full.host.addBot();
 
     const { lobby } = tables.listing();
     expect(lobby).toEqual([
-      { code: first.code, name: first.host.tableName, game: 'plump', players: 1, max: 7, turnSeconds: 30, quick: false, customRules: false },
+      { code: first.code, name: first.host.tableName, game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false },
       { code: second.code, name: second.host.tableName, game: 'enkortskille', players: 1, max: 10, turnSeconds: 60, quick: false, customRules: true },
     ]);
     expect(JSON.stringify(tables.listing())).not.toMatch(/Anna|Bo|Privat|token/);
@@ -214,8 +214,8 @@ describe('namn i Tables', () => {
 describe('snabbspel i Tables', () => {
   it('samlar spelare vid samma bord per spel, och skapar ett nytt när det har börjat eller är fullt', () => {
     const { tables } = setup(10);
-    const a = tables.quickPlay('plump');
-    const b = tables.quickPlay('plump');
+    const a = tables.quickPlay('hjarter');
+    const b = tables.quickPlay('hjarter');
     const g = tables.quickPlay('enkortskille');
     expect(b.code).toBe(a.code);
     expect(b.token).not.toBe(a.token);
@@ -224,10 +224,10 @@ describe('snabbspel i Tables', () => {
     expect([t.quick, t.open, t.settings]).toEqual([true, true, { turnSeconds: 30, takeover: true }]);
     expect(t.seats.every((s) => s.kind === 'human' && !s.isHost)).toBe(true);
 
-    tables.quickPlay('plump');
-    tables.quickPlay('plump');
+    tables.quickPlay('hjarter');
+    tables.quickPlay('hjarter');
     // Fullt (4 i Hjärter): nästa spelare får ett nytt bord.
-    expect(tables.quickPlay('plump').code).not.toBe(a.code);
+    expect(tables.quickPlay('hjarter').code).not.toBe(a.code);
     for (const seat of t.seats) t.attach(createLocalLink().host, seat.id);
     for (const seat of t.seats.slice(0, 3)) t.command(seat.id, { type: 'vote', ready: true });
     expect(t.state).not.toBeNull();
@@ -236,7 +236,7 @@ describe('snabbspel i Tables', () => {
 
   it('platser som ingen ansluter till tas bort och startar inget parti', () => {
     const { tables, clock } = setup(10);
-    const codes = [0, 1, 2, 3].map(() => tables.quickPlay('plump').code);
+    const codes = [0, 1, 2, 3].map(() => tables.quickPlay('hjarter').code);
     const t = tables.get(codes[0])!.host;
     expect(new Set(codes).size).toBe(1);
     tables.tick();
@@ -252,7 +252,7 @@ describe('snabbspel i Tables', () => {
     const { tables } = setup(1);
     expect(() => tables.quickPlay('poker' as never)).toThrow('Okänt spel.');
     tables.quickPlay('enkortskille');
-    expect(() => tables.quickPlay('plump')).toThrow(/Servern är full/);
+    expect(() => tables.quickPlay('hjarter')).toThrow(/Servern är full/);
     tables.dispose();
   });
 });
@@ -261,7 +261,7 @@ describe('bordens namn', () => {
   it('alla bord får en ort som namn, och inga två bord heter likadant', () => {
     const { tables } = setup(200);
     for (let i = 0; i < 60; i++) tables.create({ name: 'A', game: 'enkortskille', open: i % 3 === 0 });
-    for (let i = 0; i < 40; i++) tables.quickPlay(i % 2 ? 'plump' : 'chicago', () => true, `192.0.2.${i}`);
+    for (let i = 0; i < 40; i++) tables.quickPlay(i % 2 ? 'hjarter' : 'esskille', () => true, `192.0.2.${i}`);
     const names = tables.all().map((t) => t.host.tableName);
     expect(names.every((n) => typeof n === 'string' && PLACES.includes(n))).toBe(true);
     expect(new Set(names).size).toBe(names.length);

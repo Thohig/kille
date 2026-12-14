@@ -2,12 +2,9 @@ import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Card } from './Card';
 import { deckEntries, essDeckEntries, ESS_INTRO, FRENCH_INTRO, frenchDeckEntries } from './deckText';
-import { GAMES_PARKED, go, showThemePicker } from './router';
+import { go, showThemePicker } from './router';
 
-/**
- * Sidan Kortleken: alla kort från högst till lägst, med förklaringar för de spel som går att
- * välja. Fliken Hjärter (parkerat) syns bara under utveckling.
- */
+/** Sidan Kortleken: alla kort från högst till lägst, med förklaringar för de spel som går att välja. */
 type Tab = 'kille' | 'ess' | 'hjarter';
 
 const INTRO: Record<Tab, () => string> = {
@@ -38,12 +35,10 @@ export function Deck() {
           {t('Vanlig kortlek')}
           <span class="liten dampad">{t('Esskille')}</span>
         </button>
-        {!GAMES_PARKED && (
-          <button class="flik" aria-pressed={deck === 'hjarter'} onClick={() => setDeck('hjarter')}>
-            {t('Hjärter')}
-            <span class="liten dampad">{t('parkerad')}</span>
-          </button>
-        )}
+        <button class="flik" aria-pressed={deck === 'hjarter'} onClick={() => setDeck('hjarter')}>
+          {t('Vanlig kortlek')}
+          <span class="liten dampad">{t('Hjärter')}</span>
+        </button>
       </div>
 
       <ol class="lek-forklaring" key={deck}>

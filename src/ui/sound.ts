@@ -12,7 +12,7 @@ export function setSoundOn(on: boolean): void {
   if (on) play('swap');
 }
 
-export type SoundName = 'swap' | 'deck' | 'knock' | 'play' | 'trick' | 'pass' | 'deal' | 'reveal' | 'out' | 'win';
+export type SoundName = 'swap' | 'deck' | 'knock' | 'play' | 'trick' | 'deal' | 'reveal' | 'out' | 'win';
 
 /** Ungefärlig längd i sekunder, för att spela flera ljud efter varandra. */
 export const SOUND_LENGTH: Record<SoundName, number> = {
@@ -21,7 +21,6 @@ export const SOUND_LENGTH: Record<SoundName, number> = {
   knock: 0.26,
   play: 0.2,
   trick: 0.36,
-  pass: 0.12,
   deal: 0.3,
   reveal: 0.5,
   out: 0.75,
@@ -130,10 +129,6 @@ export function play(name: SoundName, delay = 0): void {
       slide(c, t + 0.06, 0.18, false);
       slide(c, t + 0.12, 0.22, false);
       tap(c, t + 0.24, 160, 0.3);
-      break;
-    case 'pass':
-      // Passa eller avvakta: ett lätt slag med handen.
-      tap(c, t, 300, 0.18);
       break;
     case 'reveal':
       // Korten vänds: snabba vändningar runt bordet och ett avslutande klapp.

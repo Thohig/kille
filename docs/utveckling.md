@@ -94,13 +94,13 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
     `translateMessage`.
   - Text som används i logik (t.ex. `message.startsWith('Servern är full')`) översätts aldrig.
   - Kortnamnen i Kille- och Gnav-leken, spelarnas slumpade namn och botarnas namn är svenska även
-    på engelska. Spelnamnen också, utom Esskille (Chase the Ace), Vändåtta (Crazy Eights), Hjärter (Hearts), Harpan (Klondike), Spindelharpan (Spider)
-    och Pyramiden (Pyramid). Mahjongbrickornas namn och hörn (E/S/W/N, R/G/W) översätts.
+    på engelska. Spelnamnen också, utom Esskille (Chase the Ace), Hjärter (Hearts), Harpan (Klondike), Spindelharpan (Spider)
+    och Pyramiden (Pyramid).
 - **Regelmotorn är ren:** inga DOM-anrop, inget nätverk, ingen `Date.now()` eller `Math.random()`.
   Slumpen kommer från seeden i statet.
 - **Husregler** har standardvärden i ett `rules`-objekt per spel. Ett nytt antagande som behöver
-  bekräftas markeras med `BEKRÄFTA` i koden tills det är bestämt. Standardreglerna för Esskille och
-  Mahjong är inte bekräftade av ägaren än (se [beslut.md](beslut.md)).
+  bekräftas markeras med `BEKRÄFTA` i koden tills det är bestämt. Standardreglerna för Esskille är
+  inte bekräftade av ägaren än (se [beslut.md](beslut.md)).
 - **Ingen läcka:** varje spel har ett test som spelar många slumpade partier och kontrollerar att
   `viewFor` aldrig visar andras dolda kort.
 - **Snapshot-testet för kortlekarna** uppdateras med `npx vitest run src/themes -u`. Granska diffen:
@@ -110,14 +110,12 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
 ## Lägga till ett spel
 
 1. Skapa `src/games/<spel>/` med `types.ts`, `engine.ts`, `bot.ts`, `index.ts` och
-   `engine.test.ts` (Plump och Chicago är bra förlagor).
+   `engine.test.ts` (Hjärter är en bra förlaga).
 2. Exportera ett `GameDef` från `index.ts` och lägg till det i `GAMES`, id:t i `GameId` och
    snabbspelsstorleken i `QUICK_SIZE` (`net/host.ts`). Sätt `parked: true` tills bordet i UI:t
    fungerar, så att ett halvfärdigt spel aldrig syns i det byggda spelet.
-3. Välj bord: kille-spel använder `Table.tsx`, enkla stickspel `TrickTable.tsx` (lägg till spelets
-   status, information om sticket och resultattext där). Spel med andra moment får ett eget bord,
-   som `ChicagoTable.tsx` och `MahjongTable.tsx`, och kopplas in i `GameTable.tsx`. Behöver en fas
-   en egen tidsgräns, som Mahjongs anrop, används `turnLimit` och `timeoutAction` i `GameDef`.
+3. Välj bord: kille-spel använder `Table.tsx`. Andra spel får ett eget bord (`TrickTable.tsx` är
+   Hjärters och en bra förlaga för stickspel), som kopplas in i `GameTable.tsx`.
 4. Lägg till regeltexter i `rulesText.ts` och fält för husreglerna i `TrickRulesEditor.tsx`.
 5. Lägg till spelets händelser i `useSwapSounds.ts` om de ska låta.
 6. Testa: regler, poäng, partiets slut, att `viewFor` aldrig läcker och att botarnas drag alltid är
@@ -128,16 +126,8 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
 
 - **Rum i fliken** (reserven när servern inte svarar): värden måste ha fliken öppen, och stängs
   den stannar partiet tills värden öppnar rummet igen. Vid bord på servern flyttar värdskapet.
-- **Mahjong** är förenklat: ingen död mur (ersättningsbrickor tas från murens slut), ingen rån av
-  kong, inga specialhänder (sju par, tretton föräldralösa), given flyttar alltid, och vilken bricka
-  en dold kong består av syns för alla. Det är tydligt för alla när spelet väntar på ett anrop,
-  men inte vem som tillfrågas. Mahjong i ett rum med flera flikar är inte provat.
-- **Hjärter** (parkerad) spelas bara av fyra. Varianterna för tre och fem spelare, ruter knekt (−10) och
+- **Hjärter** spelas bara av fyra. Varianterna för tre och fem spelare, ruter knekt (−10) och
   "ta hem allt" som minuspoäng finns inte. Hjärter i ett rum med två flikar är inte provat.
-- **Vändåtta** (parkerad) har inga specialkort utom åttan (inga tvåor som tvingar nästa att dra, inga ess
-  som hoppar över), och man lägger ett kort åt gången.
-- **Chicago** har inte varianten där sista sticket med en tvåa ger dubbla poäng, och pokerhänderna
-  visas inte när någon får poäng efter ett byte (bara vilken sorts hand det var).
 - **Cucù** är inte med (se [regler.md](regler.md#cucù-är-inte-med)).
 - **Ljuden** är syntetiska och har bara kontrollerats tekniskt, inte lyssnats på av en människa i
   projektet.

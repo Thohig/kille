@@ -1,7 +1,7 @@
 import type { Personality } from '../bots/bot';
 import type { PlayerSetup } from '../engine/types';
 
-export type GameId = 'enkortskille' | 'esskille' | 'vandatta' | 'chicago' | 'hjarter' | 'plump' | 'mahjong';
+export type GameId = 'enkortskille' | 'esskille' | 'hjarter';
 export type Phase = 'playing' | 'roundOver' | 'gameOver';
 
 /** Alla drag har en typ och en spelare. Värden fyller i spelaren. */
@@ -44,17 +44,6 @@ export interface GameDef<S = unknown, A extends BaseAction = BaseAction, V exten
   current(state: S): string | null;
   /** Botens val, utan spelare. */
   bot(view: V, personality: Personality, random?: () => number): Omit<A, 'player'>;
-  /**
-   * Valfri egen tidsgräns för den aktuella fasen, som gäller oavsett tid per drag (Mahjong:
-   * anropsfasen, 5 s). Så länge `key` är densamma har alla som får svara samma tidsgräns.
-   * Null när fasen inte har någon egen tidsgräns.
-   */
-  turnLimit?(state: S): { ms: number; key: string } | null;
-  /**
-   * Draget som görs åt spelaren när tidsgränsen i `turnLimit` går ut (Mahjong: pass). Räknas inte
-   * som en timeout för AI-övertagandet. Null: värden gör botens drag som vid vanliga timeouts.
-   */
-  timeoutAction?(state: S, player: string): Omit<A, 'player'> | null;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

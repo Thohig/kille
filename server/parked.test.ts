@@ -1,7 +1,8 @@
-// Parkerade spel (allt utom Enkortskille och Esskille): syns inte och kan inte skapas i det byggda spelet eller i
-// den utlagda bordstjänsten, men sparade bord och partier läses in och går att spela klart.
-import { describe, expect, it } from 'vitest';
-import { canCreateGame, GAMES, isParked, pickableGames } from '../src/games';
+// Parkerade spel syns inte och kan inte skapas i det byggda spelet eller i den utlagda
+// bordstjänsten, men sparade bord och partier läses in och går att spela klart. Just nu är inget
+// spel parkerat, så testerna parkerar Hjärter medan de körs.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { canCreateGame, GAMES, getGame, isParked, pickableGames } from '../src/games';
 import { GameHost } from '../src/net/host';
 import type { ActionMsg } from '../src/net/protocol';
 import { Tables } from './tables';
@@ -24,11 +25,22 @@ function config(extra: Record<string, unknown> = {}) {
   return { maxTables: 5, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, now: () => 1_000_000, ...extra };
 }
 
+it('inget spel är parkerat: Enkortskille, Esskille och Hjärter syns', () => {
+  expect(GAMES.filter((g) => g.parked)).toEqual([]);
+  expect(pickableGames(false).map((g) => g.id)).toEqual(['enkortskille', 'esskille', 'hjarter']);
+  expect(canCreateGame('hjarter', false)).toBe(true);
+});
+
 describe('parkerade spel', () => {
-  it('allt utom Enkortskille och Esskille är parkerat', () => {
-    expect(GAMES.filter((g) => g.parked).map((g) => g.id).sort()).toEqual(['chicago', 'hjarter', 'mahjong', 'plump', 'vandatta']);
+  beforeEach(() => {
+    getGame('hjarter').parked = true;
+  });
+  afterEach(() => {
+    delete getGame('hjarter').parked;
+  });
+
+  it('isParked känner igen dem', () => {
     expect(isParked('hjarter')).toBe(true);
-    expect(isParked('plump')).toBe(true);
     expect(isParked('esskille')).toBe(false);
     expect(isParked('finns-inte')).toBe(false);
   });
@@ -43,11 +55,9 @@ describe('parkerade spel', () => {
 
   it('snabbspel och Skapa rum skapar inga bord med dem i den utlagda tjänsten', () => {
     const tables = new Tables(config());
-    for (const game of ['hjarter', 'vandatta'] as const) {
-      expect(() => tables.quickPlay(game)).toThrow('Spelet är parkerat.');
-      expect(() => tables.create({ name: 'Anna', game })).toThrow('Spelet är parkerat.');
-      expect(() => tables.create({ name: '', game, open: true })).toThrow('Spelet är parkerat.');
-    }
+    expect(() => tables.quickPlay('hjarter')).toThrow('Spelet är parkerat.');
+    expect(() => tables.create({ name: 'Anna', game: 'hjarter' })).toThrow('Spelet är parkerat.');
+    expect(() => tables.create({ name: '', game: 'hjarter', open: true })).toThrow('Spelet är parkerat.');
     expect(tables.size).toBe(0);
     tables.dispose();
   });
@@ -55,7 +65,7 @@ describe('parkerade spel', () => {
   it('med KILLE_PARKERADE=tillat (utveckling) går de att skapa', () => {
     const tables = new Tables(config({ allowParked: true }));
     expect(tables.quickPlay('hjarter').created).toBe(true);
-    expect(() => tables.create({ name: 'Anna', game: 'vandatta' })).not.toThrow();
+    expect(() => tables.create({ name: 'Anna', game: 'hjarter' })).not.toThrow();
     tables.dispose();
   });
 
@@ -63,14 +73,14 @@ describe('parkerade spel', () => {
     const tables = new Tables(config());
     const { code } = tables.create({ name: 'Anna', game: 'enkortskille' });
     const host = tables.get(code)!.host;
-    expect(host.command(host.seats[0].id, { type: 'setGame', game: 'plump' })).toBe('Spelet är parkerat.');
+    expect(host.command(host.seats[0].id, { type: 'setGame', game: 'hjarter' })).toBe('Spelet är parkerat.');
     expect(host.game).toBe('enkortskille');
     expect(host.command(host.seats[0].id, { type: 'setGame', game: 'esskille' })).toBe(null);
     tables.dispose();
   });
 
-  it('sparade bord med Hjärter och Vändåtta läses in och går att spela klart', () => {
-    for (const game of ['hjarter', 'vandatta'] as const) {
+  it('sparade bord läses in och går att spela klart', () => {
+    for (const game of ['hjarter'] as const) {
       const storage = fakeStorage();
       // Bordet sparades innan spelet parkerades.
       const before = new Tables(config({ storage, allowParked: true }));

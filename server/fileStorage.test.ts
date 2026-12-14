@@ -76,10 +76,9 @@ describe('Tables med lagring', () => {
   it('återställer ett pågående parti efter omstart', async () => {
     const dir = tempDir();
     const a = setup(dir);
-    const { code, token } = a.tables.create({ name: 'Anna', game: 'chicago', rules: { targetScore: 40 } });
+    const { code, token } = a.tables.create({ name: 'Anna', game: 'hjarter', rules: { endScore: 50 } });
     const host = a.tables.get(code)!.host;
-    host.addBot();
-    host.addBot();
+    for (let i = 0; i < 3; i++) host.addBot();
     host.start(7);
     const state = structuredClone(host.state);
     a.tables.dispose();
@@ -88,7 +87,7 @@ describe('Tables med lagring', () => {
     expect(b.tables.restoreAll()).toBe(1);
     const restored = b.tables.get(code)!.host;
     expect(restored.state).toEqual(state);
-    expect(restored.game).toBe('chicago');
+    expect(restored.game).toBe('hjarter');
     expect(restored.seats[0]).toMatchObject({ name: 'Anna', isHost: true, token });
     expect(restored.createdAt).toBe(1_000_000);
     // Den som har token kommer tillbaka till sin plats.

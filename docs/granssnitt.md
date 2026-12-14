@@ -86,49 +86,14 @@ just nu. Vid ett bord finns dessutom:
   **Byt med <namn>** (fylld ockra). Given får **Byt med leken**.
 - Diskreta animationer för kortvändning och byte. `prefers-reduced-motion` stänger av dem.
 
-**Plump och Hjärter (parkerad)** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
+**Hjärter** ([`TrickTable.tsx`](../src/ui/TrickTable.tsx))
 
 - Motspelarna med poäng, antal kort och stick.
 - Sticket i mitten (eller förra sticket, nedtonat, tills nästa kort spelas).
 - Handen: tryck en gång för att välja ett kort och en gång till (eller på knappen) för att spela.
   Kort som inte får spelas är nedtonade.
-- Hjärter: välj tre kort och tryck **Ge tre kort till <namn>**. Korten du fick är markerade "ny"
-  under första sticket. Efter given visas poängen och ställningen.
-- Plump: buden och poängen vid varje namn. Budgivningen visar knappar 0 till antalet stick, där
-  budet som skulle få det att gå jämnt ut är avstängt. Raden under sticket visar summan av buden och trumf.
-
-**Vändåtta (parkerad)** ([`VandattaTable.tsx`](../src/ui/VandattaTable.tsx))
-
-- Motspelarna med straffpoäng och antal kort; märket "Sista kortet" när någon har ett kort kvar.
-- Leken (tryck för att dra) och kasthögen med färgen som gäller.
-- Handen: kort som passar är upplysta. Väljer man en åtta visas fyra färgknappar. Knapparna
-  **Dra ett kort** och **Passa** visas när de går att använda.
-
-**Mahjong** ([`MahjongTable.tsx`](../src/ui/MahjongTable.tsx))
-
-- Bordet ses från din plats: motspelaren mitt emot överst med liggande baksidor, de andra till
-  vänster och höger med baksidor från sidan. Namn, vind, poäng och märket Giv vid varje plats, och
-  synliga kombinationer under de dolda brickorna.
-- I mitten muren som en ring av staplar runt en ruta med varv, giv och antal brickor kvar. Varje
-  slänghög ligger mellan muren och spelaren, och den senast slängda brickan har en ockra ram.
-- Din hand nederst med stora brickor och den nyss dragna för sig längst till höger. Tryck en gång
-  för att välja och en gång till (eller på **Släng …**) för att slänga. **Mahjong!** och
-  **Kong: …** visas när de går.
-- Anropsfasen: brickan, nedräkningen från 5 sekunder och knapparna **Pung**, **Kong**, **Chow**,
-  **Mahjong!** och **Passa**. Anrop som inte går är nedtonade. Kan du bilda flera chow får du
-  välja vilken.
-- Efter given: vinnarens hand, faan, värdet och betalningarna.
-- **Mobil:** handen ligger på en rad som skrollas i sidled när den inte får plats; brickornas
-  storlek följer skärmbredden.
-
-**Chicago** ([`ChicagoTable.tsx`](../src/ui/ChicagoTable.tsx))
-
-- Motspelarna med poäng och hur många kort de bytte (under sticken: antal stick). Märket "Byter
-  inte" för den som har 46 poäng eller mer.
-- Byte: tryck på korten som ska bytas och sedan **Byt N kort** (eller **Behåll alla kort**).
-  Under handen står vilken pokerhand man har.
-- Chicago-frågan med **Nej** och **Chicago!**, sedan sticken som i de andra stickspelen.
-- Givens poäng listas under bordet. Efter given visas allas händer.
+- Kortbytet: välj tre kort och tryck **Ge tre kort till <namn>**. Korten du fick är markerade
+  "ny" under första sticket. Efter given visas poängen och ställningen.
 
 **Pass-and-play** visar "Lämna över till <namn>" mellan turerna, så att ingen ser någon annans kort.
 
@@ -141,11 +106,11 @@ just nu. Vid ett bord finns dessutom:
 [`RulesPanel.tsx`](../src/ui/RulesPanel.tsx) visar reglerna för spelet som spelas, med texter från
 [`rulesText.ts`](../src/ui/rulesText.ts) som följer partiets husregler.
 
-- **Från 960 px bredd** ligger panelen till höger om spelet. På mindre skärmar fälls den ut över
+- **Från 960 px bredd** ligger panelen vid fönstrets högerkant, och spelet står kvar i mitten så
+  länge det finns plats (annars flyttas det åt vänster). På mindre skärmar fälls den ut över
   spelet och stängs med ✕, Esc eller ett tryck bredvid.
 - Avsnitt: Så går en runda/giv till, Särskilda kort eller Att spela ett stick, Husregler i det här
-  partiet (eller Poäng för Hjärter och Mahjong), Kortens rang och Ord i spelet. Mahjong har
-  Kombinationer och anrop i stället för Kortens rang.
+  partiet (eller Poäng för Hjärter), Kortens rang och Ord i spelet.
 - Valet visa/dölj sparas (`kille.regelpanel`). Första gången visas panelen på bred skärm men inte
   på mobil.
 
@@ -158,7 +123,7 @@ spel som går att välja:
   i spelet. Texten om vad kortet gör hämtas från reglerna. Sifferkorten visas i en grupp.
 - **Vanlig kortlek** (Esskille): kung, dam och knekt i alla fyra färger, sifferkorten 10–2 i en
   grupp och sist esset, med vad valören gör enligt Esskilles standardregler.
-- **Hjärter** (parkerat, bara under `npm run dev`): spader dam och klöver 2 för sig, sedan en rad
+- **Vanlig kortlek** (Hjärter): spader dam och klöver 2 för sig, sedan en rad
   per färg (13 kort) med vad färgen betyder i Hjärter.
 
 **Från 1024 px bredd** använder sidan hela fönstrets bredd: enstaka kort i ett rutnät med flera
@@ -200,7 +165,7 @@ lägre fönster stannar dragknapparna (`.drag`, `.resultat`) kvar i nederkanten.
 **Från 1024 px bredd** dessutom:
 
 - Motspelarna sitter i en båge runt bordet (upp till 8 motspelare; fler visas i en rad).
-- Handen i stickspelen ligger som en solfjäder på en rad. Överlappet och vridningen anpassas efter
+- Handen i Hjärter ligger som en solfjäder på en rad. Överlappet och vridningen anpassas efter
   antalet kort, så 13 kort ryms.
 - Korten i sticket blir större (`--s` 0,75).
 
@@ -216,17 +181,16 @@ Alla ljud skapas med Web Audio i [`sound.ts`](../src/ui/sound.ts); det finns ing
 | Ljud | När |
 |---|---|
 | `swap` | Byte med grannen (och när ett kort säger "förbi") |
-| `deck` | Given byter med leken; en blomma läggs fram i Mahjong |
-| `knock` | Ett kort vägrar, stoppar, hugger eller tar tillbaka bytena; någon ropar Chicago; ett anrop eller en kong i Mahjong |
-| `reveal` | Korten visas i slutet av rundan (Enkortskille, Esskille); pokerpoäng i Chicago; vinst eller oavgjort i Mahjong |
-| `play` | Ett kort spelas i sticket; en bricka slängs i Mahjong |
+| `deck` | Given byter med leken |
+| `knock` | Ett kort vägrar, stoppar, hugger eller tar tillbaka bytena |
+| `reveal` | Korten visas i slutet av rundan (Enkortskille, Esskille) |
+| `play` | Ett kort spelas i sticket |
 | `trick` | Någon tar ett stick |
-| `pass` | Ett bud i Plump, ett pass i Vändåtta |
-| `deal` | Korten byts i Hjärter och Chicago, ett kort dras i Vändåtta, en ny giv i Mahjong |
+| `deal` | Korten byts i Hjärter |
 | `out` | Någon åker ut |
 | `win` | Någon vinner partiet |
 
-- Flera händelser samtidigt spelas efter varandra. I stickspelen spelas högst de tre senaste dragen.
+- Flera händelser samtidigt spelas efter varandra. I Hjärter spelas högst de tre senaste dragen.
 - Händelser som redan hade hänt när bordet visades spelas inte upp.
 - Vyns logg är kapad till 50 händelser, så [`newEvents.ts`](../src/ui/newEvents.ts) hittar nya
   händelser genom att matcha slutet av den förra loggen.

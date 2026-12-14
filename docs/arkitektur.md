@@ -11,12 +11,11 @@ beskriver lagren, hur ett drag går från knapp till vy, och var saker finns.
 src/
   engine/   Regelmotor för Enkortskille och Esskille. Kortlekarna (cards.ts) och seedad slump (rng.ts).
             Motorn klarar också Gnavleken och dess regler, som inte längre är ett spel.
-  games/    Ett GameDef per spel: kille.ts (Enkortskille, Esskille), chicago/, plump/, mahjong/, och de
-            parkerade vandatta/ och hjarter/.
+  games/    Ett GameDef per spel: kille.ts (Enkortskille, Esskille) och hjarter/.
             Patienserna (harpan/, spindel/, pyramiden/) står utanför GAMES.
-  bots/     Botarna för Enkortskille och Esskille. De andra spelen har sina botar i games/<spel>/bot.ts.
+  bots/     Botarna för Enkortskille och Esskille. Hjärters bot ligger i games/hjarter/bot.ts.
   net/      GameHost, GameClient, protokollet och transporterna (lokal, WebRTC och WebSocket).
-  themes/   Kortlekarnas och Mahjongbrickornas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
+  themes/   Kortlekarnas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
   ui/       Preact-komponenter, ljud, lagring och navigering.
   dev/      Utvecklingssidan /teman/ (byggs inte med).
 server/     Bordstjänsten: Tables, WebSocket-servern och lagring per bord. Se server.md.
@@ -54,7 +53,7 @@ om vad som hänt och för ljuden.
 
 ```ts
 interface GameDef<S, A, V, R> {
-  id: GameId;               // 'enkortskille' | 'esskille' | 'chicago' | 'plump' | 'mahjong' | 'vandatta' | 'hjarter'
+  id: GameId;               // 'enkortskille' | 'esskille' | 'hjarter'
   name: string;
   description: string;
   minPlayers: number;
@@ -68,8 +67,6 @@ interface GameDef<S, A, V, R> {
   current(state): string | null;
   bot(view, personality, random?): Omit<A, 'player'>;
   parked?: boolean;                    // syns bara under npm run dev
-  turnLimit?(state): { ms, key } | null; // egen tidsgräns för fasen (Mahjongs anrop)
-  timeoutAction?(state, player): Omit<A, 'player'> | null; // draget när den tiden går ut
 }
 ```
 
@@ -80,11 +77,7 @@ Värden, timern, AI:n, rummen och spelväljaren känner bara till `GameDef`.
 |---|---|---|---|
 | Enkortskille | `engine/` + `games/kille.ts` | 2–10 | `Table.tsx` |
 | Esskille | `engine/` + `games/kille.ts` (`ESS_RULES`) | 2–10 | `Table.tsx` |
-| Chicago (parkerad) | `games/chicago/` | 2–8 | `ChicagoTable.tsx` |
-| Plump (parkerad) | `games/plump/` | 3–7 | `TrickTable.tsx` |
-| Mahjong (parkerad) | `games/mahjong/` | 4 | `MahjongTable.tsx` |
-| Vändåtta (parkerad) | `games/vandatta/` | 2–6 | `VandattaTable.tsx` |
-| Hjärter (parkerad) | `games/hjarter/` | 4 | `TrickTable.tsx` |
+| Hjärter | `games/hjarter/` | 4 | `TrickTable.tsx` |
 
 Esskille är Enkortskilles motor med `deck: 'french'`: kortens `rank` är 0 för ess till 12 för
 kung, och `swapReactions` nycklas på `SortKey` (killesorterna eller `kung`, `dam` …).
@@ -102,8 +95,7 @@ Ett spel med `parked: true` finns kvar i `GAMES` men syns inte i det byggda spel
   använder samma regel som klienten.
 - **Pågående och sparade** bord och partier läses in och spelas klart som förut.
 
-Parkerade nu: allt utom Enkortskille och Esskille (Chicago, Plump, Mahjong, Hjärter och
-Vändåtta). Patienserna parkeras för sig (`PATIENCE_PARKED`).
+Parkerade nu: inga spel. Patienserna parkeras för sig (`PATIENCE_PARKED`).
 
 ### Särskilt för Hjärter
 
@@ -167,25 +159,6 @@ Inställningar (`HostSettings`): `turnSeconds` (0, 15, 30 eller 60) och `takeove
 - I bordstjänsten har borden ingen egen klocka (`manualClock`); en gemensam klocka anropar
   `tick()` på alla bord var 500:e millisekund.
 
-### Särskilt för Mahjong
-
-- **Anropsfasen.** Efter varje kast räknar motorn ut vilka som kan anropa brickan (`calls.asked`).
-  Kan ingen det går turen vidare direkt. Annars samlas svaren in samtidigt, som Hjärters byte:
-  `current()` pekar ut den första tillfrågade som inte har svarat, och när alla har svarat avgörs
-  anropen efter prioritet (vinst, sedan pung/kong, sedan chow; vid flera vinster den närmast
-  efter den som slängde).
-- **`legal()`** innehåller bara de anrop spelaren faktiskt kan göra, med ett drag per möjlig chow
-  (`{ type: 'chow', start }`), plus `pass`.
-- **Vem som tillfrågas syns inte.** Vyns `currentPlayer` är du själv om du ska svara och annars
-  `null`, och klockan skickas med `seat: null`. Att spelet väntar på ett anrop är däremot synligt.
-- **Egen timer.** `GameDef.turnLimit(state)` ger `{ ms: 5000, key }` under anropsfasen, där `key`
-  är unik för varje kast. Värden håller en gemensam tidsgräns så länge `key` är densamma, och när
-  den går ut gör den `timeoutAction` (pass) åt alla som inte har svarat. Det räknas inte som en
-  timeout för AI-övertagande. Tidsgränsen gäller alltid, också när tid per drag är av. Regelmotorn
-  har ingen klocka.
-- **Dold information.** Vyn innehåller aldrig muren, andras dolda brickor eller
-  ersättningsbrickorna, bara antalet brickor kvar i muren och antalet dolda brickor per spelare.
-
 Testerna styr klockan själva (`now` och `manualClock` i `HostOptions`).
 
 ## Botar
@@ -196,11 +169,7 @@ sin egen vy, aldrig dolda kort.
 | Spel | Fil | Strategi i korthet |
 |---|---|---|
 | Enkortskille, Esskille | [`bots/bot.ts`](../src/bots/bot.ts) | Räknar sannolikheten att inte ha lägst kort, med och utan byte, utifrån kända kort och husreglernas reaktioner (i Esskille kungens vägran). |
-| Mahjong | [`games/mahjong/bot.ts`](../src/games/mahjong/bot.ts) | Räknar shanten och slänger den bricka som ger lägst shanten och flest användbara brickor kvar. Anropar bara när shanten sjunker och vinner alltid när det går. Undviker farliga brickor när en motspelare har många synliga kombinationer. Den försiktiga slänger hellre säkra brickor och anropar sällan. |
-| Vändåtta (parkerad) | [`games/vandatta/bot.ts`](../src/games/vandatta/bot.ts) | Lägger helst kort som ger mycket straffpoäng i en färg den har många av. Sparar åttan tills inget annat passar eller handen nästan är slut; den beräknande byter färg med åttan när någon har ett kort kvar. Drar bara när inget passar. |
-| Chicago | [`games/chicago/bot.ts`](../src/games/chicago/bot.ts) | Behåller par och bättre, fyra i färg eller fyra i följd, annars sitt högsta kort. Ropar Chicago bara med en nästan säker hand. I sticken sparar den sitt högsta kort till sista sticket. |
-| Hjärter (parkerad) | [`games/hjarter/bot.ts`](../src/games/hjarter/bot.ts) | Ger bort spader dam, höga spader och hjärter; duckar; kastar spader dam och höga hjärter när den är renons. |
-| Plump | [`games/plump/bot.ts`](../src/games/plump/bot.ts) | Bjuder efter ess, kungar, damer och trumf. Tar stick med högsta kortet tills budet är nått, sedan lägger den högsta kortet som ändå förlorar. |
+| Hjärter | [`games/hjarter/bot.ts`](../src/games/hjarter/bot.ts) | Ger bort spader dam, höga spader och hjärter; duckar; kastar spader dam och höga hjärter när den är renons. |
 
 Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
 
@@ -210,7 +179,7 @@ Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
   partiet skapades och om bordet är öppet eller ett snabbbord) efter varje ändring: `kille.parti.lokalt` för partier på den här enheten,
   `kille.rum.<KOD>` för rum, och `<KILLE_DATA>/<KOD>.json` för bord på servern.
   `GameHost.restore` läser in det igen, även version 1–3 (som privata bord). Ett bord med ett
-  spel som har tagits bort (Gnav, Femkortskille, Krypkille) läses inte in.
+  spel som har tagits bort (Gnav, Femkortskille, Krypkille, Chicago, Plump, Mahjong, Vändåtta) läses inte in.
 - **Klienter** sparar sin token i `kille.token.<KOD>` (rum) eller `kille.bordtoken.<KOD>` (bord)
   och får tillbaka sin plats med den.
 
@@ -218,21 +187,20 @@ Alla nycklar finns i [granssnitt.md](granssnitt.md#lagring).
 
 ## Tester
 
-`npm test` kör Vitest (325 tester i 22 filer). De viktigaste:
+`npm test` kör Vitest (246 tester i 17 filer). De viktigaste:
 
 | Fil | Täcker |
 |---|---|
 | `engine/game.test.ts`, `engine/gnav.test.ts` | Giv, byte, givens byte med leken, reaktioner, utslagning, partiets slut. 200 slumpade partier där `viewFor` aldrig får läcka. |
-| `games/*/engine.test.ts` | Spelens regler, poäng och läckage, och att botarnas drag alltid är tillåtna. |
+| `games/hjarter/engine.test.ts` | Hjärters regler, poäng och läckage, och att botarnas drag alltid är tillåtna. |
 | `bots/bot.test.ts` | Botarnas beslut i Enkortskille. |
 | `engine/esskille.test.ts` | Esskilles rang, kungens vägran, givens byte, lika lägsta kort, utslagning, läckage och botarnas drag. |
-| `games/mahjong/*.test.ts` | Mur och giv, anrop och prioritet, vinst och faan, 20 slumpade partier där vyn aldrig får läcka, botar och att ett parti med fyra botar tar slut. |
-| `server/parked.test.ts` | Parkerade spel: spelväljaren, servern vägrar nya bord och `setGame`, sparade Hjärter- och Vändåttabord läses in och spelas klart. |
+| `server/parked.test.ts` | Att inget spel är parkerat, och parkeringen (med Hjärter tillfälligt parkerat): spelväljaren, servern vägrar nya bord och `setGame`, sparade bord läses in och spelas klart. |
 | `net/host.test.ts` | Värden: validering, återanslutning, timer, AI-övertagande, sparning, värdkommandon och rättigheter, flytt av värdskap, att lämna. |
 | `server/tables.test.ts` | Skapa bord, kontroller, taket för antalet bord, stängning av tomma och gamla bord. |
 | `server/fileStorage.test.ts` | Fördröjd och säker skrivning, rättigheter, återställning efter omstart. |
 | `server/ws.test.ts` | Hela vägen över riktiga WebSockets: ett helt parti, värden som lämnar, återanslutning, omstart av tjänsten, origin, gränser och felaktiga meddelanden. |
-| `themes/themes.test.ts` | Alla kort i alla lekar (snapshot), Mahjongbrickorna, kontrast minst 4.5:1, parkerade lekar, importskydd. |
+| `themes/themes.test.ts` | Alla kort i alla lekar (snapshot), kontrast minst 4.5:1, parkerade lekar, importskydd. |
 | `ui/newEvents.test.ts` | Att ljuden hittar nya händelser även när vyns logg är kapad. |
 
 Snapshot-testet uppdateras med `npx vitest run src/themes -u`. Kontrollera alltid diffen: en ny

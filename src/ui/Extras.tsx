@@ -53,8 +53,7 @@ export function TurnTimer({ extras, you, nameOf }: { extras: Extras; you: string
       navigator.vibrate?.(60);
     }
   }, [secs, mine]);
-  // Fasens egen tidsgräns (Mahjongs anropsfas) visar bordet självt.
-  if (!turn || turn.seat === null) return null;
+  if (!turn) return null;
   const frac = turn.totalMs ? turn.msLeft / turn.totalMs : 0;
   const label =
     turn.reason === 'disconnected'

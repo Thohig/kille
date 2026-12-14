@@ -72,7 +72,6 @@ export const deck: Record<string, string> = {
     'Number cards rank by value: 10 is highest and 2 lowest. The suit does not matter, so two cards of the same value rank equal.',
   'Esset räknas som 1 och är lekens lägsta kort i Esskille – det kort man helst byter bort.':
     'The ace counts as 1 and is the lowest card in Chase the Ace – the card you most want to swap away.',
-  parkerad: 'parked',
 
   // Vanliga kortleken (Hjärter)
   'Leken har 52 kort i fyra färger med 13 valörer i varje. Ess är högst, sedan kung, dam, knekt och 10 ned till 2. Hörnet visar valören (Kn, D, K och E för knekt, dam, kung och ess) och färgen.':

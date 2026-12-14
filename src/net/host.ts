@@ -54,7 +54,7 @@ export const AUTO_NEXT_ROUND_MS = 8_000;
 export const HOST_AWAY_MS = 60_000;
 
 /** Platser vid ett snabbbord. Människorna röstar om hur många av de tomma som fylls med botar. */
-export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, esskille: 5, vandatta: 4, chicago: 4, hjarter: 4, plump: 4, mahjong: 4 };
+export const QUICK_SIZE: Record<GameId, number> = { enkortskille: 5, esskille: 5, hjarter: 4 };
 /**
  * Reserv: så länge ett snabbbord väntar på att en majoritet röstar för att börja. Därefter startar
  * partiet ändå, med det antal botar som rösterna ger.
@@ -126,7 +126,7 @@ export interface HostOptions {
   allowGame?: (id: GameId) => boolean;
 }
 
-type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' | 'limit' };
+type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
 
 /**
  * Värden håller det fullständiga statet för valfritt spel. Klienter skickar
@@ -444,11 +444,9 @@ export class GameHost {
   clock(): ClockInfo {
     const now = this.now();
     const p = this.pending;
-    const limit = this.state && this.phase() === 'playing' ? this.limit : null;
     return {
-      turn: limit
-        ? { seat: null, msLeft: Math.max(0, limit.at - now), totalMs: limit.totalMs, reason: 'phase' }
-        : p && (p.kind === 'timer' || p.kind === 'disconnected')
+      turn:
+        p && (p.kind === 'timer' || p.kind === 'disconnected')
           ? { seat: p.seat, msLeft: Math.max(0, p.at - now), totalMs: p.totalMs, reason: p.kind }
           : null,
       nextRoundMs: this.nextRoundAt === null ? null : Math.max(0, this.nextRoundAt - now),
@@ -739,13 +737,6 @@ export class GameHost {
     const seat = this.seats.find((s) => s.id === p.seat);
     if (!seat || this.def.current(this.state) !== seat.id) return this.schedule();
 
-    if (p.kind === 'limit') {
-      // Fasens egen tidsgräns (Mahjongs anropsfas): spelaren passar. Ingen timeout räknas, och
-      // inget 'auto' skickas, så att det inte syns vem som fick svara.
-      const action = this.def.timeoutAction?.(this.state, seat.id) as ActionMsg | null | undefined;
-      if (action && !this.applyFor(seat.id, action)) return this.changedState();
-      return this.autoMove(seat.id, 'timeout');
-    }
     if (p.kind === 'timer') {
       seat.timeouts = (seat.timeouts ?? 0) + 1;
       if (this.settings.takeover && seat.timeouts >= TIMEOUTS_BEFORE_TAKEOVER) seat.ai = true;
@@ -893,25 +884,12 @@ export class GameHost {
     this.broadcast();
   }
 
-  /**
-   * Fasens egna tidsgräns (GameDef.turnLimit), gemensam för alla som får svara så länge nyckeln
-   * är densamma. Gäller oavsett tid per drag.
-   */
-  private limit: { key: string; at: number; totalMs: number } | null = null;
-
-  private updateLimit(): void {
-    const l = this.state && this.phase() === 'playing' ? (this.def.turnLimit?.(this.state) ?? null) : null;
-    if (!l) this.limit = null;
-    else if (this.limit?.key !== l.key) this.limit = { key: l.key, at: this.now() + l.ms, totalMs: l.ms };
-  }
-
   /** Bestämmer nästa tidsgräns utifrån vems tur det är. */
   private schedule(): void {
     const prev = this.pending;
     this.pending = null;
     const phase = this.phase();
     if (phase !== 'roundOver') this.nextRoundAt = null;
-    this.updateLimit();
     if (!this.state || !phase) return;
 
     if (phase === 'roundOver') {
@@ -929,8 +907,6 @@ export class GameHost {
 
     if (seat.ai) {
       this.pending = keep('ai') ? prev : { seat: seat.id, at: now + this.botDelay, totalMs: this.botDelay, kind: 'ai' };
-    } else if (this.limit) {
-      this.pending = { seat: seat.id, at: this.limit.at, totalMs: this.limit.totalMs, kind: 'limit' };
     } else if (this.settings.takeover && !this.isConnected(seat.id)) {
       this.pending = keep('disconnected') ? prev : { seat: seat.id, at: now + DISCONNECT_GRACE_MS, totalMs: DISCONNECT_GRACE_MS, kind: 'disconnected' };
     } else if (this.settings.turnSeconds > 0) {
@@ -955,7 +931,7 @@ export class GameHost {
     const clock = this.clock();
     const p = this.pending;
     // Klockans tidsgränser, inte msLeft: den ändras hela tiden fast inget har hänt.
-    const key = JSON.stringify([lobby, this.seq, this.version, p && [p.seat, p.kind, p.at, p.totalMs], this.nextRoundAt, this.limit?.at]);
+    const key = JSON.stringify([lobby, this.seq, this.version, p && [p.seat, p.kind, p.at, p.totalMs], this.nextRoundAt]);
     const send = (link: HostLink, viewer: string) => {
       if (this.sentKey.get(link) === key) return;
       this.sentKey.set(link, key);

@@ -42,8 +42,6 @@ async function start(opts: { limits?: Partial<Limits>; maxTables?: number; now?:
     emptyMs: 600_000,
     maxAgeMs: 43_200_000,
     botDelay: 0,
-    // Testerna använder Chicago och Plump, som är parkerade.
-    allowParked: true,
     now: opts.now,
     // Testerna kommer alla från 127.0.0.1, så platsgränsen per IP höjs om testet inte gäller den.
     limits: { ...DEFAULT_LIMITS, seatsPerIp: 10, ...opts.limits },
@@ -369,7 +367,7 @@ describe('bordstjänsten', () => {
 
   it('vid öppna bord får en IP högst seatsPerIp platser; privata bord påverkas inte', async () => {
     const { url } = await start({ limits: { seatsPerIp: 2 } });
-    const open = await createTable(url, { name: '', game: 'chicago', open: true }, { createSocket });
+    const open = await createTable(url, { name: '', game: 'hjarter', open: true }, { createSocket });
     const host = join(url, open.code, 'X', open.token);
     const second = join(url, open.code, 'X');
     await waitFor(() => host.client.seat.value !== null && second.client.seat.value !== null);
@@ -384,7 +382,7 @@ describe('bordstjänsten', () => {
     other.onStatus((st) => st === 'ansluten' && otherClient.hello('Y'));
     await waitFor(() => otherClient.seat.value !== null);
 
-    const priv = await createTable(url, { name: 'Anna', game: 'chicago' }, { createSocket });
+    const priv = await createTable(url, { name: 'Anna', game: 'hjarter' }, { createSocket });
     const players = [join(url, priv.code, 'Anna', priv.token), join(url, priv.code, 'Bo'), join(url, priv.code, 'Cia')];
     await waitFor(() => players.every((p) => p.client.seat.value !== null));
   });
@@ -452,7 +450,7 @@ describe('listan över öppna bord', () => {
   it('visar öppna bord för tillåten origin, räknas om högst en gång per sekund', async () => {
     const clock = fakeClock();
     const { url, http } = await start({ now: clock.now });
-    const a = await createTable(url, { name: 'Anna', game: 'plump', open: true }, { createSocket });
+    const a = await createTable(url, { name: 'Anna', game: 'hjarter', open: true }, { createSocket });
     await createTable(url, { name: 'Bo', game: 'enkortskille' }, { createSocket });
     const anna = join(url, a.code, 'Anna', a.token);
     await waitFor(() => anna.statuses.includes('ansluten') && !!anna.client.lobby.value);
@@ -463,7 +461,7 @@ describe('listan över öppna bord', () => {
     expect(res.headers.get('cache-control')).toBe('max-age=2');
     const list = await res.json();
     expect(list).toEqual({
-      lobby: [{ code: a.code, name: expect.any(String), game: 'plump', players: 1, max: 7, turnSeconds: 30, quick: false, customRules: false }],
+      lobby: [{ code: a.code, name: expect.any(String), game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false }],
       pagar: [],
       antal: {},
     });

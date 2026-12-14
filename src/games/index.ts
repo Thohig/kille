@@ -1,19 +1,15 @@
-import { chicago } from './chicago';
 import { hjarter } from './hjarter';
-import { mahjong } from './mahjong';
 import { enkortskille, esskille } from './kille';
-import { plump } from './plump';
 import type { AnyGameDef, GameId } from './types';
-import { vandatta } from './vandatta';
 
 export type { AnyGameDef, GameDef, GameId, BaseView, BaseAction, Phase } from './types';
 
 /**
- * Alla spel som värden kan köra, även de parkerade (allt utom Enkortskille och Esskille), så att sparade bord och
- * partier med dem läses in och går att spela klart. Vad som syns och får skapas avgör
- * `pickableGames` och `canCreateGame`.
+ * Alla spel som värden kan köra, även parkerade (just nu inga), så att sparade bord och partier
+ * med dem läses in och går att spela klart. Vad som syns och får skapas avgör `pickableGames` och
+ * `canCreateGame`.
  */
-export const GAMES: AnyGameDef[] = [enkortskille, esskille, vandatta, chicago, hjarter, plump, mahjong];
+export const GAMES: AnyGameDef[] = [enkortskille, esskille, hjarter];
 
 /** Spelen med ett kort var och Enkortskilles motor och bord. */
 export function isOneCardGame(id: GameId): id is 'enkortskille' | 'esskille' {
