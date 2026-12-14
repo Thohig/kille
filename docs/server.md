@@ -302,7 +302,7 @@ Filerna finns i [`deploy/`](../deploy):
 
 | Fil | Hamnar i | Gör |
 |---|---|---|
-| `kille-bord.service` | `/etc/systemd/system/` | Kör `/opt/kille-bord/main.mjs` med `DynamicUser`, på 127.0.0.1:8787, högst 256 MB. Borden sparas i `/var/lib/kille-bord/bord` (`StateDirectory`, mode 700). Startar först när `main.mjs` finns. |
+| `kille-bord.service` | `/etc/systemd/system/` | Kör `/opt/kille-bord/main.mjs` med `DynamicUser`, på 127.0.0.1:8787, högst 256 MB och en processor (`CPUQuota=100%`). `IPAccounting=yes` låter trafikvakten i serverrepot se tjänstens trafik. Borden sparas i `/var/lib/kille-bord/bord` (`StateDirectory`, mode 700). Startar först när `main.mjs` finns. |
 | `kille-bord-deploy` | `/usr/local/bin/` | Det enda utläggningsnyckeln får köra (se nedan). |
 | `installera.sh` | körs en gång | Skapar `kille-deploy`, mappar, sudo-regeln och tjänsten. Rör inte Caddy, men säger till om Caddy inte skickar `/kille` vidare. Går att köra igen. |
 

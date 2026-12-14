@@ -29,6 +29,12 @@ ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 MemoryMax=256M
+# Högst en av serverns två processorer, så att de andra spelen alltid får plats
+# (docs/gemensam-server.md i serverrepot).
+CPUQuota=100%
+# Räknar tjänstens trafik, så att trafikvakten i serverrepot ser vilket spel
+# som skickar mest.
+IPAccounting=yes
 
 [Install]
 WantedBy=multi-user.target
