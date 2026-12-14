@@ -3,10 +3,11 @@
 #
 #   sh installera.sh "<publik nyckel för utläggningen>"
 #
-# Filerna kille-bord.service, kille.caddy och kille-bord-deploy ska ligga i samma mapp som
-# skriptet. Reläet för Midsommarnattens tjuv och resten av Caddyfile lämnas orörda; bara en
-# import-rad läggs till i webbplatsblocket. Själva tjänsten (main.mjs) kommer med första
-# utläggningen från GitHub Actions.
+# Filerna kille-bord.service och kille-bord-deploy ska ligga i samma mapp som skriptet. Servern
+# ska redan vara uppsatt med cloud-init.yaml från serverrepot (thohig-server-hetzner), där Caddy
+# redan skickar /kille* till 127.0.0.1:8787. Skriptet rör inte Caddy, ufw eller de andra spelen.
+# Själva tjänsten (main.mjs) kommer med första utläggningen från GitHub Actions.
+# docs/gemensam-server.md.
 set -eu
 cd "$(dirname "$0")"
 
@@ -42,45 +43,12 @@ install -m 644 kille-bord.service /etc/systemd/system/kille-bord.service
 systemctl daemon-reload
 systemctl enable kille-bord > /dev/null
 
-# 3. Caddy: /kille* till tjänsten, i samma webbplatsblock som reläet.
-install -m 644 kille.caddy /etc/caddy/kille.caddy
-CF=/etc/caddy/Caddyfile
-if ! grep -q 'import /etc/caddy/kille.caddy' "$CF"; then
-  cp "$CF" "$CF.fore-kille"
-  # Första webbplatsblocket med ett namn (inte http://).
-  awk 'done != 1 && /^[^#[:space:]][^[:space:]]* \{$/ && $0 !~ /^http:/ { print; print "\timport /etc/caddy/kille.caddy"; done = 1; next } { print }' "$CF.fore-kille" > "$CF"
-  if ! grep -q 'import /etc/caddy/kille.caddy' "$CF" || ! caddy validate --config "$CF" --adapter caddyfile > /dev/null 2>&1; then
-    cp "$CF.fore-kille" "$CF"
-    echo "Kunde inte lägga till Kille i Caddyfile; den är återställd." >&2
-    exit 1
-  fi
-fi
-caddy validate --config "$CF" --adapter caddyfile > /dev/null 2>&1
-
-# Redan inläst? Då behövs ingen omladdning.
+# 3. Caddy hör till serverrepot och har vägen /kille* från början. Kontrollera bara att den finns.
 if curl -fsS -m 3 "${CADDY_ADMIN:-http://127.0.0.1:2019}/config/" 2> /dev/null | grep -q '127.0.0.1:8787'; then
-  echo "Caddy skickar redan /kille till tjänsten."
-  echo "Klart. Tjänsten startar vid första utläggningen."
-  exit 0
+  echo "Caddy skickar /kille till tjänsten."
+else
+  echo "Obs: Caddy skickar inte /kille till 127.0.0.1:8787. Lägg ut Caddyfile från serverrepot" >&2
+  echo "(caddy/installera.sh där); det här skriptet rör inte Caddy." >&2
 fi
-
-# En omladdning stänger pågående WebSocket-förbindelser genom Caddy, även reläets webbspelare
-# (Macarna går direkt till 8661 och märker inget). Vänta därför tills ingen spelar, som reläets
-# egen uppdatering gör. Svarar reläet inte alls spelar ingen heller.
-RELA="${RELA_HALSA:-http://127.0.0.1:8660/health}"
-MAX_MIN="${KILLE_VANTA_MIN:-120}"
-SLUT=$(( $(date +%s) + MAX_MIN * 60 ))
-while :; do
-  SVAR=$(curl -fsS -m 3 "$RELA" 2> /dev/null || true)
-  if [ -z "$SVAR" ] || printf '%s' "$SVAR" | grep -q '"connections":0[,}]'; then break; fi
-  if [ "$(date +%s)" -ge "$SLUT" ]; then
-    echo "Någon spelar fortfarande på reläet efter $MAX_MIN minuter. Caddy är inte omladdad;" >&2
-    echo "kör skriptet igen senare. (Caddyfile är redan ändrad och kontrollerad.)" >&2
-    exit 2
-  fi
-  echo "Någon spelar på reläet; väntar…"
-  sleep "${KILLE_VANTA_SEK:-30}"
-done
-systemctl reload caddy
 
 echo "Klart. Tjänsten startar vid första utläggningen."

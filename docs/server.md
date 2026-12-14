@@ -292,30 +292,29 @@ Inget av detta rör regelmotorn eller spelen.
 Servern heter **github pages server** i Hetzners konsol (namnbytt 2026-12-12).
 
 Undersökt 2026-12-12 (bara läst, inget ändrat): Ubuntu 26.04, x86_64, 4 GB minne, Node 22 och
-Caddy 2.6 från cloud-init för reläet. Brandväggen släpper in 22, 80, 443 och reläets 8661.
-Reläet lyssnar på 127.0.0.1:8660 och nås via `/net`, `/health` och `/mac*`.
+Caddy 2.6. Brandväggen släpper in 22, 80, 443 och reläets 8661. Reläet lyssnar på
+127.0.0.1:8660 och nås via `/net`, `/health` och `/mac*`.
 
-Bordstjänsten läggs bredvid utan att röra reläet. Filerna finns i [`deploy/`](../deploy):
+Sedan 2026-12-14 ägs grunden av serverns eget repo, `thohig-server-hetzner`: Ubuntu, Node, Caddy
+med alla spelens vägar (också `/kille*` till 127.0.0.1:8787) och brandväggen
+([gemensam-server.md](gemensam-server.md)). Kille äger bara tjänsten, utläggningen och koden.
+Filerna finns i [`deploy/`](../deploy):
 
 | Fil | Hamnar i | Gör |
 |---|---|---|
 | `kille-bord.service` | `/etc/systemd/system/` | Kör `/opt/kille-bord/main.mjs` med `DynamicUser`, på 127.0.0.1:8787, högst 256 MB. Borden sparas i `/var/lib/kille-bord/bord` (`StateDirectory`, mode 700). Startar först när `main.mjs` finns. |
-| `kille.caddy` | `/etc/caddy/` | `handle /kille*` till 127.0.0.1:8787. Importeras med en rad i reläets webbplatsblock. |
 | `kille-bord-deploy` | `/usr/local/bin/` | Det enda utläggningsnyckeln får köra (se nedan). |
-| `installera.sh` | körs en gång | Skapar `kille-deploy`, mappar, sudo-regeln, tjänsten och Caddy-raden. Kontrollerar Caddyfile med `caddy validate` och återställer den om något går fel. Laddar om Caddy först när ingen spelar på reläet (se nedan). Går att köra igen. |
+| `installera.sh` | körs en gång | Skapar `kille-deploy`, mappar, sudo-regeln och tjänsten. Rör inte Caddy, men säger till om Caddy inte skickar `/kille` vidare. Går att köra igen. |
 
 Ingen ny port öppnas: allt går genom Caddy på 443.
 
-**Reläet påverkas inte**, med ett undantag: när Caddy laddas om stängs pågående WebSocket-förbindelser
-genom Caddy, även reläets webbspelare (Macarna går direkt till 8661 och märker inget). Det sker bara
-vid installationen; utläggningar av Kille rör inte Caddy. `installera.sh` gör därför som reläets
-egen uppdatering och väntar tills `/health` visar `"connections":0` (var 30:e sekund, högst
-`KILLE_VANTA_MIN` = 120 minuter). Svarar reläet inte alls laddas Caddy om direkt. Går tiden ut
-avslutas skriptet med kod 2 utan omladdning, och det går att köra igen. Är Kille redan inläst i
-Caddy (kontrolleras via Caddys admin-API) laddas inget om.
+**Reläet och Ormtornet påverkas inte.** Varken installationen eller utläggningarna av Kille rör
+Caddy. En omladdning av Caddy stänger pågående WebSocket-förbindelser i alla spel; den görs bara
+från serverrepot, med `caddy/installera.sh` där, som väntar tills hälsan i alla tre spelen visar
+att ingen spelar (för Kille `"bord":0` i `/kille/halsa`).
 
-Byggs servern om från reläets `cloud-init.yaml` skrivs Caddyfile om och Kille-raden försvinner.
-Kör då `installera.sh` igen.
+Byggs servern om sätts grunden upp från serverrepot först. Vägen `/kille*` finns då redan, och
+`installera.sh` körs som vanligt.
 
 ## Utläggning med GitHub Actions
 
@@ -354,7 +353,7 @@ Görs en gång. Steg 1–3 ändrar servern och GitHub, och görs bara efter äga
 1. **Nyckel för utläggningen**, skapad lokalt och bara för det här:
    `ssh-keygen -t ed25519 -N '' -C kille-deploy -f kille-deploy`.
 2. **Servern:** kopiera `deploy/` dit och kör `sh installera.sh "$(cat kille-deploy.pub)"` som root.
-   Skriptet väntar med att ladda om Caddy tills ingen spelar på reläet.
+   Caddy rörs inte; vägen `/kille*` kommer från serverrepot.
 3. **GitHub:** skapa environment `bordstjanst` (bara `main`) med `KILLE_SSH_KEY` (innehållet i
    `kille-deploy`), `KILLE_SSH_HOST` (IP-adressen) och `KILLE_SSH_KNOWN_HOSTS`
    (`ssh-keyscan -t ed25519 <ip>`, jämfört med serverns egen nyckel). Lägg till repo-hemligheten
@@ -363,9 +362,9 @@ Görs en gång. Steg 1–3 ändrar servern och GitHub, och görs bara efter äga
 4. **Första utläggningen:** kör workflowen (push till `main` eller *Run workflow*). Kontrollera
    `https://<ip-med-bindestreck>.sslip.io/kille/halsa` och att "På servern" syns på sidan.
 
-**Gå tillbaka:** `systemctl disable --now kille-bord`, ta bort import-raden ur Caddyfile (eller
-lägg tillbaka `Caddyfile.fore-kille`) och `systemctl reload caddy`. Utan `VITE_BORD_URL` byggs
-sidan som förut, med bara rum.
+**Gå tillbaka:** `systemctl disable --now kille-bord`. Vägen i Caddy får stå kvar och svarar 502
+utan tjänsten, så Caddy behöver inte laddas om. Utan `VITE_BORD_URL` byggs sidan som förut, med
+bara rum.
 
 ## Säkerhet
 
