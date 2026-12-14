@@ -188,11 +188,14 @@ allt dessutom med `--k` efter skärmen ([`styles.css`](../src/ui/styles.css)):
 | Skärm (minst bredd × höjd) | `--k` | Spelytans bredd |
 |---|---|---|
 | Mindre | 1 | 480 px |
-| 768 × 760 | 1,25 | 480 px |
+| 768 × 900 | 1,25 | 480 px |
 | 1024 bred | (som ovan) | 760 px |
-| 1100 × 900 | 1,5 | 760 px |
+| 1100 × 980 | 1,5 | 760 px |
 | 1500 bred | (som ovan) | 900 px |
-| 1500 × 1050 | 1,75 | 900 px |
+| 1500 × 1060 | 1,75 | 900 px |
+
+Höjdgränserna är valda så att en kille-runda med dragknapparna ryms utan att skrolla. I ett
+lägre fönster stannar dragknapparna (`.drag`, `.resultat`) kvar i nederkanten.
 
 **Från 1024 px bredd** dessutom:
 

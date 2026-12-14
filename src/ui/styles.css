@@ -73,7 +73,7 @@ p { margin: 0; }
 .btn-diskret { background: var(--natt-2); color: var(--papper); }
 .btn-ikon { min-width: 48px; padding: 0; background: transparent; color: var(--papper); font-size: 1.4rem; }
 .btn-bred { width: 100%; }
-.knapprad { display: flex; gap: 12px; }
+.knapprad { display: flex; flex-wrap: wrap; gap: 12px; }
 .knapprad > .btn { flex: 1; }
 .knappar { display: flex; flex-direction: column; gap: 12px; }
 
@@ -446,23 +446,34 @@ input[type='text']::placeholder { color: var(--dampad); }
 /* ── Större kort på stora skärmar ────────────────────────────
    --k skalar alla kort i spelet (kortens --s räknas från den). Kräver både
    bredd och höjd, så att korten inte växer ur en bred men låg skärm.
+   Höjdgränserna är satta så att en kille-runda med knapparna ryms utan att
+   skrolla: 1,25 behöver cirka 870 px, 1,5 cirka 945 px och 1,75 cirka 1020 px.
    --bredd är spelytans maxbredd; startsidan och formulären behåller 480 px. */
 .spel-yta .chip { min-width: calc(84px * var(--k, 1)); max-width: calc(110px * var(--k, 1)); }
 .spel-yta .stick { min-height: calc(130px * var(--k, 1)); }
 .spel-yta .drag, .spel-yta .resultat { width: 100%; max-width: 560px; align-self: center; }
-@media (min-width: 768px) and (min-height: 760px) {
+/* I ett lågt fönster stannar dragknapparna i nederkanten i stället för att hamna under den. */
+.spel-yta .drag, .spel-yta .resultat {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  margin-bottom: -12px;
+  background: linear-gradient(to bottom, rgba(20, 33, 61, 0), var(--natt) 12px);
+}
+@media (min-width: 768px) and (min-height: 900px) {
   .spel-yta { --k: 1.25; }
 }
 @media (min-width: 1024px) {
   .spel-yta { --bredd: 760px; }
 }
-@media (min-width: 1100px) and (min-height: 900px) {
+@media (min-width: 1100px) and (min-height: 980px) {
   .spel-yta { --k: 1.5; }
 }
 @media (min-width: 1500px) {
   .spel-yta { --bredd: 900px; }
 }
-@media (min-width: 1500px) and (min-height: 1050px) {
+@media (min-width: 1500px) and (min-height: 1060px) {
   .spel-yta { --k: 1.75; }
 }
 
