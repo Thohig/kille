@@ -44,31 +44,15 @@ describe('kortlekar', () => {
   it('röda färger i hörnet har minst 4.5:1 i kontrast', () => {
     for (const t of THEMES) {
       expect(contrast(SUIT_COLORS[t.id].cornerRed, t.tokens.cardBg), t.id).toBeGreaterThanOrEqual(4.5);
-      const black = SUIT_COLORS[t.id].cornerBlack;
-      if (black) expect(contrast(black, t.tokens.cardBg), `${t.id} svart`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it('Medeltiden, Svenskt 1700-tal och Klassisk går att välja, och Pappersklipp i december; standard är Medeltiden', () => {
-    const ids = (d: string) => availableThemes(new Date(`${d}T12:00`)).map((t) => t.id);
-    expect(ids('2026-06-01')).toEqual(['gravyr-medeltid', 'gravyr-1700', 'klassisk']);
-    // Bara i december.
-    expect(ids('2026-11-30')).not.toContain('pappersklipp');
-    expect(ids('2026-12-01')).toContain('pappersklipp');
-    expect(ids('2026-12-14')).toEqual(['gravyr-medeltid', 'gravyr-1700', 'klassisk', 'pappersklipp']);
-    expect(ids('2026-12-31')).toContain('pappersklipp');
-    expect(ids('2027-01-01')).not.toContain('pappersklipp');
+  it('bara Medeltiden, Svenskt 1700-tal och Klassisk går att välja; standard är Medeltiden', () => {
+    expect(availableThemes().map((t) => t.id)).toEqual(['gravyr-medeltid', 'gravyr-1700', 'klassisk']);
     expect(DEFAULT_THEME).toBe('gravyr-medeltid');
     expect(getTheme('finns-inte').id).toBe('gravyr-medeltid');
     // Parkerade lekar finns kvar och kan fortfarande ritas.
     for (const id of PARKED_THEMES) expect(getTheme(id).id).toBe(id);
-  });
-
-  it('spader och klöver har aldrig rött hörn eller namn i Pappersklipp', () => {
-    const html = cardFaceHtml(getTheme('pappersklipp'), 'sp-12');
-    expect(html).toContain('color:#2E2A28');
-    expect(html).not.toContain('color:#A61B1B');
-    expect(cardFaceHtml(getTheme('pappersklipp'), 'hj-12')).toContain('color:#A61B1B');
   });
 
   it('värde och namn har minst 4.5:1 i kontrast', () => {

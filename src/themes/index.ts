@@ -1,5 +1,5 @@
-import { isFrenchKind, isKnownKind, kindName as engineKindName, type CardKind, type FrenchKind } from '../engine/cards';
-import { frenchArt, frenchCorner, SUIT_COLORS, frenchTextColor } from './french';
+import { isFrenchKind, isKnownKind, kindName as engineKindName, type CardKind } from '../engine/cards';
+import { frenchArt, frenchCorner } from './french';
 import { deco } from './deco';
 import { gravyr1700, gravyrMedeltid } from './gravyr';
 import { klassisk } from './klassisk';
@@ -7,12 +7,11 @@ import { kurbits } from './kurbits';
 import { minimal } from './minimal';
 import { natt } from './natt';
 import { original } from './original';
-import { isChristmasSeason, pappersklipp } from './pappersklipp';
 import { isNumberKind, type Theme, type ThemeId } from './types';
 
 export type { Theme, ThemeId } from './types';
 
-export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco, gravyrMedeltid, gravyr1700, klassisk, pappersklipp];
+export const THEMES: Theme[] = [original, kurbits, minimal, natt, deco, gravyrMedeltid, gravyr1700, klassisk];
 
 export { installGravyrDefs } from './gravyr/defs';
 
@@ -21,16 +20,11 @@ export { installGravyrDefs } from './gravyr/defs';
  * går inte att välja. Ta bort en lek ur listan för att ta tillbaka den.
  */
 export const PARKED_THEMES: readonly ThemeId[] = ['original', 'kurbits', 'minimal', 'natt', 'deco'];
-/** Säsongslekar: går bara att välja när funktionen säger ja. Ett sparat val utanför säsongen ger standardleken. */
-export const SEASONAL: Partial<Record<ThemeId, (d: Date) => boolean>> = {
-  pappersklipp: isChristmasSeason,
-};
 
-/** Lekarna som går att välja ett visst datum. */
-export function availableThemes(d: Date = new Date()): Theme[] {
-  return THEMES.filter((t) => !PARKED_THEMES.includes(t.id) && (SEASONAL[t.id]?.(d) ?? true));
+/** Lekarna som går att välja. */
+export function availableThemes(): Theme[] {
+  return THEMES.filter((t) => !PARKED_THEMES.includes(t.id));
 }
-/** Lekarna som går att välja nu (när sidan laddades). */
 export const AVAILABLE_THEMES: Theme[] = availableThemes();
 export const DEFAULT_THEME: ThemeId = 'gravyr-medeltid';
 
@@ -77,12 +71,6 @@ export function kindName(kind: CardKind): string {
   return engineKindName(kind);
 }
 
-/** Namnet på ett kort ur vanliga leken; i lekar med egen svart (Pappersklipp) i färgens kulör. */
-function nameSpan(theme: Theme, kind: FrenchKind): string {
-  const color = SUIT_COLORS[theme.id].cornerBlack ? frenchTextColor(theme.id, kind) : undefined;
-  return `<span class="kort-name kort-name-fransk"${color ? ` style="color:${color}"` : ''}>${kindName(kind)}</span>`;
-}
-
 /** Hela kortets framsida som HTML. Används av kortkomponenten och testerna. */
 export function cardFaceHtml(theme: Theme, kind: CardKind): string {
   // Sorten byggs in i HTML:en. En okänd sort (t.ex. från en värd som ändrat sin klient) visas som baksida.
@@ -91,7 +79,7 @@ export function cardFaceHtml(theme: Theme, kind: CardKind): string {
     return (
       frenchCorner(theme.id, kind) +
       `<div class="kort-art">${frenchArt(theme.id, kind)}</div>` +
-      nameSpan(theme, kind)
+      `<span class="kort-name kort-name-fransk">${kindName(kind)}</span>`
     );
   }
   const figure = !isNumberKind(kind);

@@ -132,8 +132,6 @@ export const deck: Record<string, string> = {
   'Svenskt 1700-tal': 'Swedish 18th century',
   'Gravyr i sepia: harlekin, husar, postryttare och punsch.': 'Sepia engraving: harlequin, hussar, post rider and punch.',
   Klassisk: 'Classic',
-  Pappersklipp: 'Paper cut',
-  'Julleken: röda silhuetter klippta ur papper. Går bara att välja i december.': 'The Christmas deck: red silhouettes cut from paper. Only available in December.',
   'Dubbelhövdade figurer i rött, blått och gult, i den gamla svenska stilen.': 'Double-headed figures in red, blue and yellow, in the old Swedish style.',
 
   // Vad bilderna föreställer i varje lek (Theme.pictures)
@@ -163,13 +161,4 @@ export const deck: Record<string, string> = {
   'Värdshusvärden': 'The innkeeper',
   'Kransen': 'The wreath',
   'Pottan': 'The pot',
-  'Tomten': 'The tomte (Christmas gnome)',
-  'Domherren': 'The bullfinch',
-  'Pepparkaksgubben': 'The gingerbread man',
-  'Julgrisen': 'The Christmas pig',
-  'Julbocken': 'The Yule goat',
-  'Stugan i snön': 'The cottage in the snow',
-  'Adventskransen': 'The Advent wreath',
-  'Glöggkastrullen': 'The mulled-wine pot',
-  'Lussekatten': 'The saffron bun',
 };
