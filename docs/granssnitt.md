@@ -209,7 +209,7 @@ fel, till exempel i privat läge).
 | `kille.namn` | Ditt namn |
 | `kille.spel` | Senast valda spel |
 | `kille.regler.<spel>` | Senaste husreglerna per spel |
-| `kille.parti.lokalt` | Pågående parti på den här enheten (värdens snapshot) |
+| `kille.parti.lokalt` | Pågående parti på den här enheten (värdens snapshot). Sparas även i `sessionStorage`, och en omladdning läser flikens eget parti först, så två flikar med var sitt parti inte tar över varandras |
 | `kille.rum.<KOD>` | Värdens snapshot för ett rum |
 | `kille.token.<KOD>` | Din token i ett rum, för att få tillbaka din plats |
 | `kille.bordtoken.<KOD>` | Din token vid ett bord på servern (även i `sessionStorage`, så att två flikar blir två spelare) |

@@ -248,6 +248,13 @@ input[type='text']::placeholder { color: var(--dampad); }
   position: relative;
   transition: border-color 0.2s ease;
 }
+/* Hjärter: "13 kort" och "0 stick" bryts som hela delar, aldrig mitt i. */
+.chip-rader { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.4em; text-align: center; }
+.chip-rader > span { white-space: nowrap; }
+/* Smal skärm: upp till fyra motspelare delar på bredden i stället för att skrolla ut över kanten. */
+@media (max-width: 479.98px) {
+  .spel-yta .motspelare .chip { flex: 1 1 0; min-width: 70px; }
+}
 .chip-namn { font-weight: 600; font-size: 0.875rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-granne { border-color: var(--ockra); }
 .chip-tur { box-shadow: 0 0 0 2px var(--papper) inset; }

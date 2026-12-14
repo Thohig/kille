@@ -62,7 +62,8 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
   useEffect(() => setSelected(null), [view.currentPlayer, view.hand.length]);
 
   const lastTrick = lastTrickOf(view);
-  const showingLast = view.trick.length === 0 && lastTrick && view.phase === 'playing';
+  // Efter given visas sista sticket kvar, så att man ser hur den avgjordes.
+  const showingLast = view.trick.length === 0 && !!lastTrick && (view.phase !== 'playing' || view.stage === 'play');
   const trickPlays: Play[] = showingLast ? lastTrick!.plays : (view.trick as Play[]);
 
   // ── Status ──
@@ -112,7 +113,9 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
             <div class={`chip ${view.currentPlayer === p.id ? 'chip-tur' : ''} ${p.out ? 'chip-ute' : ''}`} key={p.id} style={arcStyle(i, opponents.length)} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
               <span class="chip-namn">{p.name}</span>
               <span class="liten" aria-label={t('{n} poäng', { n: p.score })}>{p.score} p{p.roundPoints ? ` (+${p.roundPoints})` : ''}</span>
-              <span class="liten dampad">{t('{cards} kort · {tricks} stick', { cards: p.cardCount, tricks: p.tricksWon })}</span>
+              <span class="liten dampad chip-rader">
+                <span>{t('{n} kort', { n: p.cardCount })}</span> <span>{t('{tricks} stick', { tricks: p.tricksWon })}</span>
+              </span>
               <span class="etiketter">
                 {p.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
                 {p.out && <span class="etikett etikett-ute">{t('Ute')}</span>}
@@ -170,26 +173,32 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
       {me && (
         <div class="rad" style="min-height:auto;justify-content:center">
           <strong>{me.name}</strong>
-          <span>{t('{n} poäng', { n: me.score })}</span>
+          <span>{t('{n} poäng', { n: me.score })}{me.roundPoints ? ` (+${me.roundPoints})` : ''}</span>
+          <span class="dampad">{t('{tricks} stick', { tricks: me.tricksWon })}</span>
           {me.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
         </div>
       )}
 
-      {canPass && (
-        <button class="btn btn-primar btn-bred tona-in" disabled={passSel.length !== 3} onClick={givePass}>
-          {passSel.length === 3 ? t('Ge tre kort till {name}', { name: view.passTo ? name(view.passTo) : '…' }) : t('Välj {n} kort till', { n: 3 - passSel.length })}
-        </button>
-      )}
       {view.stage === 'pass' && view.yourPass && (
         <p class="dampad liten" style="text-align:center">{t('Du ger {cards}.', { cards: joinNames(view.yourPass.map(cardName).map((n) => n.toLowerCase())) })}</p>
       )}
       {view.stage === 'play' && view.trickNumber === 1 && view.received.length > 0 && (
         <p class="dampad liten" style="text-align:center">{t('Du fick {cards} (markerade).', { cards: joinNames(view.received.map(cardName).map((n) => n.toLowerCase())) })}</p>
       )}
+      {/* Knappen stannar i nederkanten (.drag), så den syns även när handen tar två rader i mobilen. */}
+      {canPass && (
+        <div class="drag tona-in">
+          <button class="btn btn-primar" disabled={passSel.length !== 3} onClick={givePass}>
+            {passSel.length === 3 ? t('Ge tre kort till {name}', { name: view.passTo ? name(view.passTo) : '…' }) : t('Välj {n} kort till', { n: 3 - passSel.length })}
+          </button>
+        </div>
+      )}
       {myTurn && selected !== null && (
-        <button class="btn btn-primar btn-bred tona-in" onClick={() => play(selected)}>
-          {t('Spela {card}', { card: cardName(view.hand.find((c) => c.id === selected)!) })}
-        </button>
+        <div class="drag tona-in">
+          <button class="btn btn-primar" onClick={() => play(selected)}>
+            {t('Spela {card}', { card: cardName(view.hand.find((c) => c.id === selected)!) })}
+          </button>
+        </div>
       )}
       {myTurn && selected === null && playable.size > 0 && <p class="dampad liten" style="text-align:center">{t('Tryck på ett kort för att välja det.')}</p>}
 
