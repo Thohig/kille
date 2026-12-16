@@ -7,6 +7,7 @@ import { DISCONNECT_GRACE_MS, HOST_AWAY_MS, QUICK_WAIT_MS } from '../src/net/hos
 import { cardsVisibleIn } from '../src/net/testHelpers';
 import { createTable, openTable, parseListing, quickPlay, serviceUrl, type SocketLike, type TableStatus } from '../src/net/ws';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { BUSY, CLOSING_WARNING_MS, DEFAULT_LIMITS, ipKey, netKey, startServer, type Limits, type RunningServer } from './app';
@@ -224,6 +225,39 @@ describe('bordstjänsten', () => {
     expect(other.headers.get('access-control-allow-origin')).toBeNull();
   });
 
+  it('överlever en trasig adress i förfrågan', async () => {
+    const { server } = await start();
+    const raw = (line: string) =>
+      new Promise<string>((resolve) => {
+        const sock = net.connect(server.port, '127.0.0.1', () => sock.write(`${line}\r\nHost: x\r\nConnection: close\r\n\r\n`));
+        let out = '';
+        sock.on('data', (d) => (out += d));
+        sock.on('close', () => resolve(out));
+        sock.on('error', () => resolve(out));
+      });
+    expect(await raw('GET //kille:99999/halsa HTTP/1.1')).toMatch(/^HTTP\/1\.1 400/);
+    expect(await raw('GET // HTTP/1.1')).toMatch(/^HTTP\/1\.1 400/);
+    // Tjänsten lever kvar.
+    const ok = await fetch(`http://127.0.0.1:${server.port}/kille/halsa`, { headers: { origin: ORIGIN } });
+    expect(ok.status).toBe(200);
+  });
+
+  it('visar serverns nej när bordet är fullt i stället för att verka borta', async () => {
+    const { url } = await start({ limits: { perTable: 1 } });
+    const t = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
+    const first = join(url, t.code, 'Anna', t.token);
+    await waitFor(() => first.client.seat.value !== null);
+    const second = join(url, t.code, 'Bo');
+    await waitFor(() => second.statuses.includes('nekad'));
+    expect(second.conn.refusal()).toBe('Bordet är fullt.');
+    expect(second.statuses).not.toContain('server-borta');
+    // När platsen blir ledig kommer den in.
+    first.client.close();
+    first.conn.close();
+    await waitFor(() => second.statuses.at(-1) === 'ansluten', 8000);
+    expect(second.conn.refusal()).toBeNull();
+  });
+
   it('säger till när servern är full', async () => {
     const { url } = await start({ maxTables: 1 });
     await createTable(url, { name: 'A', game: 'enkortskille' }, { createSocket });
@@ -294,6 +328,35 @@ describe('bordstjänsten', () => {
     await quickPlay(url, 'enkortskille', { createSocket });
     expect(server.tables.get(b.code)).toBeUndefined();
     expect(server.tables.all().filter((t) => t.host.quick)).toHaveLength(1);
+  });
+
+  it('stänger inte egna tomma bord när det nya bordet ändå inte blir av', async () => {
+    const { url, server } = await start({ limits: { tablesPerIp: 1, createsPerMin: 1 } });
+    const req = { name: 'Anna', game: 'enkortskille' as const };
+    const a = await createTable(url, req, { createSocket });
+    await expect(createTable(url, req, { createSocket })).rejects.toThrow(BUSY);
+    await expect(quickPlay(url, 'enkortskille', { createSocket })).rejects.toThrow(BUSY);
+    expect(server.tables.get(a.code)).toBeDefined();
+  });
+
+  it('stänger inte egna tomma bord när det nya bordet inte går att skapa', async () => {
+    const { url, server } = await start({ limits: { tablesPerIp: 1 } });
+    const a = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
+    await expect(createTable(url, { name: '', game: 'enkortskille' }, { createSocket })).rejects.toThrow('Skriv ditt namn.');
+    expect(server.tables.get(a.code)).toBeDefined();
+    // Ett giltigt bord får plats, och då stängs det tomma.
+    await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
+    expect(server.tables.get(a.code)).toBeUndefined();
+  });
+
+  it('också när servern är full stängs egna tomma bord först när det nya bordet blir av', async () => {
+    const { url, server } = await start({ limits: { tablesPerIp: 1 }, maxTables: 1 });
+    const b = await createTable(url, { name: 'Bo', game: 'enkortskille' }, { createSocket });
+    await expect(createTable(url, { name: '', game: 'enkortskille' }, { createSocket })).rejects.toThrow('Skriv ditt namn.');
+    expect(server.tables.get(b.code)).toBeDefined();
+    await createTable(url, { name: 'Bo', game: 'enkortskille' }, { createSocket });
+    expect(server.tables.get(b.code)).toBeUndefined();
+    expect(server.tables.size).toBe(1);
   });
 
   it('räknar IPv6 per /64', () => {

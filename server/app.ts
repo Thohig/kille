@@ -191,22 +191,31 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   const createdBy = new Map<string, { ip: string; net: string | null; open: boolean }>();
   const ownedBy = (key: string) => [...createdBy].filter(([, o]) => o.ip === key || o.net === key);
   /**
-   * Får ip skapa ett bord till? Gränsen gäller både IP:n och dess nät. Är den nådd stängs först
-   * egna bord där ingen spelare är ansluten (t.ex. ett parti man just lämnat), så att den som
-   * spelar igen inte stoppas av dem.
+   * Får ip skapa ett bord till? Gränsen gäller både IP:n och dess nät. Är den nådd får egna bord
+   * där ingen spelare är ansluten (t.ex. ett parti man just lämnat) ge plats, så att den som spelar
+   * igen inte stoppas av dem. Svarar vilka bord som då ska stängas, eller null om det inte finns plats.
+   * Inget stängs här: det gör closeAll först när det nya bordet säkert blir av.
    */
-  const roomFor = (ip: string) =>
-    keys(ip).every(([key, f]) => {
+  const planRoom = (ip: string): Table[] | null => {
+    const plan = new Set<Table>();
+    for (const [key, f] of keys(ip)) {
       const max = limits.tablesPerIp * f;
-      let own = ownedBy(key).map(([code]) => tables.get(code)!);
+      let own = ownedBy(key)
+        .map(([code]) => tables.get(code)!)
+        .filter((t) => !plan.has(t));
       for (const t of own) {
         if (own.length < max) break;
         if (tables.hasPlayers(t)) continue;
-        tables.close(t, 'tom');
+        plan.add(t);
         own = own.filter((o) => o !== t);
       }
-      return own.length < max;
-    });
+      if (own.length >= max) return null;
+    }
+    return [...plan];
+  };
+  const closeAll = (plan: Table[]) => {
+    for (const t of plan) if (tables.get(t.code) === t) tables.close(t, 'tom');
+  };
   const openFull = (ip: string) => keys(ip).some(([key, f]) => ownedBy(key).filter(([, o]) => o.open).length >= limits.openPerIp * f);
   /** Har förbindelsen svarat på senaste pingen? */
   const alive = new WeakMap<WebSocket, boolean>();
@@ -236,6 +245,15 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
     log(`bord ${reason === 'avslut' ? 'avslutat' : 'stängt'} (${reason}), ${tables.size} kvar`);
   });
 
+  /** En trasig adress (t.ex. `//kille:99999/`) får new URL att kasta; utan fångst dör hela tjänsten. */
+  const parseUrl = (raw: string | undefined): URL | null => {
+    try {
+      return new URL(raw ?? '/', 'http://localhost');
+    } catch {
+      return null;
+    }
+  };
+
   /** Listan räknas om högst en gång per sekund, hur många som än frågar. */
   let listCache: { at: number; body: string } | null = null;
   const listBody = () => {
@@ -245,7 +263,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
   };
 
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://localhost');
+    const url = parseUrl(req.url);
+    if (!url) return void res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Felaktig adress');
     const json = (cache: string, body: string) => {
       const origin = req.headers.origin;
       const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Cache-Control': cache, Vary: 'Origin' };
@@ -268,7 +287,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
       socket.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\n\r\n`);
       socket.destroy();
     };
-    const url = new URL(req.url ?? '/', 'http://localhost');
+    const url = parseUrl(req.url);
+    if (!url) return reject(400, 'Bad Request');
     if (url.pathname !== config.path) return reject(404, 'Not Found');
     if (!allowed(req.headers.origin)) return reject(403, 'Forbidden');
     if (wss.clients.size >= limits.maxConnections) return reject(503, 'Service Unavailable');
@@ -324,7 +344,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           reply({ t: 'fel', message: `Du har redan ${limits.openPerIp} öppna bord. Skapa ett privat bord i stället.` });
           return ws.close(1000);
         }
-        if (!roomFor(ip)) {
+        const plan = planRoom(ip);
+        if (!plan) {
           reply({ t: 'fel', message: TOO_MANY_TABLES });
           return ws.close(1000);
         }
@@ -333,7 +354,9 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           return ws.close(1000);
         }
         try {
-          const { code, token } = tables.create(msg as unknown as CreateRequest, ip);
+          // De gamla borden stängs först när det nya säkert blev av; de räknas inte mot maxTables.
+          const { code, token } = tables.create(msg as unknown as CreateRequest, ip, plan.length);
+          closeAll(plan);
           createdBy.set(code, { ip, net: netKey(ip), open });
           log(`${open ? 'öppet ' : ''}bord skapat, ${tables.size} totalt`);
           reply({ t: 'skapat', code, token });
@@ -348,7 +371,17 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           return ws.close(1008);
         }
         try {
-          const { code, token, created } = tables.quickPlay(msg.game as GameId, () => roomFor(ip) && anyCreate(), ip);
+          const { code, token, created } = tables.quickPlay(
+            msg.game as GameId,
+            () => {
+              const plan = planRoom(ip);
+              if (!plan) return false;
+              const ok = anyCreate();
+              if (ok === true) closeAll(plan);
+              return ok;
+            },
+            ip,
+          );
           if (created) {
             // Snabbbord räknas inte mot openPerIp, bara mot tablesPerIp.
             createdBy.set(code, { ip, net: netKey(ip), open: false });

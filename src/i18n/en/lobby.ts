@@ -84,10 +84,12 @@ export const lobby: Record<string, string> = {
     'Server tables aren’t available in this version of Kille. Ask the person who invited you to create a room instead.',
   'Gå med': 'Join',
   'Tillbaka': 'Back',
+  'Rummet kan inte öppnas. Det sparade partiet går inte att läsa.': 'The room can’t be opened. The saved game can’t be read.',
   'Bord {code}': 'Table {code}',
   'Bordet i {place}': 'Table at {place}',
   'Anslutningen bröts. Försöker igen…': 'Connection lost. Retrying…',
   'Servern svarar inte. Försöker igen…': 'The server isn’t responding. Retrying…',
+  'Försöker igen…': 'Retrying…',
   'Lämna bordet?': 'Leave the table?',
   'Lämna bordet? AI:n spelar resten av partiet åt dig. Du kan titta på och ta en ledig plats igen när partiet är slut.':
     'Leave the table? The AI will play the rest of the game for you. You can watch and take a free seat again when the game is over.',

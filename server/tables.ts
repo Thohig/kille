@@ -81,8 +81,9 @@ export class Tables {
    * Skapar ett bord med den som frågar som värd. `owner` (IP-adressen) räknas för platsgränsen
    * vid öppna bord. Kastar med en svensk text vid fel.
    */
-  create(req: CreateRequest, owner?: string): { code: string; token: string } {
-    if (this.tables.size >= this.config.maxTables) throw new Error('Servern är full just nu. Skapa ett rum i fliken i stället.');
+  /** `freeing`: så många bord stängs när det här har skapats, och räknas därför inte mot maxTables. */
+  create(req: CreateRequest, owner?: string, freeing = 0): { code: string; token: string } {
+    if (this.tables.size - freeing >= this.config.maxTables) throw new Error('Servern är full just nu. Skapa ett rum i fliken i stället.');
     const open = req.open === true;
     // Vid öppna bord ger tjänsten ett namn, så där behövs inget.
     if (!open && (typeof req.name !== 'string' || !req.name.trim())) throw new Error('Skriv ditt namn.');

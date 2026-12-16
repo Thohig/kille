@@ -21,6 +21,8 @@ export class GameClient<V = unknown> {
   /** Bordet på servern stängs vid closesAt (lokal tid), eftersom det har funnits i maxAgeHours timmar. */
   readonly closing = signal<{ closesAt: number; maxAgeHours: number } | null>(null);
   private unsub: () => void;
+  /** Token för platsen den här klienten fått, så länge sidan lever. En kopierad flik har den inte. */
+  private heldToken: string | null = null;
 
   constructor(
     private link: ClientLink,
@@ -32,6 +34,7 @@ export class GameClient<V = unknown> {
           this.welcomed.value = true;
           this.seat.value = msg.seat;
           if (msg.token) this.onToken?.(msg.token);
+          if (msg.seat && msg.token) this.heldToken = msg.token;
           if (!msg.seat) this.view.value = null;
           break;
         case 'lobby':
@@ -60,8 +63,13 @@ export class GameClient<V = unknown> {
     });
   }
 
+  /**
+   * Med samma token som klienten redan haft platsen med är det en återanslutning (resume): värden ger
+   * då tillbaka platsen fast den gamla förbindelsen inte märkts som bruten än.
+   */
   hello(name: string, token?: string): void {
-    this.link.send({ t: 'hello', name, token });
+    const resume = !!token && token === this.heldToken;
+    this.link.send(resume ? { t: 'hello', name, token, resume } : { t: 'hello', name, token });
   }
 
   act(action: ActionMsg | string): void {

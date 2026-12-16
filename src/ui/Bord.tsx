@@ -89,16 +89,18 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
 
   // "Du är värd nu" när värdskapet flyttar hit (inte för den som skapade bordet).
   const wasHost = useRef<boolean | null>(null);
+  const hasLobby = !!lobby;
   useEffect(() => {
-    if (!lobby || !you) return;
-    if (wasHost.current === false && isHost) {
-      setNewHost(true);
-      const t = setTimeout(() => setNewHost(false), 8000);
-      wasHost.current = isHost;
-      return () => clearTimeout(t);
-    }
+    if (!hasLobby || !you) return;
+    if (wasHost.current === false && isHost) setNewHost(true);
     wasHost.current = isHost;
-  }, [isHost, lobby, you]);
+  }, [isHost, hasLobby, you]);
+  // Egen effekt för att dölja beskedet: lobbyn ändras vid varje drag, och det får inte stoppa timern.
+  useEffect(() => {
+    if (!newHost) return;
+    const t = setTimeout(() => setNewHost(false), 8000);
+    return () => clearTimeout(t);
+  }, [newHost]);
 
   // Varningen innan bordet stängs för att det är gammalt. Räknas ned en gång i minuten.
   const closing = client.closing.value;
@@ -141,7 +143,8 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
     );
   }
 
-  const statusText = STATUS_TEXT[status.value];
+  const refusal = status.value === 'nekad' ? session.conn.refusal() : null;
+  const statusText = refusal ? `${translateMessage(refusal)} ${t('Försöker igen…')}` : STATUS_TEXT[status.value];
   const banner = statusText ? (
     <p class="fel" role="alert">{statusText}</p>
   ) : closing && minutesLeft !== null ? (

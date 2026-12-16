@@ -151,6 +151,35 @@ describe('Harpan', () => {
     expect(hint(s)).toEqual({ type: 'draw' });
   });
 
+  it('med tre kort i taget hittar tipset varje spelbart kort som kan komma upp', () => {
+    // Bara ett rött åtta passar (på spader nio). Övriga kort: inga ess, inga kungar, inga röda åttor.
+    const fillers: Card[] = [];
+    for (const suit of ['kl', 'ru', 'sp', 'hj'] as const) {
+      for (let v = 2; v <= 12; v++) {
+        if ((suit === 'ru' || suit === 'hj') && v === 8) continue;
+        if ((suit === 'kl' && v === 5) || (suit === 'sp' && v === 9)) continue;
+        fillers.push(c(suit, v));
+      }
+    }
+    for (let pos = 0; pos < 8; pos++) {
+      const s = empty();
+      s.rules = { draw: 3 };
+      s.tableau[0] = { down: [c('kl', 5)], up: [c('sp', 9)] };
+      s.stock = fillers.slice(0, 7);
+      s.stock.splice(pos, 0, c('ru', 8));
+      s.waste = fillers.slice(7, 23);
+      // Kommer kortet någonsin överst om man bara vänder? Med tre i taget gör inte alla det.
+      let t = s;
+      let reachable = false;
+      for (let i = 0; i < 100 && !reachable; i++) {
+        t = applyMove(t, { type: 'draw' });
+        reachable = t.waste.at(-1)?.id === c('ru', 8).id;
+      }
+      expect(hint(s), `rött åtta på plats ${pos}`).toEqual(reachable ? { type: 'draw' } : null);
+      if (pos === 3) expect(reachable).toBe(true);
+    }
+  });
+
   it('föreslår att lägga upp ess före att vända kort', () => {
     const s = empty();
     s.tableau[0] = { down: [c('kl', 5)], up: [c('sp', 14)] };

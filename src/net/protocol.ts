@@ -27,7 +27,12 @@ export type HostCommand =
   | { type: 'vote'; ready?: boolean; bots?: number };
 
 export type ClientMsg =
-  | { t: 'hello'; name: string; token?: string }
+  /**
+   * `resume`: klienten har haft platsen med samma token medan sidan varit öppen. Då är det en
+   * återanslutning, också om den gamla förbindelsen ännu inte märkts som bruten. Utan resume blir
+   * samma token från en annan (eller kopierad) flik en ny spelare medan platsen är ansluten.
+   */
+  | { t: 'hello'; name: string; token?: string; resume?: boolean }
   | { t: 'act'; action: ActionMsg }
   /** Ta tillbaka kontrollen från AI:n. */
   | { t: 'takeBack' }

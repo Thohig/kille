@@ -23,7 +23,13 @@ export const PATIENCE_PARKED = !import.meta.env.DEV;
 export const GAMES_PARKED = !import.meta.env.DEV;
 
 export function parseHash(hash: string): Route {
-  const h = decodeURIComponent(hash.replace(/^#\/?/, ''));
+  const raw = hash.replace(/^#\/?/, '');
+  let h = raw;
+  try {
+    h = decodeURIComponent(raw);
+  } catch {
+    // Ett trasigt %-tecken i en delad länk ska inte stoppa appen.
+  }
   const rum = /(?:^|&)rum=([A-Za-z0-9]{4,12})/.exec(h);
   if (rum) return { name: 'rum', code: rum[1].toUpperCase() };
   const bord = /(?:^|&)bord=([A-Za-z0-9]{4,12})/.exec(h);

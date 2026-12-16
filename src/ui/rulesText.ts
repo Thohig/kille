@@ -42,7 +42,7 @@ function killeDoc(r: KilleRules): RulesDoc {
 
   const special: string[] = [...reactions];
   if (r.deck === 'french') special.unshift(t('Kortleken: vanlig kortlek med 52 kort. Ess är lägst och kung högst; färgen spelar ingen roll.'));
-  if (reactions.length === 0) special.push('Inga kort reagerar vid byte i det här partiet. Alla byten går igenom.');
+  if (reactions.length === 0) special.push(t('Inga kort reagerar vid byte i det här partiet. Alla byten går igenom.'));
   for (const k of r.revealOnDeal) {
     special.push(t('{card}: visas för alla direkt när korten delas ut.', { card: kindName(k) }));
   }

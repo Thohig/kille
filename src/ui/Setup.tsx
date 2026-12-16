@@ -58,7 +58,9 @@ export function Setup({ mode }: { mode: 'botar' | 'samma-enhet' }) {
   };
 
   const start = () => {
-    if (names[0].trim()) saveName(names[0]);
+    // Förifyllda 'Spelare 1', 'Spelare 2' … är bara etiketter, inte spelarens namn.
+    const first = names[0].trim();
+    if (first && (solo || !/^(Spelare|Player) \d+$/.test(first))) saveName(names[0]);
     saveRules(game, rules);
     saveGameChoice(game);
     startLocalGame({

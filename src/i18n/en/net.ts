@@ -19,6 +19,7 @@ export const net: Record<string, string> = {
   'Snabbspelet gick inte att starta.': 'The quick game couldn’t be started.',
   'För många försök. Vänta en stund.': 'Too many attempts. Wait a moment.',
   'Bordet är fullt.': 'The table is full.',
+  'Bordet gick inte att ansluta till.': 'Could not connect to the table.',
   'Bordet stängdes eftersom ingen har spelat på länge.': 'The table was closed because nobody has played for a long time.',
   'Många bord skapas just nu. Försök igen om en stund.': 'Lots of tables are being created right now. Try again in a moment.',
 

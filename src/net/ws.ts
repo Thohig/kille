@@ -260,13 +260,16 @@ export function checkTable(url: string, code: string, opts: SocketOptions & { ti
  * - ansluten: bordet finns och förbindelsen är öppen (skicka hello nu)
  * - tappad: förbindelsen bröts, försöker igen
  * - server-borta: har försökt i mer än `giveUpMs` utan att lyckas (fortsätter försöka)
+ * - nekad: servern sa nej (t.ex. bordet är fullt); `refusal()` ger skälet. Försöker igen i långsam takt.
  * - saknas: bordet finns inte (slutgiltigt)
  */
-export type TableStatus = 'ansluter' | 'ansluten' | 'tappad' | 'server-borta' | 'saknas';
+export type TableStatus = 'ansluter' | 'ansluten' | 'tappad' | 'server-borta' | 'nekad' | 'saknas';
 
 export interface TableConnection {
   link: ClientLink;
   onStatus(cb: (s: TableStatus) => void): Unsubscribe;
+  /** Serverns skäl när statusen är nekad, annars null. */
+  refusal(): string | null;
   close(): void;
 }
 
@@ -300,11 +303,19 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
   let delay = minRetry;
   let lostSince: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Serverns senaste nej. Då väntar nästa försök längst, så att vi inte hamrar på samma gräns. */
+  let refused: string | null = null;
+  /** Skälet som visas medan statusen är nekad (refused nollställs när nästa försök börjar). */
+  let shownRefusal: string | null = null;
 
   const retry = () => {
     if (stopped) return;
     lostSince ??= Date.now();
-    status.emit(Date.now() - lostSince >= giveUpMs ? 'server-borta' : 'tappad');
+    if (refused !== null) {
+      shownRefusal = refused;
+      status.emit('nekad');
+      delay = maxRetry;
+    } else status.emit(Date.now() - lostSince >= giveUpMs ? 'server-borta' : 'tappad');
     timer = setTimeout(connect, delay);
     delay = Math.min(delay * 2, maxRetry);
   };
@@ -312,6 +323,8 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
   function connect() {
     if (stopped) return;
     bound = false;
+    // Ett nej gäller bara försöket det kom i; ett senare avbrott av annat skäl ska synas som det är.
+    refused = null;
     let s: SocketLike;
     try {
       s = create(url);
@@ -330,11 +343,15 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
         bound = true;
         delay = minRetry;
         lostSince = null;
+        refused = null;
         status.emit('ansluten');
       } else if (msg.t === 'bord-saknas') {
         stopped = true;
         status.emit('saknas');
         s.close(1000);
+      } else if (msg.t === 'fel') {
+        // Servern stänger själv efteråt, och då försöker retry igen.
+        refused = typeof msg.message === 'string' ? msg.message : 'Bordet gick inte att ansluta till.';
       }
     });
     s.addEventListener('close', () => {
@@ -369,6 +386,7 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
       cb(current);
       return off;
     },
+    refusal: () => (current === 'nekad' ? shownRefusal : null),
     close,
   };
 }

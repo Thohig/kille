@@ -491,8 +491,10 @@ export class GameHost {
         if (bound || spectator) return;
         helloName = msg.name;
         const known = msg.token ? this.seats.find((s) => s.token === msg.token) : undefined;
-        // Samma token från en annan flik medan platsen är ansluten räknas som ny spelare.
-        if (known && known.kind === 'human' && !this.isConnected(known.id)) {
+        // Samma token från en annan flik medan platsen är ansluten räknas som ny spelare. Men en flik
+        // som haft platsen förut (resume) får den tillbaka: dess gamla förbindelse kan vara bruten
+        // utan att någon märkt det än (t.ex. byte från wifi till mobilnät).
+        if (known && known.kind === 'human' && (msg.resume === true || !this.isConnected(known.id))) {
           bind(known.id);
         } else if (this.state === null && this.seats.length < this.maxSeats && this.hasRoomFor(owner)) {
           bind(this.addHuman(msg.name, false, owner).id);
@@ -911,11 +913,22 @@ export class GameHost {
       this.pending = keep('disconnected') ? prev : { seat: seat.id, at: now + DISCONNECT_GRACE_MS, totalMs: DISCONNECT_GRACE_MS, kind: 'disconnected' };
     } else if (this.settings.turnSeconds > 0) {
       const total = this.settings.turnSeconds * 1000;
-      this.pending = keep('timer') ? prev : { seat: seat.id, at: now + total, totalMs: total, kind: 'timer' };
+      if (keep('timer')) this.pending = prev;
+      else {
+        // Tidsgränsen för ett drag gäller fast spelaren kopplar ner och återansluter emellan; annars
+        // kunde man skjuta upp sitt drag hur länge som helst. Har den gått ut sker draget genast.
+        const d = this.turnDeadline;
+        const same = d && d.seat === seat.id && d.state === this.state && d.totalMs === total;
+        const at = same ? d.at : now + total;
+        this.turnDeadline = { seat: seat.id, state: this.state, at, totalMs: total };
+        this.pending = { seat: seat.id, at, totalMs: total, kind: 'timer' };
+      }
     }
     this.seqAtPending = this.seq;
   }
   private seqAtPending = -1;
+  /** Dragtimerns tidsgräns för nuvarande läge, kvar också medan pending är 'disconnected'. */
+  private turnDeadline: { seat: string; state: unknown; at: number; totalMs: number } | null = null;
 
   private forEachLink(fn: (l: HostLink) => void): void {
     for (const set of this.links.values()) for (const l of set) fn(l);

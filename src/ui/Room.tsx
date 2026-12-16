@@ -14,7 +14,7 @@ import { Lobby, NameField, savingControls } from './Lobby';
 import { GAMES_PARKED, go, showThemePicker } from './router';
 import { BORD_URL, checkServer, openTableKey, serverState, tableTokenKey } from './server';
 import { loadGameChoice, loadRules } from './Setup';
-import { load, loadName, loadSession, save, saveName, saveSession } from './storage';
+import { load, loadName, loadSession, remove, save, saveName, saveSession } from './storage';
 
 const hostKey = (code: string) => `kille.rum.${code}`;
 const tokenKey = (code: string) => `kille.token.${code}`;
@@ -194,8 +194,27 @@ export function RoomScreen({ code }: { code: string }) {
 }
 
 function HostRoomView({ code }: { code: string }) {
+  // Sparningen kan vara trasig eller gälla ett spel som har tagits bort.
+  const host = useMemo(() => {
+    const h = GameHost.restore({ storageKey: hostKey(code), allowGame });
+    if (h && h.seats.some((s) => s.isHost)) return h;
+    h?.dispose();
+    remove(hostKey(code));
+    return null;
+  }, [code]);
+  if (!host) {
+    return (
+      <div class="sida">
+        <p class="fel" role="alert">{t('Rummet kan inte öppnas. Det sparade partiet går inte att läsa.')}</p>
+        <button class="btn btn-primar btn-bred" onClick={() => go('')}>{t('Tillbaka')}</button>
+      </div>
+    );
+  }
+  return <RestoredHostRoom code={code} host={host} />;
+}
+
+function RestoredHostRoom({ code, host }: { code: string; host: GameHost }) {
   const session = useMemo(() => {
-    const host = GameHost.restore({ storageKey: hostKey(code), allowGame })!;
     const own = host.seats.find((s) => s.isHost)!;
     const { host: h, client: c } = createLocalLink();
     const client = new GameClient(c);
@@ -207,7 +226,7 @@ function HostRoomView({ code }: { code: string }) {
     // Värdens knappar går som kommandon genom värdens egen förbindelse, som på servern.
     const controls = commandControls(client);
     return { host, client, net, tick, controls };
-  }, [code]);
+  }, [code, host]);
 
   useEffect(() => () => {
     session.net.close();

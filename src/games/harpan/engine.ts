@@ -274,7 +274,10 @@ function fitsAnywhere(state: State, card: Card): boolean {
 function drawHelps(state: State): boolean {
   if (!canDraw(state)) return false;
   let s = state;
-  const rounds = Math.ceil((state.stock.length + state.waste.length) / state.rules.draw) + 2;
+  // Resten av högen, vändningen av vändhögen och sedan ett helt varv. Med tre kort i taget hamnar
+  // korten i andra grupper efter vändningen, så först efter ett helt nytt varv har alla setts.
+  const { draw } = state.rules;
+  const rounds = Math.ceil(state.stock.length / draw) + 1 + Math.ceil((state.stock.length + state.waste.length) / draw) + 1;
   for (let i = 0; i < rounds; i++) {
     s = applyMove(s, { type: 'draw' });
     const w = top(s.waste);

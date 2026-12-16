@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerView } from '../engine/types';
+import { GameClient } from './client';
 import { AUTO_NEXT_ROUND_MS, CLAIM_MS, cleanName, DISCONNECT_GRACE_MS, GameHost, HOST_AWAY_MS, LOBBY_AWAY_MS, MAX_SEATS, QUICK_SIZE, QUICK_WAIT_MS } from './host';
 import { createLocalLink } from './local';
 import type { HostCommand, HostMsg } from './protocol';
@@ -112,6 +113,52 @@ describe('värden', () => {
     expect(late.lastView()?.yourCard).toBe(null);
   });
 
+  it('en flik som haft platsen får den tillbaka fast den gamla förbindelsen inte märkts som bruten', async () => {
+    const host = new GameHost({ botDelay: 0, manualClock: true });
+    host.addHuman('Värd', true);
+    const first = connect(host);
+    first.client.send({ t: 'hello', name: 'Cia' });
+    await tick();
+    const welcome = first.inbox.find((m) => m.t === 'welcome');
+    if (welcome?.t !== 'welcome') throw new Error();
+    host.start(1);
+    // Den gamla förbindelsen är kvar (halvöppen) när fliken ansluter igen.
+    const again = connect(host);
+    again.client.send({ t: 'hello', name: 'Cia', token: welcome.token!, resume: true });
+    await tick();
+    const w2 = again.inbox.find((m) => m.t === 'welcome');
+    expect(w2?.t === 'welcome' && w2.seat).toBe(welcome.seat);
+    expect(again.inbox.some((m) => m.t === 'error')).toBe(false);
+    // Utan resume blir samma token från en annan flik som vanligt ingen återanslutning.
+    const other = connect(host);
+    other.client.send({ t: 'hello', name: 'Cia', token: welcome.token! });
+    await tick();
+    const w3 = other.inbox.find((m) => m.t === 'welcome');
+    expect(w3?.t === 'welcome' && w3.seat).toBe(null);
+  });
+
+  it('klienten säger resume bara med en token den själv fått, inte en kopierad fliks', async () => {
+    const host = new GameHost({ botDelay: 0, manualClock: true });
+    host.addHuman('Värd', true);
+    const sent: unknown[] = [];
+    const link = (send: (m: never) => void) => ({ send: (m: never) => (sent.push(m), send(m)) });
+    const a = connect(host);
+    const clientA = new GameClient({ ...a.client, ...link(a.client.send) } as never);
+    clientA.hello('Cia');
+    await tick();
+    const token = (a.inbox.find((m) => m.t === 'welcome') as { token: string }).token;
+    // En kopierad flik har samma token i sessionStorage men har inte fått platsen själv.
+    const b = connect(host);
+    const clientB = new GameClient({ ...b.client, ...link(b.client.send) } as never);
+    clientB.hello('Cia', token);
+    await tick();
+    expect(sent.at(-1)).toEqual({ t: 'hello', name: 'Cia', token });
+    expect(clientB.seat.value).not.toBe(clientA.seat.value);
+    // Samma flik som ansluter igen säger resume.
+    clientA.hello('Cia', token);
+    expect(sent.at(-1)).toEqual({ t: 'hello', name: 'Cia', token, resume: true });
+  });
+
   it('sparar och återställer partiet', () => {
     const storage = memoryStorage();
     const host = new GameHost({ storageKey: 'k', storage, botDelay: 0, manualClock: true });
@@ -203,6 +250,25 @@ describe('timer och AI-övertagande', () => {
     host.tick();
     expect(host.seats.find((s) => s.id === who)!.ai).toBe(true);
     expect(host.def.current(host.state)).not.toBe(who);
+  });
+
+  it('att koppla ner och återansluta ger inte en ny dragtid', async () => {
+    const { host, clock, a, ca, cb } = setup(15);
+    const who = host.def.current(host.state)!;
+    const token = host.seats.find((s) => s.id === who)!.token!;
+    clock.advance(14_000);
+    (who === a.id ? ca : cb).client.close();
+    await tick();
+    expect(host.clock().turn).toMatchObject({ seat: who, reason: 'disconnected' });
+    clock.advance(2_000);
+    const back = connect(host);
+    back.client.send({ t: 'hello', name: 'X', token, resume: true });
+    await tick();
+    // Tiden har redan gått ut, så draget görs vid nästa tick i stället för om 15 s.
+    expect(host.clock().turn).toMatchObject({ seat: who, reason: 'timer', msLeft: 0 });
+    host.tick();
+    expect(host.def.current(host.state)).not.toBe(who);
+    expect(host.seats.find((s) => s.id === who)!.timeouts).toBe(1);
   });
 
   it('utan timer och med alla anslutna väntar värden', () => {
