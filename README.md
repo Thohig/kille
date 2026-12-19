@@ -1,110 +1,124 @@
 # Kille
 
-Kortspel i webbläsaren: svenska **Enkortskille** med killeleken, **Esskille** med vanlig
-kortlek och stickspelet **Hjärter**. Patienserna **Harpan**, **Spindelharpan** och **Pyramiden** är
-parkerade: koden finns kvar men de syns bara under `npm run dev`. Startsidan har ett enda läge,
-**Snabbspel**: ett bord på servern med andra, och ett parti mot botar när servern inte svarar. Sidan körs statiskt på GitHub Pages. Bord med vänner kan
-dessutom köras i en liten bordstjänst på en egen server.
-Allt finns på svenska och engelska; språket väljs längst ned på startsidan.
+Card games in the browser: the Swedish game **Kille** (Enkortskille) with its own deck,
+**Chase the Ace** (Esskille) with a standard deck, and the trick-taking game **Hearts**. No
+sign-up, no install: open the page and play with others online, or against bots.
 
-**Spela:** https://thohig.github.io/kille/
+**Play:** https://thohig.github.io/kille/
 
-## Spelen
+| Kille | Hearts |
+|---|---|
+| ![A round of Kille against four bots, with the rules panel open](docs/bilder/kille.png) | ![A trick in Hearts against three bots](docs/bilder/hjarter.png) |
 
-| Spel | Spelare | I korthet |
+The game is in English and Swedish. It starts in Swedish when your browser's main language is
+Swedish and in English otherwise; switch at the bottom of the start page.
+
+## The games
+
+| Game | Players | In short |
 |---|---|---|
-| Enkortskille | 2–10 | Ett dolt kort var. Behåll eller byt med grannen; lägst kort förlorar ett liv. |
-| Esskille | 2–10 | Enkortskille med vanlig kortlek: ess är lägst, och kungen vägrar byte. |
-| Hjärter | 4 | Undvik hjärter (1 poäng) och spader dam (13); lägst poäng vinner. |
-| Harpan (parkerad) | 1 | Patiens: bygg fyra grundhögar från ess till kung. |
-| Spindelharpan (parkerad) | 1 | Patiens med två lekar: bygg åtta följder kung–ess i samma färg. |
-| Pyramiden (parkerad) | 1 | Patiens: ta bort kort parvis som blir 13. |
+| Kille (Enkortskille) | 2–10 | One hidden card each. Keep it or swap with your neighbour; the lowest card loses a life. |
+| Chase the Ace (Esskille) | 2–10 | Kille with a standard deck: aces are low, and the king refuses a swap. |
+| Hearts | 4 | Avoid hearts (1 point) and the queen of spades (13); lowest score wins. |
+| Klondike (parked) | 1 | Solitaire: build four foundations from ace to king. |
+| Spider (parked) | 1 | Solitaire with two decks: build eight king-to-ace runs in one suit. |
+| Pyramid (parked) | 1 | Solitaire: remove pairs of cards that add up to 13. |
 
-Alla regler och husreglernas standardvärden: [docs/regler.md](docs/regler.md). Reglerna för
-partiet som spelas finns också i spelet bakom knappen **?**.
+The solitaire games are parked: the code is still there, but they only show under `npm run dev`.
+All rules and the default house rules: [docs/regler.md](docs/regler.md) (Swedish). The rules
+for the game being played are also in the game, behind the **?** button.
 
-## Funktioner
+## Features
 
-- **Spela mot botar** (`#botar`) och **på samma enhet** (`#samma-enhet`) finns kvar bakom sina
-  adresser men har inga knappar på startsidan. Botarna har tre personligheter: försiktig, slumpartad och beräknande. Botarna ser
-  bara det en spelare får se.
-  Samma enhet visar en "Lämna över till …"-skärm mellan turerna.
-- **Bord på servern** via länken `…/#bord=KOD`. Partiet fortsätter även när den som skapade bordet
-  stänger fliken: värdskapet går vidare till nästa spelare, och borden överlever att tjänsten
-  startas om. Finns när sidan byggs med `VITE_BORD_URL` ([docs/server.md](docs/server.md)).
-- **Snabbspel** är det enda läget på startsidan. När servern svarar sätter det dig vid ett bord med
-  andra som väntar. Ni röstar om när partiet ska börja (över hälften räcker) och hur många botar
-  som ska vara med; botarna har ingen röst. Under knappen finns
-  partier att titta på. Svarar servern inte, eller är den full, blir det i stället ett parti mot
-  botar i fliken med samma antal spelare, standardregler och 30 sekunder per drag. Vid öppna bord får alla ett slumpat
-  namn, och en åskådare kan ta en bots plats när partiet är slut
+- **Quick play** is the only mode on the start page. When the server answers, it seats you at a
+  table with others who are waiting. You vote on when to start (more than half is enough) and on
+  how many bots join; bots have no vote. Below the button are games you can watch. If the server
+  does not answer, or is full, you get a game against bots in the tab instead, with the same
+  number of players, standard rules and 30 seconds per move. At open tables everyone gets a
+  random name, and a spectator can take a bot's seat when the game is over
   ([docs/oppna-bord.md](docs/oppna-bord.md)).
-- **Rum i fliken** via länken `…/#rum=KOD`, med WebRTC direkt mellan webbläsarna. Det är en
-  reserv: Skapa rum (`#skapa-rum`, ingen knapp på startsidan) gör ett rum bara när servern inte
-  svarar eller är full. Den som tappar
-  anslutningen får tillbaka sin plats via samma länk. Värden kan fylla tomma platser med botar, både i rum och på bord.
-- **Tid per drag** (15, 30 eller 60 sekunder) och **AI som tar över** vid inaktivitet i rum och på bord.
-- **Kortlekar:** Medeltiden (standard) och Svenskt 1700-tal i gravyrstil, Klassisk i den
-  gamla svenska spelkortsstilen.
-  Korten kan visa hur högt de är ("17 av 21"). Valet gäller bara på
-  din skärm. Fem äldre lekar är parkerade men finns kvar i koden.
-- **Regelpanel** bredvid spelet, **Korten förklarade** från startsidan och **ljudeffekter** som
-  skapas direkt i webbläsaren.
-- **Större kort på stora skärmar**, motspelarna i en båge, handen som en solfjäder och förstoring
-  när muspekaren vilar på ett kort.
-- Pågående partier sparas i webbläsaren och fortsätter efter en omladdning.
+- **Tables on the server** via the link `…/#bord=CODE`. The game goes on even when the person who
+  created the table closes the tab: hosting passes to the next player, and tables survive a
+  restart of the service. Available when the page is built with `VITE_BORD_URL`
+  ([docs/server.md](docs/server.md)).
+- **Play against bots** (`#botar`) and **on one device** (`#samma-enhet`) still work at their
+  addresses but have no buttons on the start page. The bots have three personalities: careful,
+  random and calculating, and they only see what a player would see. On one device, a
+  "Hand over to …" screen shows between turns.
+- **Rooms in the tab** via the link `…/#rum=CODE`, with WebRTC directly between browsers. This is
+  a fallback: Create room (`#skapa-rum`, no button on the start page) only makes a room when the
+  server does not answer or is full. A player who loses the connection gets their seat back
+  through the same link. The host can fill empty seats with bots, both in rooms and at tables.
+- **Time per move** (15, 30 or 60 seconds), and **AI takes over** when a player is inactive in
+  rooms and at tables.
+- **Card decks:** Middle Ages (default) and Swedish 18th century in engraving style, and Classic
+  in the old Swedish playing-card style. Cards can show how high they rank ("17 of 21"). The
+  choice only applies to your screen. Five older decks are parked but kept in the code.
+- **Rules panel** next to the game, **The cards explained** from the start page, and **sound
+  effects** generated in the browser.
+- **Larger cards on large screens**, opponents in an arc, your hand as a fan, and a zoomed card
+  when the pointer rests on it.
+- Games in progress are saved in the browser and continue after a reload.
 
-## Kör lokalt
+## Run locally
 
-Kräver Node 22 eller senare.
+Requires Node 22 or later.
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173/kille/
-npm test           # alla tester
-npm run build      # typkontroll och bygge till dist/
+npm test           # all tests
+npm run build      # type check and build to dist/
 ```
 
-Med bord på servern, i två terminaler:
+With tables on the server, in two terminals:
 
 ```bash
 KILLE_ORIGINS=http://localhost:5173 npm run bord
 VITE_BORD_URL=ws://localhost:8787/kille npm run dev
 ```
 
-`npm run bord` sätter `KILLE_PARKERADE=tillat`, så att den lokala servern också tillåter de
-parkerade spelen, som `npm run dev` gör. Den utlagda tjänsten vägrar dem.
+`npm run bord` sets `KILLE_PARKERADE=tillat`, so the local server also allows the parked games,
+as `npm run dev` does. The deployed service refuses them.
 
-Varje push till `main` testas, byggs och publiceras till GitHub Pages med
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). Mer om utveckling, deploy och
-TURN: [docs/utveckling.md](docs/utveckling.md).
+Every push to `main` is tested, built and published to GitHub Pages by
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). More on development, deployment
+and TURN: [docs/utveckling.md](docs/utveckling.md).
 
-## Dokumentation
+## Documentation
 
-| Sida | Innehåll |
+The documentation is in Swedish.
+
+| Page | Contents |
 |---|---|
-| [docs/regler.md](docs/regler.md) | Reglerna för alla spel och husreglernas standardvärden |
-| [docs/arkitektur.md](docs/arkitektur.md) | Regelmotorn, `GameDef`, värden, timer och AI, botar, tester |
-| [docs/natverk.md](docs/natverk.md) | Protokollet, rum, bord, WebRTC och återanslutning |
-| [docs/server.md](docs/server.md) | Bordstjänsten: hur den är byggd, gränser, säkerhet och utläggning |
-| [docs/oppna-bord.md](docs/oppna-bord.md) | Öppna bord, snabbspel, slumpade namn och botplats |
-| [docs/kortlekar.md](docs/kortlekar.md) | Kortlekarna, gravyrskriptet och den vanliga kortleken |
-| [docs/granssnitt.md](docs/granssnitt.md) | Skärmar, spelborden, kortstorlekar, ljud och lagring |
-| [docs/utveckling.md](docs/utveckling.md) | Köra lokalt, deploy, arbetssätt och kända begränsningar |
-| [docs/beslut.md](docs/beslut.md) | Beslut som är svåra att ändra eller som har bestämts |
+| [docs/regler.md](docs/regler.md) | The rules of every game and the default house rules |
+| [docs/arkitektur.md](docs/arkitektur.md) | The rules engine, `GameDef`, hosts, timer and AI, bots, tests |
+| [docs/natverk.md](docs/natverk.md) | The protocol, rooms, tables, WebRTC and reconnecting |
+| [docs/server.md](docs/server.md) | The table service: how it is built, limits, security and deployment |
+| [docs/oppna-bord.md](docs/oppna-bord.md) | Open tables, quick play, random names and taking a bot's seat |
+| [docs/kortlekar.md](docs/kortlekar.md) | The card decks, the engraving script and the standard deck |
+| [docs/granssnitt.md](docs/granssnitt.md) | Screens, game tables, card sizes, sound and storage |
+| [docs/utveckling.md](docs/utveckling.md) | Running locally, deployment, ways of working and known limitations |
+| [docs/beslut.md](docs/beslut.md) | Decisions that are hard to change or that have been settled |
 
-## Projektets struktur
+## Project layout
 
 ```
 src/
-  engine/   Regelmotor för Enkortskille och Esskille, kortlekarna och seedad slump
-  games/    Ett GameDef per spel: kille.ts (Enkortskille, Esskille) och hjarter/
-  bots/     Botarna för Enkortskille och Esskille
-  net/      Värden, klienten, protokollet och transporterna: lokal, WebRTC (Trystero) och WebSocket
-  themes/   Kortlekarnas utseende (används bara av ui/)
-  ui/       Preact-komponenter, ljud, lagring och navigering
-server/     Bordstjänsten (Node): bord, WebSocket och lagring per bord
-design/     Originalfilerna till gravyrlekarna
-scripts/    gravyr.mjs gör om design/gravyr/ till kod
-docs/       Dokumentationen
+  engine/   Rules engine for Kille and Chase the Ace, the card decks and seeded randomness
+  games/    One GameDef per game: kille.ts (Kille, Chase the Ace) and hjarter/ (Hearts)
+  bots/     The bots for Kille and Chase the Ace
+  i18n/     English translations, keyed by the Swedish text
+  net/      Host, client, protocol and transports: local, WebRTC (Trystero) and WebSocket
+  themes/   How the card decks look (used only by ui/)
+  ui/       Preact components, sound, storage and navigation
+server/     The table service (Node): tables, WebSocket and storage per table
+design/     Source files for the engraved decks
+public/     Files served as they are, such as the social preview image
+scripts/    gravyr.mjs turns design/gravyr/ into code
+docs/       The documentation
 ```
+
+## License
+
+[MIT](LICENSE)

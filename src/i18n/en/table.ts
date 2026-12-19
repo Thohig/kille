@@ -104,6 +104,7 @@ export const table: Record<string, string> = {
   '{name} tog förra sticket.': '{name} took the last trick.',
   'Din hand': 'Your hand',
   'fick vid bytet': 'received in the pass',
+  ny: 'new',
   'kan inte spelas nu': 'can’t be played now',
   'Ge tre kort till {name}': 'Pass three cards to {name}',
   'Välj {n} kort till': 'Choose {n} more',

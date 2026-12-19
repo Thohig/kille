@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { en, messages } from './en';
-import { setLang, t, translateMessage } from '.';
+import { browserLang, setLang, t, translateMessage } from '.';
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -31,7 +31,17 @@ const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1
 describe('språk', () => {
   afterEach(() => setLang('sv'));
 
-  it('svenska är standard och fyller platshållare', () => {
+  it('webbläsarens främsta språk avgör: svenska bara när det är svenska', () => {
+    expect(browserLang(['sv-SE', 'en-US'])).toBe('sv');
+    expect(browserLang(['sv'])).toBe('sv');
+    expect(browserLang(['SV-fi'])).toBe('sv');
+    expect(browserLang(['en-US', 'sv-SE'])).toBe('en');
+    expect(browserLang(['de-DE'])).toBe('en');
+    expect(browserLang(['svx'])).toBe('en');
+    expect(browserLang([])).toBe('en');
+  });
+
+  it('svenska fyller platshållare', () => {
     expect(t('Runda {n}', { n: 3 })).toBe('Runda 3');
   });
 

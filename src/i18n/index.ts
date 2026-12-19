@@ -4,7 +4,8 @@ import { en, messages } from './en';
  * Språk. Texterna skrivs på svenska direkt i koden och slås upp i en engelsk ordlista med den
  * svenska texten som nyckel: `t('Runda {n}', { n: 3 })`. Saknas en översättning visas svenskan.
  *
- * Språket läses en gång när sidan laddas; byte sparas och laddar om sidan. På servern (utan
+ * Språket läses en gång när sidan laddas: ett sparat val först, annars svenska om webbläsaren är
+ * inställd på svenska och engelska i övrigt. Byte sparas och laddar om sidan. På servern (utan
  * localStorage) är det alltid svenska, så meddelanden från servern är svenska och översätts hos
  * klienten med `translateMessage`.
  */
@@ -12,13 +13,21 @@ export type Lang = 'sv' | 'en';
 
 export const LANG_KEY = 'kille.sprak';
 
+/** Svenska när webbläsarens främsta språk är svenska (sv, sv-SE, sv-FI …), annars engelska. */
+export function browserLang(languages: readonly string[]): Lang {
+  return /^sv(-|$)/i.test(languages[0] ?? '') ? 'sv' : 'en';
+}
+
 function readLang(): Lang {
+  if (typeof window === 'undefined') return 'sv';
   try {
-    if (typeof window === 'undefined') return 'sv';
-    return window.localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'sv';
+    const saved = window.localStorage.getItem(LANG_KEY);
+    if (saved === 'sv' || saved === 'en') return saved;
   } catch {
-    return 'sv';
+    /* ignoreras */
   }
+  const nav = window.navigator;
+  return browserLang(nav?.languages?.length ? nav.languages : [nav?.language ?? '']);
 }
 
 let current: Lang = readLang();

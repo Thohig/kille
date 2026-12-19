@@ -159,6 +159,7 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
                 key={c.id}
                 class={`hand-kort ${can ? 'spelbart' : ''} ${chosen ? 'vald' : ''} ${received.has(c.id) ? 'hand-kort-ny' : ''}`}
                 style={arcStyle(i, view.hand.length)}
+                data-ny={received.has(c.id) ? t('ny') : undefined}
                 disabled={!can}
                 aria-pressed={chosen}
                 aria-label={`${cardName(c)}${received.has(c.id) ? ` (${t('fick vid bytet')})` : ''}${can ? '' : ` (${t('kan inte spelas nu')})`}`}

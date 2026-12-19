@@ -593,7 +593,7 @@ input[type='text']::placeholder { color: var(--dampad); }
 
 /* Hjärter: kort man fick vid bytet. */
 .hand-kort-ny .kort { box-shadow: 0 0 0 2px var(--ockra); }
-.hand-kort-ny::after { content: 'ny'; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); background: var(--ockra); color: var(--natt); font-size: 0.65rem; font-weight: 700; border-radius: 999px; padding: 0 6px; }
+.hand-kort-ny::after { content: attr(data-ny); position: absolute; top: -8px; left: 50%; transform: translateX(-50%); background: var(--ockra); color: var(--natt); font-size: 0.65rem; font-weight: 700; border-radius: 999px; padding: 0 6px; }
 .hand-kort { position: relative; }
 /* Längre namn ("Hjärter dam") i teman med stora eller spärrade namn. */
 .kort[data-theme='deco'] .kort-name-fransk { font-size: calc(11px * var(--s)); letter-spacing: 0.04em; }
