@@ -7,7 +7,8 @@ import { GENERAL_TERMS, NEIGHBOUR_TERM, rulesDoc } from './rulesText';
 import { load, save } from './storage';
 
 const KEY = 'kille.regelpanel';
-const WIDE = '(min-width: 960px)';
+/** Panelen ligger bredvid spelet. Samma gräns som i styles.css; annars fälls den ut över spelet. */
+const WIDE = '(min-width: 960px) and (min-height: 500.02px)';
 
 function initial(): boolean {
   const saved = load(KEY);
@@ -68,6 +69,14 @@ export function RulesPanel({ game, rules }: { game: GameId; rules: unknown }) {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
+  }, [open]);
+
+  // Över spelet: fokus till ✕ när panelen öppnas, och tillbaka dit det var när den stängs.
+  useEffect(() => {
+    if (!open || matchMedia(WIDE).matches) return;
+    const before = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    return () => before?.focus?.();
   }, [open]);
 
   if (!open) return null;

@@ -1,13 +1,13 @@
-import type { ComponentChildren } from 'preact';
 import type { PlayerView } from '../engine/types';
 import { isOneCardGame, type BaseView, type GameId } from '../games';
 import type { ActionMsg } from '../net/protocol';
+import type { Around } from './Around';
 import type { Extras } from './Extras';
 import { RulesPanel } from './RulesPanel';
 import { Table, type HostControls } from './Table';
 import { TrickTable } from './TrickTable';
 
-interface Props {
+interface Props extends Around {
   game: GameId;
   view: BaseView;
   onAct?: (action: ActionMsg | string) => void;
@@ -16,7 +16,6 @@ interface Props {
   onLeave: () => void;
   onTheme: () => void;
   waitingFor?: (name: string) => string;
-  footer?: ComponentChildren;
 }
 
 /** Väljer rätt spelbord för spelet. */

@@ -175,18 +175,16 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
         extras={extras}
         onLeave={leave}
         onTheme={() => (showThemePicker.value = true)}
+        title={lobby.tableName && tableTitle(lobby.tableName, code)}
+        banner={banner}
+        onLeaveTable={you ? leaveTable : undefined}
         footer={
           <>
-            {lobby.tableName && <p class="dampad liten">{tableTitle(lobby.tableName, code)}</p>}
-            {banner}
             {view.phase === 'gameOver' && isHost && (
               <button class="btn btn-diskret" onClick={() => controls.backToLobby()}>{t('Tillbaka till lobbyn')}</button>
             )}
             {canTakeSeat && (
               <button class="btn btn-primar" onClick={() => client.takeSeat()}>{t('Ta en bots plats i nästa parti')}</button>
-            )}
-            {you && (
-              <button class="btn btn-diskret" onClick={leaveTable}>{t('Lämna bordet')}</button>
             )}
           </>
         }

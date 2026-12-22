@@ -1,11 +1,12 @@
-import type { ComponentChildren } from 'preact';
 import { DECKS, type Card as CardT } from '../engine/cards';
 import { FirstTips } from './FirstTips';
 import type { PlayerSummary, PlayerView } from '../engine/types';
 import { arcStyle } from './arc';
+import { AroundBelow, type Around } from './Around';
 import { Card } from './Card';
-import { RulesToggle } from './RulesPanel';
-import { SoundToggle } from './SoundToggle';
+import { isMobile } from './mobil';
+import { EndActions, EndNote, LostConnection, MobileTable } from './MobileTable';
+import { TableHeader } from './TableHeader';
 import { useSwapSounds } from './useSwapSounds';
 import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import { describeResult, nameFn, roundEventTexts } from './texts';
@@ -14,7 +15,7 @@ import { t } from '../i18n';
 /** Det spelbordet behöver av värden: gå vidare och spela igen. */
 export type HostControls = Pick<import('./hostControls').HostControls, 'nextRound' | 'restart'>;
 
-interface Props {
+interface Props extends Around {
   view: PlayerView;
   onAct?: (action: 'keep' | 'swap') => void;
   host?: HostControls | null;
@@ -24,7 +25,6 @@ interface Props {
   onTheme: () => void;
   /** Text när det inte är din tur (t.ex. pass-and-play). */
   waitingFor?: (name: string) => string;
-  footer?: ComponentChildren;
   /** Visa inte eget kort (pass-and-play mellan turer). */
   hideOwn?: boolean;
 }
@@ -48,7 +48,7 @@ function involved(view: PlayerView): Set<string> {
   return out;
 }
 
-export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, footer, hideOwn }: Props) {
+export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, hideOwn, ...around }: Props) {
   const name = nameFn(view);
   useSwapSounds(view.log);
   const me = view.players.find((p) => p.id === view.you);
@@ -86,30 +86,133 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
   const ownCard = me && !hideOwn ? (view.yourCard ?? (result ? result.cards[view.you] : null)) : null;
   const loser = (id: string) => !!result?.losers.includes(id);
 
+  const heading = t('Runda {n}', { n: view.roundNumber });
+  const deckText = view.deckCount === 1 ? t('1 kort kvar i leken') : t('{n} kort kvar i leken', { n: view.deckCount });
+  const chipClass = (p: PlayerSummary, isTarget: boolean) =>
+    [
+      'chip',
+      isTarget ? 'chip-granne' : '',
+      view.currentPlayer === p.id ? 'chip-tur' : '',
+      p.eliminated ? 'chip-ute' : '',
+      loser(p.id) ? 'chip-forlorare' : '',
+      flash.has(p.id) ? 'chip-flash' : '',
+    ].join(' ');
+  const ownCardClass = view.log.at(-1)?.type === 'swapped' || view.log.at(-1)?.type === 'swappedWithDeck' ? 'byt-in' : 'vand';
+  const tips = me && view.phase !== 'gameOver' && <FirstTips deck={view.rules.deck} onTheme={onTheme} />;
+  const eventList = (
+    <ol class="handelser" aria-live="polite" aria-label={t('Senaste händelser')}>
+      {events.map((text, i) => (
+        <li key={`${view.log.length}-${i}`} class={i === events.length - 1 ? 'senast tona-in' : ''}>{text}</li>
+      ))}
+    </ol>
+  );
+  const moves = view.phase === 'playing' && myTurn && onAct && (
+    <>
+      <button class="btn btn-kontur" onClick={() => onAct('keep')}>{t('Behåll')}</button>
+      <button class="btn btn-primar" disabled={!view.legalActions.includes('swap')} onClick={() => onAct('swap')}>
+        {swapLabel}
+      </button>
+    </>
+  );
+
+  if (isMobile.value) {
+    return (
+      <MobileTable
+        {...around}
+        heading={heading}
+        extras={extras}
+        you={view.you}
+        seated={!!me}
+        playing={view.phase === 'playing'}
+        showSeconds
+        nameOf={(id) => name(id)}
+        onLeave={onLeave}
+        onTheme={onTheme}
+        zoneClass="zon-kille"
+        tips={tips}
+        opponents={opponents.map((p) => {
+          const { card, known } = cardFor(p);
+          const isTarget = view.phase === 'playing' && view.swapTarget === p.id;
+          return (
+            <div class={chipClass(p, isTarget)} key={p.id} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
+              <span class="chip-namn">{p.name}</span>
+              <Lives lives={p.lives} max={max} />
+              {p.hasCard ? (
+                <Card card={card} rank={rankOf(card)} faceDown={!card} size="sm" class={card ? 'vand' : ''} key={card ? card.id : 'dold'} />
+              ) : (
+                <div class="chip-tomt-kort" />
+              )}
+              {known && <span class="kand" title={t('Du vet vilket kort')}>{t('känt')}</span>}
+              <span class="etiketter">
+                {p.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
+                {p.eliminated && <span class="etikett etikett-ute">{t('Ute')}</span>}
+                {isTarget && <span class="etikett etikett-granne">{t('Granne')}</span>}
+                {isAi(extras, p.id) && <span class="etikett etikett-ai">AI</span>}
+              </span>
+            </div>
+          );
+        })}
+        middle={
+          <>
+            <p class="status" aria-live="polite">{status}</p>
+            <LostConnection extras={extras} nameOf={(id) => name(id)} />
+            <AutoNoteText extras={extras} nameOf={(id) => name(id)} you={view.you} />
+            {result && view.phase !== 'playing' && <p class="info">{describeResult(result, view)}</p>}
+            {eventList}
+          </>
+        }
+        own={
+          <>
+            {me && (
+              <>
+                {ownCard ? (
+                  <Card card={ownCard} rank={rankOf(ownCard)} size="lg" class={ownCardClass} key={ownCard.id} />
+                ) : me.eliminated ? (
+                  <div class="kort-plats" />
+                ) : (
+                  <Card faceDown size="lg" />
+                )}
+                <div class="zon-rad">
+                  <strong>{me.name}</strong>
+                  <Lives lives={me.lives} max={max} />
+                  {me.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
+                  {me.eliminated && <span class="etikett etikett-ute">{t('Ute')}</span>}
+                </div>
+              </>
+            )}
+            <div class="zon-rad zon-not">
+              {view.phase === 'playing' ? <p class="leken">{deckText}</p> : <EndNote phase={view.phase} extras={extras} />}
+            </div>
+          </>
+        }
+        actions={
+          view.phase === 'playing' ? (
+            moves || around.footer
+          ) : (
+            <EndActions
+              phase={view.phase}
+              host={host}
+              next={t('Nästa runda')}
+              waiting={t('Väntar på att värden startar nästa runda…')}
+              footer={around.footer}
+              onLeave={onLeave}
+            />
+          )
+        }
+      />
+    );
+  }
+
   return (
     <div class="sida">
-      <div class="topprad">
-        <button class="btn btn-ikon" onClick={onLeave} aria-label={t('Lämna partiet')}>←</button>
-        <h2 class="liten dampad" style="font-family:var(--font-text);font-size:0.9rem">{t('Runda {n}', { n: view.roundNumber })}</h2>
-        <SoundToggle />
-        <RulesToggle />
-        <button class="btn btn-ikon" onClick={onTheme} aria-label={t('Välj kortlek')}>⚙︎</button>
-      </div>
+      <TableHeader heading={heading} extras={extras} onLeave={onLeave} onTheme={onTheme} />
 
       <section class={`motspelare ${opponents.length <= 8 ? 'motspelare-bage' : ''}`} aria-label={t('Motspelare')}>
         {opponents.map((p, i) => {
           const { card, known } = cardFor(p);
           const isTarget = view.phase === 'playing' && view.swapTarget === p.id;
-          const cls = [
-            'chip',
-            isTarget ? 'chip-granne' : '',
-            view.currentPlayer === p.id ? 'chip-tur' : '',
-            p.eliminated ? 'chip-ute' : '',
-            loser(p.id) ? 'chip-forlorare' : '',
-            flash.has(p.id) ? 'chip-flash' : '',
-          ].join(' ');
           return (
-            <div class={cls} key={p.id} style={arcStyle(i, opponents.length)} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
+            <div class={chipClass(p, isTarget)} key={p.id} style={arcStyle(i, opponents.length)} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
               <span class="chip-namn">{p.name}</span>
               <Lives lives={p.lives} max={max} />
               {p.hasCard ? (
@@ -131,20 +234,16 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
       </section>
 
       <section class="bord-mitt">
-        {me && view.phase !== 'gameOver' && <FirstTips deck={view.rules.deck} onTheme={onTheme} />}
+        {tips}
         <p class="status" aria-live="polite">{status}</p>
         {view.phase === 'playing' && <TurnTimer extras={extras} you={view.you} nameOf={(id) => name(id)} />}
         <AutoNoteText extras={extras} nameOf={(id) => name(id)} you={view.you} />
-        <ol class="handelser" aria-live="polite" aria-label={t('Senaste händelser')}>
-          {events.map((text, i) => (
-            <li key={`${view.log.length}-${i}`} class={i === events.length - 1 ? 'senast tona-in' : ''}>{text}</li>
-          ))}
-        </ol>
+        {eventList}
 
         {me && (
           <div class="min-plats">
             {ownCard ? (
-              <Card card={ownCard} rank={rankOf(ownCard)} size="lg" class={view.log.at(-1)?.type === 'swapped' || view.log.at(-1)?.type === 'swappedWithDeck' ? 'byt-in' : 'vand'} key={ownCard.id} />
+              <Card card={ownCard} rank={rankOf(ownCard)} size="lg" class={ownCardClass} key={ownCard.id} />
             ) : (
               <Card faceDown size="lg" />
             )}
@@ -156,18 +255,11 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
             </div>
           </div>
         )}
-        {view.phase === 'playing' && <p class="leken">{view.deckCount === 1 ? t('1 kort kvar i leken') : t('{n} kort kvar i leken', { n: view.deckCount })}</p>}
+        {view.phase === 'playing' && <p class="leken">{deckText}</p>}
       </section>
 
       <AiBanner extras={extras} you={view.you} />
-      {view.phase === 'playing' && myTurn && onAct && (
-        <div class="drag tona-in">
-          <button class="btn btn-kontur" onClick={() => onAct('keep')}>{t('Behåll')}</button>
-          <button class="btn btn-primar" disabled={!view.legalActions.includes('swap')} onClick={() => onAct('swap')}>
-            {swapLabel}
-          </button>
-        </div>
-      )}
+      {moves && <div class="drag tona-in">{moves}</div>}
 
       {view.phase !== 'playing' && (
         <div class="resultat knappar tona-in">
@@ -196,7 +288,7 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
           )}
         </div>
       )}
-      {footer}
+      <AroundBelow {...around} />
     </div>
   );
 }

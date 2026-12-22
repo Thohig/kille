@@ -331,7 +331,7 @@ function ClientRoomView({ code, name }: { code: string; name: string }) {
         extras={extras}
         onLeave={leave}
         onTheme={() => (showThemePicker.value = true)}
-        footer={banner}
+        banner={banner}
       />
     );
   }

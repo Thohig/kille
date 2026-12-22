@@ -98,16 +98,55 @@ just nu. Vid ett bord finns dessutom:
 **Pass-and-play** visar "Lämna över till <namn>" mellan turerna, så att ingen ser någon annans kort.
 
 **Gemensamt:** knappen ← lämnar partiet, högtalarknappen slår av och på ljudet, **?** visar reglerna och ⚙︎
-öppnar Välj kortlek (partiet pausas inte; webbläsarens Bakåt stänger rutan). Lämnar man ett parti på
+öppnar Välj kortlek (på mobil ligger de tre i en meny; partiet pausas inte; webbläsarens Bakåt stänger rutan). Lämnar man ett parti på
 enheten med Bakåt stannar det och fortsätter från det sparade när man kommer tillbaka. Timern visas som en stapel som blir ockra de sista
 10 sekunderna.
+
+### Mobilvyn
+
+Under 768 px bredd, eller när fönstret är högst 500 px högt, ritas borden av
+[`MobileTable.tsx`](../src/ui/MobileTable.tsx). Gränsen står i [`mobil.ts`](../src/ui/mobil.ts)
+(signalen `isMobile`) och för liggande läge i `styles.css`. Sidan är exakt så hög som fönstret och
+skrollar aldrig. Datorvyn ovanför gränsen är en egen gren i `Table.tsx` och `TrickTable.tsx`.
+
+![Kille på mobil: första tipset, din tur, rundans slut och menyn](bilder/mobil-kille.png)
+
+![Hjärter på mobil: kortbyte, valt kort och givens slut](bilder/mobil-hjarter.png)
+
+- **Zonen** (`.zon`, `--zon`) ligger underst med eget kort eller hand, namn och liv eller poäng, och
+  knapparna. Höjden är fast (380 px i Kille, 264 px i Hjärter, plus telefonens nedre säkra yta) och
+  knappradens plats är alltid reserverad, så inget flyttas när turen byts eller ett kort väljs.
+  Under 640 och 600 px höjd blir Killes kort och zon mindre.
+- **Tiden** är en linje i zonens överkant. I Kille står också sekunderna i liten text; i Hjärter
+  finns de för skärmläsare. Har någon tappat anslutningen står det i mitten.
+- **Mitten** får höjden som blir över och är en CSS-container. Är den låg visas färre händelser, och
+  korten i sticket blir mindre och till sist utan namn. Får inte allt plats (till exempel ett besked
+  om anslutningen samtidigt som flera andra) skrollar bara mitten.
+- **Motspelarna:** i Kille namn, liv, litet kort och etiketterna Granne, Giv, Ute, känt och AI. I
+  Hjärter namn, poäng och stick. "Bot" står inte i rutorna utan i menyn. Får de inte plats dras
+  raden i sidled.
+- **Hjärters hand** ligger i två överlappande rader när den är större än sju kort (13 blir 7 + 6).
+  Korten är 64×96 px, med cirka 50 px i sidled och 54 px mellan raderna. Ospelbara kort blir mörkare,
+  inte genomskinliga. Det valda kortet lyfts men ligger kvar i ordningen, så grannens hörn syns.
+- **Hjärters stick** ritas som ett bord i spelordning: nästa spelare till vänster, sedan uppe,
+  höger och du nederst. Motspelarnas rutor ligger i samma ordning. Din tomma plats är streckad.
+- **Menyn** i toppraden har ljud, regler, Välj kortlek, vilka som är botar, bordets namn och Lämna
+  bordet. Den stängs med Esc och vid tryck utanför (trycket spelar inget kort).
+- **Första tipset** är ett lager över motspelarna och mitten.
+- **Liggande** (högst 500 px högt och bredare än högt) blir två spalter: toppraden, motspelarna och
+  mitten till vänster, zonen i full höjd till höger. Det gäller både Kille och Hjärter.
+
+![Liggande mobil: Kille och Hjärter](bilder/mobil-liggande.png)
+
+Skärmarna runt bordet skickar bordets namn, besked och knappar var för sig
+([`Around.tsx`](../src/ui/Around.tsx)). På dator visas de i en följd under bordet.
 
 ## Regelpanelen
 
 [`RulesPanel.tsx`](../src/ui/RulesPanel.tsx) visar reglerna för spelet som spelas, med texter från
 [`rulesText.ts`](../src/ui/rulesText.ts) som följer partiets husregler.
 
-- **Från 960 px bredd** ligger panelen vid fönstrets högerkant, och spelet står kvar i mitten så
+- **Från 960 px bredd** (och över 500 px höjd) ligger panelen vid fönstrets högerkant, och spelet står kvar i mitten så
   länge det finns plats (annars flyttas det åt vänster). På mindre skärmar fälls den ut över
   spelet och stängs med ✕, Esc eller ett tryck bredvid.
 - Avsnitt: Så går en runda/giv till, Särskilda kort eller Att spela ett stick, Husregler i det här
@@ -147,8 +186,8 @@ allt dessutom med `--k` efter skärmen ([`styles.css`](../src/ui/styles.css)):
 | Klass | `--s` | Används till |
 |---|---|---|
 | `kort-xs` | 0,34 | Minikort i väljaren |
-| `kort-sm` | 0,42 | Motspelarnas kort, handen på mobil |
-| `kort-md` | 0,6 | Sticket |
+| `kort-sm` | 0,42 | Motspelarnas kort (0,36 på mobil), handen på mobil (0,53) |
+| `kort-md` | 0,6 | Sticket (0,26–0,75 på mobil, efter höjden) |
 | `kort-lg` | 1 | Ditt kort i Enkortskille, förhandsvisningen i Välj kortlek |
 | `kort-xl` | 1,3 | Finns men används inte just nu |
 

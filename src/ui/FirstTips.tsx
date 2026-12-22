@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { DeckId } from '../engine/cards';
 import { t } from '../i18n';
+import { isMobile } from './mobil';
 import { load, save } from './storage';
 import { showRank } from './themeStore';
 
@@ -17,6 +18,12 @@ const ORDER: Record<DeckId, () => string> = {
 
 export function FirstTips({ deck, onTheme }: { deck: DeckId; onTheme: () => void }) {
   if (seen.value) return null;
+  // På mobil ett lager över motspelarna och mitten, så att det egna kortet och knapparna står kvar.
+  if (isMobile.value) return <div class="tips-lager"><Tips deck={deck} onTheme={onTheme} /></div>;
+  return <Tips deck={deck} onTheme={onTheme} />;
+}
+
+function Tips({ deck, onTheme }: { deck: DeckId; onTheme: () => void }) {
   const close = () => {
     seen.value = true;
     save(KEY, 'sett');

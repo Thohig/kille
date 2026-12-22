@@ -1,19 +1,20 @@
-import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { cardName, type Card as CardT } from '../engine/cards';
 import type { View } from '../games/hjarter';
 import type { ActionMsg } from '../net/protocol';
 import { arcStyle } from './arc';
+import { AroundBelow, type Around } from './Around';
 import { Card } from './Card';
-import { RulesToggle } from './RulesPanel';
-import { SoundToggle } from './SoundToggle';
+import { isMobile } from './mobil';
+import { EndActions, EndNote, LostConnection, MobileTable } from './MobileTable';
+import { TableHeader } from './TableHeader';
 import { useTrickSounds } from './useSwapSounds';
 import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import type { HostControls } from './Table';
 import { cardsText, joinNames, pointsText, tricksText } from './texts';
 import { t } from '../i18n';
 
-interface Props {
+interface Props extends Around {
   view: View;
   onAct?: (action: ActionMsg) => void;
   host?: HostControls | null;
@@ -21,7 +22,6 @@ interface Props {
   onLeave: () => void;
   onTheme: () => void;
   waitingFor?: (name: string) => string;
-  footer?: ComponentChildren;
 }
 
 interface Play {
@@ -43,7 +43,7 @@ function lastTrickOf(view: View): { plays: Play[]; winner: string | null } | nul
 }
 
 /** Spelbord för stickspelet Hjärter. */
-export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, footer }: Props) {
+export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme, waitingFor, ...around }: Props) {
   useTrickSounds(view.log);
   const names = new Map(view.players.map((p) => [p.id, p.name]));
   const name = (id: string) => (id === view.you ? t('Du') : (names.get(id) ?? t('Okänd')));
@@ -98,17 +98,151 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
     setSelected(null);
   };
 
+  const heading = t('Giv {n}', { n: view.roundNumber });
+  const winner = showingLast ? (lastTrick?.winner ?? null) : null;
+  const passButton = canPass && (
+    <button class="btn btn-primar" disabled={passSel.length !== 3} onClick={givePass}>
+      {passSel.length === 3 ? t('Ge tre kort till {name}', { name: view.passTo ? name(view.passTo) : '…' }) : t('Välj {n} kort till', { n: 3 - passSel.length })}
+    </button>
+  );
+  const playButton = selectedCard && (
+    <button class="btn btn-primar" onClick={() => play(selectedCard.id)}>
+      {t('Spela {card}', { card: cardName(selectedCard) })}
+    </button>
+  );
+  const handCard = (c: CardT, i: number, cls: string) => {
+    const can = canPass || (myTurn && playable.has(c.id));
+    const chosen = canPass ? passSel.includes(c.id) : selectedCard?.id === c.id;
+    return (
+      <button
+        key={c.id}
+        class={`${cls} ${can ? 'spelbart' : ''} ${chosen ? 'vald' : ''} ${received.has(c.id) ? 'hand-kort-ny' : ''}`}
+        style={arcStyle(i, view.hand.length)}
+        data-ny={received.has(c.id) ? t('ny') : undefined}
+        disabled={!can}
+        aria-pressed={chosen}
+        aria-label={`${cardName(c)}${received.has(c.id) ? ` (${t('fick vid bytet')})` : ''}${can ? '' : ` (${t('kan inte spelas nu')})`}`}
+        onClick={() => (canPass ? togglePass(c.id) : selectedCard?.id === c.id ? play(c.id) : setSelected(c.id))}
+      >
+        <Card card={c} size="sm" />
+      </button>
+    );
+  };
+
+  if (isMobile.value) {
+    // Runt bordet i spelordning, med början till vänster om dig: vänster, uppe, höger och du nederst.
+    const at = view.players.findIndex((p) => p.id === view.you) + 1;
+    const around4 = [...view.players.slice(at), ...view.players.slice(0, at)];
+    // Handen i två rader när den är större än sju kort, den längre raden överst.
+    const perRow = view.hand.length > 7 ? Math.ceil(view.hand.length / 2) : view.hand.length;
+    const rows = [view.hand.slice(0, perRow), view.hand.slice(perRow)].filter((r) => r.length > 0);
+    return (
+      <MobileTable
+        {...around}
+        heading={heading}
+        extras={extras}
+        you={view.you}
+        seated={!!me}
+        playing={view.phase === 'playing'}
+        nameOf={name}
+        onLeave={onLeave}
+        onTheme={onTheme}
+        zoneClass="zon-hjarter"
+        opponents={around4.filter((p) => p.id !== view.you).map((p) => (
+          <div class={`chip chip-lag ${view.currentPlayer === p.id ? 'chip-tur' : ''} ${p.out ? 'chip-ute' : ''}`} key={p.id} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
+            <span class="chip-namn">{p.name}</span>
+            <span class="chip-rader">
+              <span aria-label={pointsText(p.score)}>{p.score} p{p.roundPoints ? ` (+${p.roundPoints})` : ''}</span>
+              <span class="dampad">{tricksText(p.tricksWon)}</span>
+            </span>
+            <span class="etiketter">
+              {p.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
+              {p.out && <span class="etikett etikett-ute">{t('Ute')}</span>}
+              {view.stage === 'pass' && p.hasPassed && <span class="etikett etikett-bot">{t('Har gett')}</span>}
+              {isAi(extras, p.id) && <span class="etikett etikett-ai">AI</span>}
+            </span>
+          </div>
+        ))}
+        middle={
+          <>
+            <p class="status" aria-live="polite">{status}</p>
+            <LostConnection extras={extras} nameOf={name} />
+            <AutoNoteText extras={extras} nameOf={name} you={view.you} />
+            <p class="dampad liten">
+              {trickInfo}
+              {winner && ` · ${t('{name} tog förra sticket.', { name: name(winner) })}`}
+            </p>
+            {view.stage === 'pass' ? (
+              view.yourPass && <p class="dampad liten">{t('Du ger {cards}.', { cards: joinNames(view.yourPass.map(cardName).map((n) => n.toLowerCase())) })}</p>
+            ) : (
+              <div class="stick-bord" role="group" aria-label={showingLast ? t('Förra sticket') : t('Sticket')}>
+                {around4.map((p, i) => {
+                  const played = trickPlays.find((tp) => tp.player === p.id);
+                  return (
+                    <figure class={`stick-plats stick-plats-${i} ${winner === p.id ? 'stick-vann' : ''} ${showingLast ? 'stick-gammalt' : ''}`} key={p.id}>
+                      {played ? (
+                        <Card card={played.card} size="md" class="vand" key={played.card.id} />
+                      ) : (
+                        <div class={`kort-plats ${p.id === view.you ? '' : 'kort-plats-annan'}`} />
+                      )}
+                      <figcaption class={winner === p.id ? 'stick-vinnare' : ''}>{name(p.id)}</figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        }
+        own={
+          <>
+            {me && (
+              <div class="zon-rad">
+                <strong>{me.name}</strong>
+                <span>{pointsText(me.score)}{me.roundPoints ? ` (+${me.roundPoints})` : ''}</span>
+                <span class="dampad">{tricksText(me.tricksWon)}</span>
+                {me.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
+              </div>
+            )}
+            {view.phase !== 'playing' ? (
+              <div class="zon-resultat">
+                {resultText && <p class="info">{resultText}</p>}
+                <EndNote phase={view.phase} extras={extras} word="giv" />
+              </div>
+            ) : (
+              me && (
+                <div class={`mhand ${myTurn || canPass ? 'mhand-tur' : ''}`} role="group" aria-label={t('Din hand')} style={{ '--rad': String(perRow) }}>
+                  {rows.map((row, r) => (
+                    <div class="mhand-rad" key={r}>{row.map((c, i) => handCard(c, r * perRow + i, 'mhand-kort'))}</div>
+                  ))}
+                </div>
+              )
+            )}
+          </>
+        }
+        actions={
+          view.phase === 'playing' ? (
+            passButton ||
+            playButton ||
+            around.footer ||
+            (myTurn && playable.size > 0 && <p class="dampad liten">{t('Tryck på ett kort för att välja det.')}</p>)
+          ) : (
+            <EndActions
+              phase={view.phase}
+              host={host}
+              next={t('Nästa giv')}
+              waiting={t('Väntar på att värden startar nästa giv…')}
+              footer={around.footer}
+              onLeave={onLeave}
+            />
+          )
+        }
+      />
+    );
+  }
+
   return (
     <div class="sida">
-      <div class="topprad">
-        <button class="btn btn-ikon" onClick={onLeave} aria-label={t('Lämna partiet')}>←</button>
-        <h2 class="liten dampad" style="font-family:var(--font-text);font-size:0.9rem">
-          {t('Giv {n}', { n: view.roundNumber })}
-        </h2>
-        <SoundToggle />
-        <RulesToggle />
-        <button class="btn btn-ikon" onClick={onTheme} aria-label={t('Välj kortlek')}>⚙︎</button>
-      </div>
+      <TableHeader heading={heading} extras={extras} onLeave={onLeave} onTheme={onTheme} />
 
       <section class={`motspelare ${opponents.length <= 8 ? 'motspelare-bage' : ''}`} aria-label={t('Motspelare')}>
         {opponents.map((p, i) => {
@@ -146,31 +280,14 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
             </figure>
           ))}
         </div>
-        {showingLast && lastTrick?.winner && <p class="dampad liten">{t('{name} tog förra sticket.', { name: name(lastTrick.winner) })}</p>}
+        {winner && <p class="dampad liten">{t('{name} tog förra sticket.', { name: name(winner) })}</p>}
       </section>
 
       <AiBanner extras={extras} you={view.you} />
 
       {me && view.hand.length > 0 && (
         <section class="hand" aria-label={t('Din hand')}>
-          {view.hand.map((c, i) => {
-            const can = canPass || (myTurn && playable.has(c.id));
-            const chosen = canPass ? passSel.includes(c.id) : selectedCard?.id === c.id;
-            return (
-              <button
-                key={c.id}
-                class={`hand-kort ${can ? 'spelbart' : ''} ${chosen ? 'vald' : ''} ${received.has(c.id) ? 'hand-kort-ny' : ''}`}
-                style={arcStyle(i, view.hand.length)}
-                data-ny={received.has(c.id) ? t('ny') : undefined}
-                disabled={!can}
-                aria-pressed={chosen}
-                aria-label={`${cardName(c)}${received.has(c.id) ? ` (${t('fick vid bytet')})` : ''}${can ? '' : ` (${t('kan inte spelas nu')})`}`}
-                onClick={() => (canPass ? togglePass(c.id) : selectedCard?.id === c.id ? play(c.id) : setSelected(c.id))}
-              >
-                <Card card={c} size="sm" />
-              </button>
-            );
-          })}
+          {view.hand.map((c, i) => handCard(c, i, 'hand-kort'))}
         </section>
       )}
 
@@ -189,21 +306,9 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
       {view.stage === 'play' && view.trickNumber <= 2 && view.received.length > 0 && (
         <p class="dampad liten" style="text-align:center">{t('Du fick {cards} (markerade).', { cards: joinNames(view.received.map(cardName).map((n) => n.toLowerCase())) })}</p>
       )}
-      {/* Knappen stannar i nederkanten (.drag), så den syns även när handen tar två rader i mobilen. */}
-      {canPass && (
-        <div class="drag tona-in">
-          <button class="btn btn-primar" disabled={passSel.length !== 3} onClick={givePass}>
-            {passSel.length === 3 ? t('Ge tre kort till {name}', { name: view.passTo ? name(view.passTo) : '…' }) : t('Välj {n} kort till', { n: 3 - passSel.length })}
-          </button>
-        </div>
-      )}
-      {selectedCard && (
-        <div class="drag tona-in">
-          <button class="btn btn-primar" onClick={() => play(selectedCard.id)}>
-            {t('Spela {card}', { card: cardName(selectedCard) })}
-          </button>
-        </div>
-      )}
+      {/* Knappen stannar i nederkanten (.drag), så den syns även i ett lågt fönster. */}
+      {passButton && <div class="drag tona-in">{passButton}</div>}
+      {playButton && <div class="drag tona-in">{playButton}</div>}
       {myTurn && !selectedCard && playable.size > 0 && <p class="dampad liten" style="text-align:center">{t('Tryck på ett kort för att välja det.')}</p>}
 
       {view.phase !== 'playing' && (
@@ -229,7 +334,7 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
           )}
         </div>
       )}
-      {footer}
+      <AroundBelow {...around} />
     </div>
   );
 }

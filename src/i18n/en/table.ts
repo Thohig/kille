@@ -71,6 +71,15 @@ export const table: Record<string, string> = {
   'Värden kan starta ett nytt parti.': 'The host can start a new game.',
   'Till start': 'Back to start',
 
+  // Mobilvyn (MobileTable.tsx, TableHeader.tsx)
+  Meny: 'Menu',
+  Ljud: 'Sound',
+  På: 'On',
+  Av: 'Off',
+  'Botar: {names}': 'Bots: {names}',
+  'Din plats': 'Your place',
+  Bordet: 'The table',
+
   'ge tre kort till vänster': 'pass three cards to the left',
   'ge tre kort till höger': 'pass three cards to the right',
   'ge tre kort till den mitt emot': 'pass three cards across',

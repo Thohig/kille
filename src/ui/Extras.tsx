@@ -45,8 +45,11 @@ function remaining(ms: number, now: number, receivedAt: number): number {
   return Math.max(0, ms - Math.max(0, now - receivedAt));
 }
 
-/** Nedräkning för den som har turen. Vibrerar lätt när det är du och tio sekunder återstår. */
-export function TurnTimer({ extras, you, nameOf }: { extras: Extras; you: string; nameOf: (id: string) => string }) {
+/**
+ * Nedräkning för den som har turen. Vibrerar lätt när det är du och tio sekunder återstår.
+ * `line` är mobilens tunna linje i zonens överkant: med sekunderna i liten text eller bara upplästa.
+ */
+export function TurnTimer({ extras, you, nameOf, line }: { extras: Extras; you: string; nameOf: (id: string) => string; line?: 'text' | 'dold' }) {
   const turn = useTurnLeft(extras);
   const vibrated = useRef<string | null>(null);
   const mine = turn?.seat === you;
@@ -67,12 +70,14 @@ export function TurnTimer({ extras, you, nameOf }: { extras: Extras; you: string
       : mine
         ? t('{s} s kvar', { s: secs })
         : t('{name}: {s} s', { name: nameOf(turn.seat), s: secs });
+  // En bruten anslutning är för lång för zonen och står i mitten (LostConnection).
+  const hideText = line === 'dold' || (line && turn.reason === 'disconnected');
   return (
-    <div class={`timer ${secs <= 10 ? 'timer-bradskande' : ''}`} role="timer" aria-live={secs <= 10 && mine ? 'assertive' : 'off'}>
+    <div class={`timer ${line ? 'timer-linje' : ''} ${secs <= 10 ? 'timer-bradskande' : ''}`} role="timer" aria-live={secs <= 10 && mine ? 'assertive' : 'off'}>
       <div class="timer-spar" aria-hidden="true">
         <div class="timer-fyllning" style={{ transform: `scaleX(${frac})` }} />
       </div>
-      <span class="liten">{label}</span>
+      <span class={hideText ? 'sr-only' : 'liten'}>{label}</span>
     </div>
   );
 }
