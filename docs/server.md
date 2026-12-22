@@ -100,6 +100,8 @@ Skapandet följer samma mönster som `CreateRoom` idag: skapa, spara token, byt 
   efter 10 sekunder som idag.
 - Klienten återansluter själv med 1, 2, 4 … högst 15 sekunders väntan och skickar `bord` och
   `hello` med samma token. Status `tappad` under tiden, `server-borta` efter ungefär 30 sekunder.
+  Ett försök som inte får svar inom 10 sekunder (`connectMs`) överges, så att ett dött nät inte
+  stoppar nästa.
 - `bord-saknas` (bordet har stängts eller servern startades om utan bordet) är slutgiltigt. Då
   visas en text och en knapp tillbaka till startsidan.
 
@@ -141,7 +143,7 @@ server/
 | Bordets livslängd | 12 h från skapandet | Varning i spelet 10 minuter innan: städningen skickar `{ t: 'closing', msLeft, maxAgeHours }` till alla vid bordet, och den som ansluter senare får det direkt. Sidan visar "Bordet stängs om N minuter" och räknar ned. |
 | Origin | `https://thohig.github.io` | Lista i `KILLE_ORIGINS`. Lokalt `http://localhost:5173`. |
 | Meddelandestorlek | 4 kB | Större stänger förbindelsen. `maxPayload` i `ws`. |
-| Meddelanden | 20 per sekund och förbindelse | Därefter stängs förbindelsen. |
+| Meddelanden | 20 per sekund och förbindelse | Därefter stängs förbindelsen, och inget mer från den behandlas. Svarar klienten inte på stängningen bryts den efter 2 s. |
 | Utskick | bara när något ändrats | Värden skickar inte lobby, vy och klocka igen till en förbindelse som redan fått exakt samma läge, och en röst som inte ändrar något skickas inte ut. Annars blir varje meddelande ett utskick till upp till 30 förbindelser. |
 | Bordskod | 8 tecken för privata bord, 6 för öppna | Privata bord står inte i någon lista, så koden är det enda skyddet: 31⁸ ≈ 850 miljarder. Öppna bord och snabbbord står i listan och behåller 6. Tecknen slumpas jämnt (inga byte över 247 används). |
 | Namn vid privata bord | högst 20 tecken | Styr- och formattecken (osynliga tecken, riktningstecken) tas bort, liksom diakritiska tecken utöver två på samma bokstav. |

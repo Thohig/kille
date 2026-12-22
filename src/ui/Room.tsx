@@ -15,6 +15,7 @@ import { GAMES_PARKED, go, showThemePicker } from './router';
 import { BORD_URL, checkServer, openTableKey, serverState, tableTokenKey } from './server';
 import { loadGameChoice, loadRules } from './Setup';
 import { load, loadName, loadSession, remove, save, saveName, saveSession } from './storage';
+import { useMounted } from './useMounted';
 
 const hostKey = (code: string) => `kille.rum.${code}`;
 const tokenKey = (code: string) => `kille.token.${code}`;
@@ -27,6 +28,7 @@ export function CreateRoom() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mounted = useMounted();
   useEffect(() => void checkServer(), []);
   const server = serverState.value;
   // Bord på servern när den svarar och har plats. Rum i fliken är bara en reserv för när den inte gör det.
@@ -44,6 +46,8 @@ export function CreateRoom() {
     host.setRules(loadRules(game));
     host.setSettings({ turnSeconds: 30, takeover: true });
     host.dispose();
+    // Rummet läses från lagringen när sidan byts. Utan den skulle värden bli en gäst som letar efter sig själv.
+    if (!load(hostKey(code))) return setError('Webbläsaren tillåter inte att något sparas, så rummet kan inte skapas.');
     go(`rum=${code}`);
   };
   const createOnServer = async () => {
@@ -52,11 +56,13 @@ export function CreateRoom() {
     try {
       const game = loadGameChoice();
       const { code, token } = await createTable(BORD_URL!, { name: name.trim(), game, rules: loadRules(game), settings: { turnSeconds: 30, takeover: true }, open: isOpen });
+      if (!mounted.current) return;
       if (isOpen) saveSession(openTableKey(code), '1');
       saveSession(tableTokenKey(code), token);
       save(tableTokenKey(code), token);
       go(`bord=${code}`);
     } catch (e) {
+      if (!mounted.current) return;
       setError(e instanceof Error ? e.message : 'Bordet gick inte att skapa.');
       setBusy(false);
     }
@@ -117,6 +123,7 @@ export function CreateRoom() {
 export function JoinRoom() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const mounted = useMounted();
   const bord = /bord=([A-Za-z0-9]+)/.exec(code)?.[1];
   const rum = /rum=([A-Za-z0-9]+)/.exec(code)?.[1];
   const parsed = (bord ?? rum ?? code).trim().toUpperCase();
@@ -126,6 +133,7 @@ export function JoinRoom() {
     if (rum) return go(`rum=${parsed}`);
     setBusy(true);
     const found = await checkTable(BORD_URL, parsed, { timeoutMs: 4000 });
+    if (!mounted.current) return;
     go(`${found === 'finns' ? 'bord' : 'rum'}=${parsed}`);
   };
   return (
@@ -310,6 +318,8 @@ function ClientRoomView({ code, name }: { code: string; name: string }) {
       <p class="fel" role="alert">{t('Värden har tappat anslutningen. Partiet fortsätter när värden öppnar rummet igen.')}</p>
     ) : client.error.value ? (
       <p class="info" role="status">{translateMessage(client.error.value)}</p>
+    ) : lobby?.started && client.welcomed.value && !client.seat.value ? (
+      <p class="dampad liten">{t('Du tittar på partiet.')}</p>
     ) : null;
 
   if (view && lobby?.started) {

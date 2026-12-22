@@ -156,7 +156,7 @@ export function Table({ view, onAct, host, extras = NO_EXTRAS, onLeave, onTheme,
             </div>
           </div>
         )}
-        {view.phase === 'playing' && <p class="leken">{t('{n} kort kvar i leken', { n: view.deckCount })}</p>}
+        {view.phase === 'playing' && <p class="leken">{view.deckCount === 1 ? t('1 kort kvar i leken') : t('{n} kort kvar i leken', { n: view.deckCount })}</p>}
       </section>
 
       <AiBanner extras={extras} you={view.you} />

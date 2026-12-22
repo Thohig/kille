@@ -10,7 +10,7 @@ import { SoundToggle } from './SoundToggle';
 import { useTrickSounds } from './useSwapSounds';
 import { AiBanner, AutoNoteText, isAi, isBot, NextRoundIn, NO_EXTRAS, TurnTimer, type Extras } from './Extras';
 import type { HostControls } from './Table';
-import { joinNames } from './texts';
+import { cardsText, joinNames, pointsText, tricksText } from './texts';
 import { t } from '../i18n';
 
 interface Props {
@@ -61,6 +61,8 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
   );
   const [selected, setSelected] = useState<number | null>(null);
   useEffect(() => setSelected(null), [view.currentPlayer, view.hand.length]);
+  // Effekten ovan körs först efter ritningen. Har kortet spelats automatiskt under tiden finns det inte kvar.
+  const selectedCard = myTurn ? view.hand.find((c) => c.id === selected && playable.has(c.id)) : undefined;
 
   const lastTrick = lastTrickOf(view);
   // Efter given visas sista sticket kvar, så att man ser hur den avgjordes.
@@ -113,9 +115,9 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
           return (
             <div class={`chip ${view.currentPlayer === p.id ? 'chip-tur' : ''} ${p.out ? 'chip-ute' : ''}`} key={p.id} style={arcStyle(i, opponents.length)} aria-current={view.currentPlayer === p.id ? 'true' : undefined}>
               <span class="chip-namn">{p.name}</span>
-              <span class="liten" aria-label={t('{n} poäng', { n: p.score })}>{p.score} p{p.roundPoints ? ` (+${p.roundPoints})` : ''}</span>
+              <span class="liten" aria-label={pointsText(p.score)}>{p.score} p{p.roundPoints ? ` (+${p.roundPoints})` : ''}</span>
               <span class="liten dampad chip-rader">
-                <span>{t('{n} kort', { n: p.cardCount })}</span> <span>{t('{tricks} stick', { tricks: p.tricksWon })}</span>
+                <span>{cardsText(p.cardCount)}</span> <span>{tricksText(p.tricksWon)}</span>
               </span>
               <span class="etiketter">
                 {p.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
@@ -153,7 +155,7 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
         <section class="hand" aria-label={t('Din hand')}>
           {view.hand.map((c, i) => {
             const can = canPass || (myTurn && playable.has(c.id));
-            const chosen = canPass ? passSel.includes(c.id) : selected === c.id;
+            const chosen = canPass ? passSel.includes(c.id) : selectedCard?.id === c.id;
             return (
               <button
                 key={c.id}
@@ -163,7 +165,7 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
                 disabled={!can}
                 aria-pressed={chosen}
                 aria-label={`${cardName(c)}${received.has(c.id) ? ` (${t('fick vid bytet')})` : ''}${can ? '' : ` (${t('kan inte spelas nu')})`}`}
-                onClick={() => (canPass ? togglePass(c.id) : selected === c.id ? play(c.id) : setSelected(c.id))}
+                onClick={() => (canPass ? togglePass(c.id) : selectedCard?.id === c.id ? play(c.id) : setSelected(c.id))}
               >
                 <Card card={c} size="sm" />
               </button>
@@ -175,8 +177,8 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
       {me && (
         <div class="rad" style="min-height:auto;justify-content:center">
           <strong>{me.name}</strong>
-          <span>{t('{n} poäng', { n: me.score })}{me.roundPoints ? ` (+${me.roundPoints})` : ''}</span>
-          <span class="dampad">{t('{tricks} stick', { tricks: me.tricksWon })}</span>
+          <span>{pointsText(me.score)}{me.roundPoints ? ` (+${me.roundPoints})` : ''}</span>
+          <span class="dampad">{tricksText(me.tricksWon)}</span>
           {me.isDealer && <span class="etikett etikett-giv">{t('Giv')}</span>}
         </div>
       )}
@@ -195,14 +197,14 @@ export function TrickTable({ view, onAct, host, extras = NO_EXTRAS, onLeave, onT
           </button>
         </div>
       )}
-      {myTurn && selected !== null && (
+      {selectedCard && (
         <div class="drag tona-in">
-          <button class="btn btn-primar" onClick={() => play(selected)}>
-            {t('Spela {card}', { card: cardName(view.hand.find((c) => c.id === selected)!) })}
+          <button class="btn btn-primar" onClick={() => play(selectedCard.id)}>
+            {t('Spela {card}', { card: cardName(selectedCard) })}
           </button>
         </div>
       )}
-      {myTurn && selected === null && playable.size > 0 && <p class="dampad liten" style="text-align:center">{t('Tryck på ett kort för att välja det.')}</p>}
+      {myTurn && !selectedCard && playable.size > 0 && <p class="dampad liten" style="text-align:center">{t('Tryck på ett kort för att välja det.')}</p>}
 
       {view.phase !== 'playing' && (
         <div class="resultat knappar tona-in">

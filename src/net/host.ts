@@ -126,6 +126,15 @@ export interface HostOptions {
   allowGame?: (id: GameId) => boolean;
 }
 
+/** Webbläsarens lagring. Är den blockerad kastar redan läsningen av `localStorage`. */
+function browserStorage(): HostOptions['storage'] {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 type Pending = { seat: string; at: number; totalMs: number; kind: 'timer' | 'disconnected' | 'ai' };
 
 /**
@@ -171,7 +180,7 @@ export class GameHost {
   constructor(private opts: HostOptions = {}) {
     this.botDelay = opts.botDelay ?? 900;
     // `storage: undefined` uttryckligen betyder ingen lagring (Node 25+ har ett eget localStorage).
-    this.storage = 'storage' in opts ? opts.storage : typeof localStorage !== 'undefined' ? localStorage : undefined;
+    this.storage = 'storage' in opts ? opts.storage : browserStorage();
     this.now = opts.now ?? Date.now;
     this.createdAt = opts.createdAt ?? this.now();
     this.lastActiveAt = this.now();
@@ -228,13 +237,16 @@ export class GameHost {
         if (typeof snap.tableName === 'string') host.tableName = snap.tableName;
       }
       host.rules = host.def.withDefaults(snap.rules as never);
+      // Också ett state som spelet inte kan läsa är en trasig sparning; annars stoppar ett enda
+      // sådant bord hela bordstjänsten vid start.
+      host.viewFor(SPECTATOR);
+      host.schedule();
+      for (const seat of host.seats) if (seat.kind === 'bot') host.spawnBot(seat);
+      return host;
     } catch {
       host.dispose();
       return null;
     }
-    for (const seat of host.seats) if (seat.kind === 'bot') host.spawnBot(seat);
-    host.schedule();
-    return host;
   }
 
   onChange(cb: () => void): () => void {
@@ -381,6 +393,7 @@ export class GameHost {
       s.ai = !!s.left;
       s.timeouts = 0;
     }
+    this.newTurn();
     this.state = d.create(
       this.seats.map((s) => ({ id: s.id, name: s.name })),
       this.rules,
@@ -414,6 +427,7 @@ export class GameHost {
     this.pending = null;
     this.nextRoundAt = null;
     this.quickStartsAt = null;
+    this.newTurn();
     this.changedState();
     this.checkQuickStart();
   }
@@ -424,6 +438,7 @@ export class GameHost {
     this.pending = null;
     this.nextRoundAt = null;
     this.seats = this.seats.filter((s) => !s.left);
+    this.newTurn();
     this.changedState();
   }
 
@@ -434,6 +449,7 @@ export class GameHost {
   nextRound(): void {
     if (this.phase() !== 'roundOver') return;
     this.state = this.def.apply(this.state, { type: 'nextRound' });
+    this.newTurn();
     this.changedState();
   }
 
@@ -488,7 +504,16 @@ export class GameHost {
 
     link.onMessage((msg: ClientMsg) => {
       if (msg.t === 'hello') {
-        if (bound || spectator) return;
+        if (bound || spectator) {
+          // I ett rum kan klienten ha tappat meddelanden fast förbindelsen lever (den trodde att
+          // värden var borta). Då säger den hello igen och ska få hela läget på nytt.
+          const seat = this.seats.find((s) => s.id === bound);
+          if (bound && (!seat || !this.links.get(bound)?.has(link))) return;
+          link.send({ t: 'welcome', seat: bound, token: seat?.token ?? null });
+          this.sentKey.delete(link);
+          this.broadcast();
+          return;
+        }
         helloName = msg.name;
         const known = msg.token ? this.seats.find((s) => s.token === msg.token) : undefined;
         // Samma token från en annan flik medan platsen är ansluten räknas som ny spelare. Men en flik
@@ -502,7 +527,8 @@ export class GameHost {
           spectator = true;
           this.spectators.add(link);
           link.send({ t: 'welcome', seat: null, token: null });
-          link.send({ t: 'lobby', lobby: this.lobby() });
+          // Läget först: klienten tar bort ett fel när en ny vy kommer.
+          this.broadcast();
           link.send({
             t: 'error',
             message: this.state
@@ -511,7 +537,6 @@ export class GameHost {
                 ? `Du har redan ${this.opts.seatsPerOwner} platser vid bordet. Du tittar på.`
                 : 'Rummet är fullt.',
           });
-          if (this.state) link.send({ t: 'view', view: this.def.view(this.state, SPECTATOR), seq: this.seq });
         }
         return;
       }
@@ -702,7 +727,11 @@ export class GameHost {
     seat.name = this.opts.nameFor ? this.opts.nameFor(taken) : cleanName(name);
     seat.token = randomToken();
     if (owner) this.owners.set(seat.id, owner);
+    else this.owners.delete(seat.id);
     this.lastActiveAt = this.now();
+    // Den förra spelarens röst vid ett snabbbord gäller inte den nya.
+    delete seat.ready;
+    delete seat.wantBots;
     delete seat.personality;
     delete seat.left;
     seat.ai = false;
@@ -862,8 +891,10 @@ export class GameHost {
     const candidate = { ...msg, player: seatId };
     const legal = this.def.legal(this.state, seatId) as object[];
     if (!legal.some((a) => sameAction(a, candidate))) return 'Det draget är inte tillåtet nu.';
+    const hadTurn = this.def.current(this.state) === seatId;
     this.state = this.def.apply(this.state, candidate);
-    this.seq++;
+    if (hadTurn) this.newTurn();
+    else this.seq++;
     return null;
   }
 
@@ -878,6 +909,15 @@ export class GameHost {
 
   private assertLobby(): void {
     if (this.state) throw new Error('Partiet har redan börjat.');
+  }
+
+  /**
+   * Ett nytt drag börjar: den som hade turen har spelat, eller så är det en ny giv, ett nytt parti
+   * eller lobbyn. Tidsgränser och botarnas väntande drag från det förra gäller inte längre.
+   */
+  private newTurn(): void {
+    this.turn++;
+    this.seq++;
   }
 
   private changedState(): void {
@@ -904,8 +944,9 @@ export class GameHost {
     if (!seat || seat.kind !== 'human') return;
 
     const now = this.now();
-    // Behåll samma tidsgräns om det fortfarande är samma drag.
-    const keep = (kind: Pending['kind']) => prev && prev.seat === seat.id && prev.kind === kind && prev.at > now && this.seqAtPending === this.seq;
+    // Behåll samma tidsgräns om det fortfarande är samma drag, även när någon annan har gjort något
+    // under tiden (i Hjärters kortbyte ger alla samtidigt).
+    const keep = (kind: Pending['kind']) => prev && prev.seat === seat.id && prev.kind === kind && prev.at > now && this.turnAtPending === this.turn;
 
     if (seat.ai) {
       this.pending = keep('ai') ? prev : { seat: seat.id, at: now + this.botDelay, totalMs: this.botDelay, kind: 'ai' };
@@ -918,17 +959,19 @@ export class GameHost {
         // Tidsgränsen för ett drag gäller fast spelaren kopplar ner och återansluter emellan; annars
         // kunde man skjuta upp sitt drag hur länge som helst. Har den gått ut sker draget genast.
         const d = this.turnDeadline;
-        const same = d && d.seat === seat.id && d.state === this.state && d.totalMs === total;
+        const same = d && d.seat === seat.id && d.turn === this.turn && d.totalMs === total;
         const at = same ? d.at : now + total;
-        this.turnDeadline = { seat: seat.id, state: this.state, at, totalMs: total };
+        this.turnDeadline = { seat: seat.id, turn: this.turn, at, totalMs: total };
         this.pending = { seat: seat.id, at, totalMs: total, kind: 'timer' };
       }
     }
-    this.seqAtPending = this.seq;
+    this.turnAtPending = this.turn;
   }
-  private seqAtPending = -1;
-  /** Dragtimerns tidsgräns för nuvarande läge, kvar också medan pending är 'disconnected'. */
-  private turnDeadline: { seat: string; state: unknown; at: number; totalMs: number } | null = null;
+  /** Räknas upp av newTurn. */
+  private turn = 0;
+  private turnAtPending = -1;
+  /** Dragtimerns tidsgräns för nuvarande drag, kvar också medan pending är 'disconnected'. */
+  private turnDeadline: { seat: string; turn: number; at: number; totalMs: number } | null = null;
 
   private forEachLink(fn: (l: HostLink) => void): void {
     for (const set of this.links.values()) for (const l of set) fn(l);
@@ -1007,12 +1050,13 @@ export function runBot(link: ClientLink, choose: (view: never) => ActionMsg, del
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastSeq = -1;
   const unsub = link.onMessage((msg) => {
-    if (msg.t !== 'view') return;
-    const view = msg.view as BaseView & { legalActions: unknown[] };
-    if (view.currentPlayer !== view.you || !view.legalActions?.length) return;
-    if (msg.seq === lastSeq) return;
+    // Tillbaka i lobbyn: ett väntande drag hör till ett parti som inte finns längre.
+    if (msg.t === 'lobby' && !msg.lobby.started) clearTimeout(timer);
+    if (msg.t !== 'view' || msg.seq === lastSeq) return;
     lastSeq = msg.seq;
     clearTimeout(timer);
+    const view = msg.view as BaseView & { legalActions: unknown[] };
+    if (view.currentPlayer !== view.you || !view.legalActions?.length) return;
     const wait = delay === 0 ? 0 : delay * (0.6 + Math.random() * 0.8);
     timer = setTimeout(() => link.send({ t: 'act', action: choose(view as never) }), wait);
   });

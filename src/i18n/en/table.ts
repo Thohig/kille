@@ -62,6 +62,7 @@ export const table: Record<string, string> = {
   'Ute': 'Out',
   'Granne': 'Neighbour',
   'Senaste händelser': 'Recent events',
+  '1 kort kvar i leken': '1 card left in the deck',
   '{n} kort kvar i leken': '{n} cards left in the deck',
   'Behåll': 'Keep',
   'Nästa runda': 'Next round',
@@ -93,8 +94,11 @@ export const table: Record<string, string> = {
   'Giv {n}': 'Deal {n}',
   'Potten {pot}': 'Pot {pot}',
   '{n} marker': '{n} chips',
+  '1 poäng': '1 point',
   '{n} poäng': '{n} points',
+  '1 kort': '1 card',
   '{n} kort': '{n} cards',
+  '1 stick': '1 trick',
   '{tricks} stick': '{tricks} tricks',
   'Har gett': 'Passed',
   'Förra sticket': 'Last trick',
@@ -151,7 +155,7 @@ export const table: Record<string, string> = {
   '{n} av {of}': '{n} of {of}',
 
   // Tips första gången (FirstTips.tsx)
-  Tips: 'Tips',
+  Speltips: 'Tips',
   'Tips:': 'Tip:',
   'Den som har lägst kort när korten visas förlorar ett liv. Behåll ett högt kort och byt bort ett lågt.':
     'Whoever has the lowest card when the cards are shown loses a life. Keep a high card and swap away a low one.',

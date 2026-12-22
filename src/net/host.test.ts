@@ -1199,3 +1199,167 @@ describe('utskick och namn', () => {
     expect(Array.from(cleanName('😀'.repeat(30)))).toHaveLength(20);
   });
 });
+
+describe('nytt drag, nytt parti', () => {
+  it('andras kortbyte i Hjärter ger inte den som har turen ny tid', () => {
+    const clock = fakeClock();
+    const host = new GameHost({ storage: undefined, manualClock: true, now: clock.now });
+    host.setGame('hjarter');
+    const ids = [0, 1, 2, 3].map((i) => host.addHuman(`P${i}`, i === 0).id);
+    for (const id of ids) connect(host, id);
+    host.setSettings({ turnSeconds: 30, takeover: true });
+    host.start(1);
+    const first = host.def.current(host.state)!;
+    const pass = (id: string) => host.act(id, host.def.legal(host.state, id)[0] as never);
+    for (const id of ids.filter((x) => x !== first).slice(0, 2)) {
+      clock.advance(10_000);
+      expect(pass(id)).toBeNull();
+    }
+    expect(host.clock().turn).toMatchObject({ seat: first, msLeft: 10_000 });
+    // Ett eget drag ger däremot nästa spelare hela tiden.
+    expect(pass(first)).toBeNull();
+    expect(host.clock().turn).toMatchObject({ msLeft: 30_000 });
+    host.dispose();
+  });
+
+  it('fristen för en frånkopplad börjar inte om när andra ger kort', () => {
+    const clock = fakeClock();
+    const host = new GameHost({ storage: undefined, manualClock: true, now: clock.now });
+    host.setGame('hjarter');
+    const ids = [0, 1, 2, 3].map((i) => host.addHuman(`P${i}`, i === 0).id);
+    host.start(1);
+    const first = host.def.current(host.state)!;
+    clock.advance(6000);
+    const other = ids.find((x) => x !== first)!;
+    host.act(other, host.def.legal(host.state, other)[0] as never);
+    expect(host.clock().turn).toMatchObject({ seat: first, reason: 'disconnected', msLeft: DISCONNECT_GRACE_MS - 6000 });
+    host.dispose();
+  });
+
+  it('boten spelar när partiet startas om direkt efter lobbyn', async () => {
+    const host = new GameHost({ storage: undefined, botDelay: 20, manualClock: true });
+    const anna = host.addHuman('Anna', true);
+    const bot = host.addBot();
+    connect(host, anna.id);
+    let seed = 0;
+    const startWithBot = () => {
+      for (; ; seed++) {
+        host.start(seed);
+        if (host.def.current(host.state) === bot.id) return;
+        host.backToLobby();
+      }
+    };
+    startWithBot();
+    await tick();
+    host.backToLobby();
+    // Botens väntande drag hinner löpa ut i lobbyn, så det nya partiet måste ge den ett eget.
+    await new Promise((r) => setTimeout(r, 60));
+    startWithBot();
+    await new Promise((r) => setTimeout(r, 150));
+    expect(host.def.current(host.state)).not.toBe(bot.id);
+    host.dispose();
+  });
+});
+
+describe('hello igen på samma förbindelse', () => {
+  it('ger hela läget på nytt, utan en ny plats', async () => {
+    const host = new GameHost({ storage: undefined, botDelay: 60_000, manualClock: true });
+    host.addHuman('Anna', true);
+    const bo = connect(host);
+    bo.client.send({ t: 'hello', name: 'Bo' });
+    await tick();
+    host.start(1);
+    await tick();
+    const token = host.seats[1].token!;
+    bo.inbox.length = 0;
+    bo.client.send({ t: 'hello', name: 'Bo', token });
+    await tick();
+    expect(bo.inbox.map((m) => m.t)).toEqual(['welcome', 'lobby', 'view', 'clock']);
+    expect(bo.inbox[0]).toEqual({ t: 'welcome', seat: host.seats[1].id, token });
+    expect(host.seats).toHaveLength(2);
+    host.dispose();
+  });
+
+  it('släpper inte in den som värden har tagit bort', async () => {
+    const host = new GameHost({ storage: undefined, manualClock: true });
+    host.addHuman('Anna', true);
+    const bo = connect(host);
+    bo.client.send({ t: 'hello', name: 'Bo' });
+    await tick();
+    host.removeSeat(host.seats[1].id);
+    await tick();
+    bo.inbox.length = 0;
+    bo.client.send({ t: 'hello', name: 'Bo' });
+    await tick();
+    expect(bo.inbox).toEqual([]);
+    expect(host.seats).toHaveLength(1);
+    host.dispose();
+  });
+});
+
+describe('åskådare och nya spelare', () => {
+  it('beskedet att partiet har börjat syns efter den första vyn', async () => {
+    const host = new GameHost({ storage: undefined, botDelay: 60_000, manualClock: true });
+    host.addHuman('Anna', true);
+    host.addBot();
+    host.start(1);
+    const { host: h, client: link } = createLocalLink();
+    const client = new GameClient(link);
+    host.attach(h);
+    client.hello('Cilla');
+    await tick();
+    expect(client.view.value).not.toBeNull();
+    expect(client.error.value).toBe('Partiet har redan börjat. Du tittar på.');
+    host.dispose();
+  });
+
+  it('den som tar över en plats vid ett snabbbord ärver inte den förras röst', () => {
+    const host = new GameHost({ storage: undefined, manualClock: true, quick: true });
+    host.setGame('enkortskille');
+    const ids = [0, 1].map((i) => host.addHuman(`P${i}`).id);
+    for (const id of ids) connect(host, id);
+    host.vote(ids[1], { bots: 0 });
+    for (const id of ids) host.vote(id, { ready: true });
+    expect(host.state).not.toBeNull();
+    host.leave(ids[1]);
+    for (let i = 0; i < 5000 && host.phase() !== 'gameOver'; i++) {
+      if (host.phase() === 'roundOver') host.nextRound();
+      else host.act(host.def.current(host.state)!, 'keep');
+    }
+    for (const s of host.seats) if (s.kind === 'bot') Object.assign(s, { kind: 'human', left: false });
+    expect(host.takeSeat('Ny')).toMatchObject({ id: ids[1] });
+    host.restart();
+    expect(host.lobby().seats.find((s) => s.id === ids[1])).toMatchObject({ wantBots: null, ready: false });
+    host.dispose();
+  });
+});
+
+describe('lagring som inte går att använda', () => {
+  it('en sparning vars state spelet inte kan läsa ger null i stället för ett fel', () => {
+    const storage = memoryStorage();
+    const seats = [{ id: 's1', name: 'A', kind: 'human' }, { id: 's2', name: 'B', kind: 'bot' }];
+    storage.setItem('x', JSON.stringify({ version: 4, createdAt: 1, game: 'enkortskille', seats, rules: {}, settings: {}, state: { phase: 'playing' }, nextSeat: 3 }));
+    expect(GameHost.restore({ storageKey: 'x', storage, manualClock: true })).toBeNull();
+  });
+
+  it('blockerad lagring stoppar inte partiet', () => {
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('SecurityError');
+      },
+    });
+    try {
+      const host = new GameHost({ storageKey: 'x', manualClock: true });
+      host.addHuman('Anna', true);
+      host.addBot();
+      host.start(1);
+      expect(host.phase()).toBe('playing');
+      host.dispose();
+    } finally {
+      if (before) Object.defineProperty(globalThis, 'localStorage', before);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
+});

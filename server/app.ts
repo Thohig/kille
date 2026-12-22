@@ -324,13 +324,21 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
     });
 
     ws.on('message', (data) => {
+      // En förbindelse som stängs kan fortsätta ta emot i upp till 30 s om klienten inte svarar.
+      if (ws.readyState !== ws.OPEN) return;
       // Takt per förbindelse.
       const s = Math.floor(now() / 1000);
       if (s !== second) {
         second = s;
         count = 0;
       }
-      if (++count > limits.msgsPerSec) return ws.close(1008, 'För många meddelanden');
+      if (++count > limits.msgsPerSec) {
+        ws.close(1008, 'För många meddelanden');
+        // Klienten får en stund att stänga själv; sedan bryts förbindelsen.
+        const kill = setTimeout(() => ws.terminate(), 2000);
+        ws.once('close', () => clearTimeout(kill));
+        return;
+      }
       if (bound) return; // Efter bord-ok tar hostLinkFromSocket hand om meddelandena.
 
       const msg = parseMessage(data.toString());
@@ -371,18 +379,11 @@ export function startServer(config: ServerConfig): Promise<RunningServer> {
           return ws.close(1008);
         }
         try {
-          const { code, token, created } = tables.quickPlay(
-            msg.game as GameId,
-            () => {
-              const plan = planRoom(ip);
-              if (!plan) return false;
-              const ok = anyCreate();
-              if (ok === true) closeAll(plan);
-              return ok;
-            },
-            ip,
-          );
+          const plan = planRoom(ip);
+          const { code, token, created } = tables.quickPlay(msg.game as GameId, () => plan !== null && anyCreate(), ip, plan?.length);
           if (created) {
+            // Som vid skapa: de gamla borden stängs först när det nya säkert blev av.
+            closeAll(plan ?? []);
             // Snabbbord räknas inte mot openPerIp, bara mot tablesPerIp.
             createdBy.set(code, { ip, net: netKey(ip), open: false });
             log(`snabbbord skapat, ${tables.size} totalt`);

@@ -151,7 +151,8 @@ export function hostLinkFromSocket(socket: SocketLike, onError?: (e: unknown) =>
   };
 
   socket.addEventListener('message', (e) => {
-    if (!open) return;
+    // Medan förbindelsen stängs kan den andra sidan fortsätta skicka; inget av det gäller.
+    if (!open || socket.readyState !== OPEN) return;
     const msg = parseMessage(e.data);
     if (!msg) return socket.close(1003, 'Felaktigt meddelande');
     try {
@@ -278,6 +279,8 @@ export interface TableOptions extends SocketOptions {
   retryMs?: [number, number];
   /** Efter så här lång tid utan förbindelse blir statusen server-borta. */
   giveUpMs?: number;
+  /** Så länge ett enskilt försök får vänta på svar innan nästa görs. */
+  connectMs?: number;
 }
 
 /**
@@ -287,6 +290,7 @@ export interface TableOptions extends SocketOptions {
 export function openTable(url: string, code: string, opts: TableOptions = {}): TableConnection {
   const [minRetry, maxRetry] = opts.retryMs ?? [1000, 15_000];
   const giveUpMs = opts.giveUpMs ?? 30_000;
+  const connectMs = opts.connectMs ?? 10_000;
   const create = opts.createSocket ?? defaultSocket;
   const msgs = new Emitter<HostMsg>();
   const statusEmitter = new Emitter<TableStatus>();
@@ -303,6 +307,8 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
   let delay = minRetry;
   let lostSince: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Tidsgränsen för försöket som pågår. */
+  let attempt: ReturnType<typeof setTimeout> | undefined;
   /** Serverns senaste nej. Då väntar nästa försök längst, så att vi inte hamrar på samma gräns. */
   let refused: string | null = null;
   /** Skälet som visas medan statusen är nekad (refused nollställs när nästa försök börjar). */
@@ -332,6 +338,14 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
       return retry();
     }
     socket = s;
+    // Ett försök på ett dött nät kan hänga i minuter utan att stängas. Överge det och försök igen.
+    clearTimeout(attempt);
+    attempt = setTimeout(() => {
+      if (s !== socket || bound) return;
+      socket = null;
+      s.close(1000);
+      retry();
+    }, connectMs);
     s.addEventListener('open', () => sendJson(s, { t: 'bord', code } satisfies ServiceRequest));
     s.addEventListener('error', () => {});
     s.addEventListener('message', (e) => {
@@ -341,12 +355,14 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
       if (bound) return msgs.emit(msg as HostMsg);
       if (msg.t === 'bord-ok') {
         bound = true;
+        clearTimeout(attempt);
         delay = minRetry;
         lostSince = null;
         refused = null;
         status.emit('ansluten');
       } else if (msg.t === 'bord-saknas') {
         stopped = true;
+        clearTimeout(attempt);
         status.emit('saknas');
         s.close(1000);
       } else if (msg.t === 'fel') {
@@ -358,6 +374,7 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
       if (s !== socket) return;
       socket = null;
       bound = false;
+      clearTimeout(attempt);
       retry();
     });
   }
@@ -368,6 +385,7 @@ export function openTable(url: string, code: string, opts: TableOptions = {}): T
   const close = () => {
     stopped = true;
     clearTimeout(timer);
+    clearTimeout(attempt);
     socket?.close(1000);
     socket = null;
   };

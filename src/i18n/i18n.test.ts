@@ -63,6 +63,7 @@ describe('språk', () => {
       const sv = key.replace(/\{(\w+)\}/g, 'X');
       expect(translateMessage(sv)).toBe(en[key].replace(/\{(\w+)\}/g, 'X'));
     }
+    expect(translateMessage('Hjärter kräver minst 4 spelare.')).toBe('Hearts needs at least 4 players.');
     expect(translateMessage('Helt okänd text')).toBe('Helt okänd text');
   });
 });

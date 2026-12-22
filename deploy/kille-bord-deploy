@@ -3,6 +3,8 @@
 # stdin, kontrollerar den, byter och startar om tjänsten. Svarar den inte inom 15 s läggs den
 # förra versionen tillbaka. Borden sparas vid stopp och läses in igen vid start.
 set -eu
+# Bryts SSH-förbindelsen ska utläggningen och återställningen ändå gå klart.
+trap '' HUP PIPE
 DIR=/opt/kille-bord
 NEW="$DIR/main.new.mjs"
 MAX=4000000
@@ -38,11 +40,11 @@ healthy() {
 }
 
 if healthy; then
-  echo "utlagd: $(sha256sum "$DIR/main.mjs" | cut -c1-12)"
+  echo "utlagd: $(sha256sum "$DIR/main.mjs" | cut -c1-12)" || true
   exit 0
 fi
 
-echo "fel: tjänsten svarar inte, lägger tillbaka den förra versionen" >&2
+echo "fel: tjänsten svarar inte, lägger tillbaka den förra versionen" >&2 || true
 if [ -f "$DIR/main.prev.mjs" ]; then
   cp "$DIR/main.prev.mjs" "$DIR/main.mjs"
   sudo -n /usr/bin/systemctl restart kille-bord

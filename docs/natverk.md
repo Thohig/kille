@@ -91,6 +91,9 @@ påverkas inte. Trystero laddas först när man går in i ett rum, så startsida
   Värden sparar partiet i `kille.rum.<KOD>`; öppnar värden rummet igen fortsätter partiet där det
   var, och klienterna kopplar upp sig på nytt. I ett rum flyttar värdskapet aldrig; på ett bord
   gör det det (se nedan).
+- **Uteblivna hjärtslag.** Har klienten trott att värden var borta fast förbindelsen levde (en bromsad
+  flik, en telefon i vila) skickar den `hello` igen när hjärtslagen kommer tillbaka. Värden svarar med
+  hela läget på nytt, utan att ge en ny plats.
 - **Två flikar i samma webbläsare** delar `localStorage`. Om värdfliken stängs blir nästa flik som
   öppnar länken värd. På olika enheter spelar det ingen roll.
 

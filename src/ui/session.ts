@@ -18,11 +18,12 @@ export const localSession = signal<LocalSession | null>(null);
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/** Är lagringen blockerad kastar redan läsningen av `localStorage`, även med typeof. */
 function safeStore(get: () => Store): Store | undefined {
   try {
     return get();
   } catch {
-    return undefined; // blockerad lagring
+    return undefined;
   }
 }
 
@@ -32,8 +33,8 @@ function safeStore(get: () => Store): Store | undefined {
  * inte tar över varandras. localStorage har det senaste partiet, för en ny flik.
  */
 export function tabStorage(): Store | undefined {
-  const tab = typeof sessionStorage !== 'undefined' ? safeStore(() => sessionStorage) : undefined;
-  const shared = typeof localStorage !== 'undefined' ? safeStore(() => localStorage) : undefined;
+  const tab = safeStore(() => sessionStorage);
+  const shared = safeStore(() => localStorage);
   const stores = [tab, shared].filter((s): s is Store => !!s);
   if (!stores.length) return undefined;
   return {

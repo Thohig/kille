@@ -9,6 +9,7 @@ import { GAMES_PARKED, go, PATIENCE_PARKED, showThemePicker } from './router';
 import { BORD_URL, checkServer, openTableKey, serverState, tableTokenKey } from './server';
 import { startLocalGame } from './session';
 import { load, loadName, save, saveSession } from './storage';
+import { useMounted } from './useMounted';
 
 // Partier att titta på laddas för sig, och bara när det finns en bordstjänst.
 type OthersModule = typeof import('./Andra');
@@ -46,6 +47,7 @@ export function Start() {
   const [game, setGame] = useState<GameId>(loadQuickGame);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mounted = useMounted();
   useEffect(() => void checkServer(), []);
   const state = serverState.value;
   const offline = !BORD_URL || state === 'nej' || state === 'full';
@@ -55,15 +57,19 @@ export function Start() {
     setError(null);
     save(QUICK_GAME_KEY, game);
     await checkServer();
+    if (!mounted.current) return;
     if (serverState.value !== 'ja') return startBotGame(game);
     try {
       const { code, token } = await quickPlay(BORD_URL!, game);
+      // Platsen som ingen ansluter till tar servern bort själv.
+      if (!mounted.current) return;
       saveSession(tableTokenKey(code), token);
       save(tableTokenKey(code), token);
       // Vid ett snabbbord ger tjänsten namnet, så sidan frågar inte efter något.
       saveSession(openTableKey(code), '1');
       go(`bord=${code}`);
     } catch (e) {
+      if (!mounted.current) return;
       const message = e instanceof Error ? e.message : 'Snabbspelet gick inte att starta.';
       // Blev servern full eller slutade svara sedan sidan frågade spelar man mot botar, som när det syns i förväg.
       const fallback = message.startsWith('Servern är full') ? 'full' : message.startsWith('Servern svarar inte') ? 'nej' : null;

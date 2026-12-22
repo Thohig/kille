@@ -22,13 +22,37 @@ export function unseenCards(view: PlayerView): Card[] {
 }
 
 /**
- * Sannolikheten att ett kort med rang `rank` inte är strikt lägst
- * när `opponents` motspelare har okända kort ur `pool`.
+ * Motspelarnas kort: de kända som ligger kvar till visningen, och hur många som är okända.
+ * Bara den som redan har spelat behåller säkert sitt kort. Den som spelar efter boten kan byta
+ * bort det, så ett känt kort där räknas som okänt. Narren (Gnav) skyddar ingen, eftersom också den
+ * med näst lägsta kortet förlorar, så den räknas inte alls.
  */
-function survival(rank: number, pool: Card[], opponents: number): number {
-  if (pool.length === 0 || opponents === 0) return 1;
+function opponentCards(view: PlayerView): { fixed: Card[]; unknown: number } {
+  const n = view.players.length;
+  const dealer = view.players.findIndex((p) => p.isDealer);
+  const turn = (i: number) => (i - dealer - 1 + n) % n;
+  const mine = turn(view.players.findIndex((p) => p.id === view.you));
+  const fixed: Card[] = [];
+  let unknown = 0;
+  view.players.forEach((p, i) => {
+    if (!p.hasCard || p.eliminated || p.id === view.you) return;
+    const card = view.known[p.id] ?? view.publicKnown[p.id];
+    if (!card || turn(i) > mine) unknown++;
+    else if (card.kind !== view.rules.foolKind) fixed.push(card);
+  });
+  return { fixed, unknown };
+}
+
+/**
+ * Sannolikheten att ett kort med rang `rank` klarar rundan när motspelarna har korten `fixed` och
+ * `unknown` okända kort ur `pool`. Ett känt lägre kort gör det säkert.
+ */
+function survival(rank: number, pool: Card[], { fixed, unknown }: { fixed: Card[]; unknown: number }, tieIsSafe: boolean): number {
+  if (fixed.some((c) => c.rank < rank || (tieIsSafe && c.rank === rank))) return 1;
+  if (fixed.length > 0 && unknown === 0) return 0;
+  if (pool.length === 0 || unknown === 0) return 1;
   const higher = pool.filter((c) => c.rank > rank).length / pool.length;
-  return 1 - higher ** opponents;
+  return 1 - higher ** unknown;
 }
 
 /**
@@ -41,14 +65,15 @@ export function swapScore(view: PlayerView): number {
   if (!mine || !target) return -Infinity;
 
   const pool = unseenCards(view);
-  const opponents = view.players.filter((p) => p.hasCard && !p.eliminated && p.id !== view.you).length;
-  const base = survival(mine.rank, pool, opponents);
+  const opponents = opponentCards(view);
+  const tieIsSafe = view.rules.tieRule === 'noneLose';
+  const base = survival(mine.rank, pool, opponents, tieIsSafe);
 
   const valueOf = (card: Card, viaDeck: boolean): number => {
     const reaction = viaDeck ? undefined : view.rules.swapReactions[sortKey(card)];
     switch (reaction) {
       case undefined:
-        return survival(card.rank, pool, opponents) - base;
+        return survival(card.rank, pool, opponents, tieIsSafe) - base;
       case 'penalty':
       case 'undo':
         return -1; // ett säkert förlorat liv

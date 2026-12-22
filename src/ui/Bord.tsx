@@ -155,6 +155,8 @@ function TableView({ code, name, url }: { code: string; name: string; url: strin
     <p class="info" role="status">{t('Du är värd nu.')} {lobby?.started ? t('Du kan ta partiet tillbaka till lobbyn när det är slut.') : t('Du styr lobbyn och startar partiet.')}</p>
   ) : client.error.value ? (
     <p class="info" role="status">{translateMessage(client.error.value)}</p>
+  ) : lobby?.started && client.welcomed.value && !you ? (
+    <p class="dampad liten">{t('Du tittar på partiet.')}</p>
   ) : null;
 
   const extras: Extras = { clock: client.clock.value, seats: lobby?.seats ?? null, lastAuto: client.lastAuto.value, onTakeBack: () => client.takeBack() };

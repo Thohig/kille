@@ -148,6 +148,8 @@ Inställningar (`HostSettings`): `turnSeconds` (0, 15, 30 eller 60) och `takeove
   `{ t: 'auto', reason }`, så att alla ser vad som hände.
 - Platser där AI:n spelar märks `ai: true` och visas som "AI". Spelaren kan ta tillbaka
   kontrollen (`{ t: 'takeBack' }`), och ett eget drag gör det också.
+- Tidsgränsen hör till draget. Den börjar inte om när spelaren återansluter eller när andra ger kort i
+  Hjärters kortbyte.
 - Värden räknar med **tidsstämplar** och kontrollerar dem var 500:e millisekund och vid
   `visibilitychange`. En bakgrundsflik som webbläsaren bromsat kommer därför ikapp när den vaknar.
   Värdfliken måste ändå vara öppen.
@@ -187,7 +189,7 @@ Alla nycklar finns i [granssnitt.md](granssnitt.md#lagring).
 
 ## Tester
 
-`npm test` kör Vitest (246 tester i 17 filer). De viktigaste:
+`npm test` kör Vitest (287 tester i 19 filer). De viktigaste:
 
 | Fil | Täcker |
 |---|---|
@@ -201,6 +203,8 @@ Alla nycklar finns i [granssnitt.md](granssnitt.md#lagring).
 | `server/fileStorage.test.ts` | Fördröjd och säker skrivning, rättigheter, återställning efter omstart. |
 | `server/ws.test.ts` | Hela vägen över riktiga WebSockets: ett helt parti, värden som lämnar, återanslutning, omstart av tjänsten, origin, gränser och felaktiga meddelanden. |
 | `themes/themes.test.ts` | Alla kort i alla lekar (snapshot), kontrast minst 4.5:1, parkerade lekar, importskydd. |
+| `net/webrtc.test.ts` | Rum i fliken med låtsad Trystero: klienten får läget igen efter uteblivna hjärtslag. |
+| `ui/texts.test.ts` | Rundans sammanfattning, engelska pluralformer och "Lars tur". |
 | `ui/newEvents.test.ts` | Att ljuden hittar nya händelser även när vyns logg är kapad. |
 
 Snapshot-testet uppdateras med `npx vitest run src/themes -u`. Kontrollera alltid diffen: en ny

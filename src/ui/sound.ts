@@ -41,9 +41,16 @@ function audio(): AudioContext | null {
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  // Webbläsare startar ljudet först efter en användarinteraktion.
-  if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
+}
+
+// Webbläsare startar ljudet först efter en användarinteraktion.
+if (typeof window !== 'undefined') {
+  const wake = () => {
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  };
+  addEventListener('pointerdown', wake, { passive: true });
+  addEventListener('keydown', wake);
 }
 
 /** Ett kort som glider över bordet: filtrerat brus som sveper uppåt. */
@@ -95,11 +102,28 @@ function tap(c: AudioContext, at: number, freq = 180, gain = 0.4): void {
   o.stop(at + 0.12);
 }
 
+/** Så länge ljudet får vänta på att komma igång (ms). Senare ljud hör till något som redan har hänt. */
+const WAKE_MS = 300;
+
 /** Spelar ett ljud, ev. efter `delay` sekunder. */
 export function play(name: SoundName, delay = 0): void {
   if (!soundOn.value) return;
   const c = audio();
-  if (!c || !noise) return;
+  if (!c) return;
+  if (c.state === 'running') return schedule(c, name, delay);
+  // Före första trycket är ljudet låst och klockan står still. Schemaläggs ljuden då spelas alla
+  // på en gång när den startar, så de släpps om det dröjer.
+  const asked = Date.now();
+  c.resume().then(
+    () => {
+      if (Date.now() - asked <= WAKE_MS) schedule(c, name, delay);
+    },
+    () => {},
+  );
+}
+
+function schedule(c: AudioContext, name: SoundName, delay: number): void {
+  if (!noise) return;
   const t = c.currentTime + 0.01 + delay;
   switch (name) {
     case 'swap':

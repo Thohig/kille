@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createLocalLink } from '../src/net/local';
+import type { FileStorage } from './fileStorage';
 import { PLACES } from './names';
 import { Tables, type CloseReason } from './tables';
 
@@ -53,6 +54,30 @@ describe('Tables', () => {
     tables.create({ name: 'B', game: 'enkortskille' });
     expect(() => tables.create({ name: 'C', game: 'enkortskille' })).toThrow(/Servern är full/);
     tables.dispose();
+  });
+
+  it('ett sparat bord som inte går att läsa hindrar inte de andra', () => {
+    const files = new Map<string, string>();
+    const storage = {
+      keys: () => [...files.keys()],
+      getItem: (k: string) => files.get(k) ?? null,
+      setItem: (k: string, v: string) => void files.set(k, v),
+      removeItem: (k: string) => void files.delete(k),
+      flush: () => {},
+    } as unknown as FileStorage;
+    const config = { maxTables: 5, emptyMs: 10 * MIN, maxAgeMs: 12 * 60 * MIN, botDelay: 0, storage };
+    const before = new Tables(config);
+    const { code } = before.create({ name: 'Anna', game: 'enkortskille' });
+    before.dispose();
+    const good = JSON.parse(files.get(code)!);
+    files.clear();
+    files.set('TRASIG', JSON.stringify({ ...good, state: { phase: 'playing' } }));
+    files.set(code, JSON.stringify(good));
+    const after = new Tables(config);
+    expect(after.restoreAll()).toBe(1);
+    expect(after.get(code)).toBeDefined();
+    expect(files.has('TRASIG')).toBe(false);
+    after.dispose();
   });
 
   it('stänger bord utan anslutna spelare efter 10 minuter; botar räknas inte', () => {
@@ -157,7 +182,8 @@ describe('öppna bord i Tables', () => {
       { code: first.code, name: first.host.tableName, game: 'hjarter', players: 1, max: 4, turnSeconds: 30, quick: false, customRules: false },
       { code: second.code, name: second.host.tableName, game: 'enkortskille', players: 1, max: 10, turnSeconds: 60, quick: false, customRules: true },
     ]);
-    expect(JSON.stringify(tables.listing())).not.toMatch(/Anna|Bo|Privat|token/);
+    // Bordets namn är en slumpad ort och kan innehålla vad som helst ("Borås").
+    expect(JSON.stringify(tables.listing(), (k, v) => (k === 'name' ? undefined : v))).not.toMatch(/Anna|Bo|Privat|token/);
     tables.dispose();
   });
 

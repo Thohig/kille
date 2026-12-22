@@ -128,6 +128,23 @@ describe('Spindelharpan', () => {
     }
   });
 
+  it('föreslår att fylla en tom hög när det är det som hindrar nästa giv', () => {
+    for (const suits of [1, 2, 4] as const) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const s = playHints(createGame(seed, { suits }));
+        // Tipsen tar aldrig slut medan det finns kort kvar att ge.
+        expect(s.won || s.stock.length === 0, `${suits} färger, frö ${seed}`).toBe(true);
+      }
+    }
+    const e = empty();
+    e.stock = Array.from({ length: 10 }, () => c('sp', 2));
+    for (let i = 0; i < 9; i++) e.tableau[i].up = [c('sp', 13), c('sp', 12)];
+    expect(canDeal(e)).toBe(false);
+    const m = hint(e)!;
+    expect(m).toMatchObject({ type: 'move', to: 9 });
+    expect(hint(applyMove(e, m))).toEqual({ type: 'deal' });
+  });
+
   it('är fast när inget går', () => {
     const s = empty();
     for (let i = 0; i < 10; i++) s.tableau[i].up = [c('sp', 13), c('hj', 11)];

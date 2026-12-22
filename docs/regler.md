@@ -106,7 +106,7 @@ Motorn finns i [`src/games/spindel/`](../src/games/spindel/).
 - En hel följd kung–ess i samma färg läggs undan av sig själv. Patiensen går ut med åtta följder.
 
 **Tips** föredrar drag som vänder dolda kort och som bygger i samma färg, och föreslår att ge bara
-när inget sådant drag finns.
+när inget sådant drag finns. Hindrar en tom hög nästa giv föreslås ett kort att fylla den med.
 
 ## Pyramiden (patiens)
 

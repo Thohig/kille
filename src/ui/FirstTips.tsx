@@ -22,7 +22,7 @@ export function FirstTips({ deck, onTheme }: { deck: DeckId; onTheme: () => void
     save(KEY, 'sett');
   };
   return (
-    <aside class="info forsta-tips tona-in" aria-label={t('Tips')}>
+    <aside class="info forsta-tips tona-in" aria-label={t('Speltips')}>
       <p>
         <strong>{t('Tips:')}</strong> {t('Den som har lägst kort när korten visas förlorar ett liv. Behåll ett högt kort och byt bort ett lågt.')}{' '}
         {ORDER[deck]()}

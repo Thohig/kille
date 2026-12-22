@@ -116,8 +116,9 @@ export class Tables {
    * eller vid ett nytt. Snabbbord har standardregler, 30 s per drag och AI som tar över.
    * canCreate frågas bara när ett nytt bord behövs; svarar den false kastas TOO_MANY_TABLES, och
    * svarar den en text kastas den. Bord där `owner` redan har så många platser som tillåts hoppas över.
+   * `freeing`: som i create, så många bord stängs om ett nytt skapas.
    */
-  quickPlay(game: GameId, canCreate: () => boolean | string = () => true, owner?: string): { code: string; token: string; created: boolean } {
+  quickPlay(game: GameId, canCreate: () => boolean | string = () => true, owner?: string, freeing = 0): { code: string; token: string; created: boolean } {
     if (!GAMES.some((g) => g.id === game)) throw new Error('Okänt spel.');
     if (!canCreateGame(game, !!this.config.allowParked)) throw new Error(PARKED_GAME);
     let table = [...this.tables.values()]
@@ -135,7 +136,7 @@ export class Tables {
       .sort((a, b) => a.createdAt - b.createdAt)[0];
     const created = !table;
     if (!table) {
-      if (this.tables.size >= this.config.maxTables) throw new Error('Servern är full just nu. Försök igen om en stund.');
+      if (this.tables.size - freeing >= this.config.maxTables) throw new Error('Servern är full just nu. Försök igen om en stund.');
       const ok = canCreate();
       if (ok !== true) throw new Error(typeof ok === 'string' ? ok : TOO_MANY_TABLES);
       let code = newRoomCode();

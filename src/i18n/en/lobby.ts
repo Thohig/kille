@@ -158,4 +158,6 @@ export const lobby: Record<string, string> = {
   'Laddar…': 'Loading…',
   'Stäng av ljudet': 'Turn sound off',
   'Slå på ljudet': 'Turn sound on',
+  'Du tittar på partiet.': 'You’re watching the game.',
+  'Webbläsaren tillåter inte att något sparas, så rummet kan inte skapas.': 'Your browser doesn’t allow anything to be saved, so the room can’t be created.',
 };

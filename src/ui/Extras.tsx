@@ -17,6 +17,7 @@ function useNow(active: boolean, every = 250): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!active) return;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), every);
     return () => clearInterval(id);
   }, [active, every]);
@@ -28,7 +29,7 @@ export function useTurnLeft(extras: Extras): NonNullable<ClockInfo['turn']> | nu
   const turn = extras.clock?.turn ?? null;
   const now = useNow(!!turn);
   if (!turn || !extras.clock) return null;
-  const msLeft = Math.max(0, turn.msLeft - (now - extras.clock.receivedAt));
+  const msLeft = remaining(turn.msLeft, now, extras.clock.receivedAt);
   return { ...turn, msLeft };
 }
 
@@ -36,7 +37,12 @@ export function useNextRoundLeft(extras: Extras): number | null {
   const ms = extras.clock?.nextRoundMs ?? null;
   const now = useNow(ms !== null, 500);
   if (ms === null || !extras.clock) return null;
-  return Math.max(0, ms - (now - extras.clock.receivedAt));
+  return remaining(ms, now, extras.clock.receivedAt);
+}
+
+/** `now` kan vara äldre än klockan som nyss kom; då har ingen tid gått än. */
+function remaining(ms: number, now: number, receivedAt: number): number {
+  return Math.max(0, ms - Math.max(0, now - receivedAt));
 }
 
 /** Nedräkning för den som har turen. Vibrerar lätt när det är du och tio sekunder återstår. */

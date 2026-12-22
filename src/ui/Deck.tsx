@@ -15,6 +15,9 @@ const INTRO: Record<Tab, () => string> = {
   hjarter: () => FRENCH_INTRO,
 };
 
+/** Bara första bokstaven, så att egennamn längre in behåller sin ("The May wreath"). */
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
 export function Deck() {
   const [deck, setDeck] = useState<Tab>('kille');
   const theme = getTheme(activeTheme.value);
@@ -59,7 +62,7 @@ export function Deck() {
               </div>
               <p>{e.about}</p>
               {deck === 'kille' && e.kinds.length === 1 && theme.pictures?.[e.kinds[0]] && (
-                <p class="dampad liten">{t('Bilden i {deck}: {picture}.', { deck: theme.name, picture: theme.pictures[e.kinds[0]]!.toLowerCase() })}</p>
+                <p class="dampad liten">{t('Bilden i {deck}: {picture}.', { deck: theme.name, picture: lowerFirst(theme.pictures[e.kinds[0]]!) })}</p>
               )}
               <ul>
                 {e.effects.map((text) => {

@@ -299,14 +299,38 @@ function unlocksFoundation(state: State, col: Column, moving: number): boolean {
   return !!under && fitsFoundation(state, under, suitIndex(under));
 }
 
+/** Så många lägen stuck provar högst innan den svarar att det kan finnas ett drag. */
+const STUCK_LIMIT = 500;
+
 /**
- * Sant när ingen flytt alls går och inget kort i leken eller vändhögen kan läggas
- * någonstans. Räknar med alla kort i leken, så "fast" är säkert fast.
+ * Sant när ingen flytt alls går och inget kort i leken eller vändhögen kan läggas någonstans, inte
+ * heller efter att kort har tagits ner från grundhögarna. Räknar med alla kort i leken, så "fast"
+ * är säkert fast.
  */
 export function stuck(state: State): boolean {
   if (state.won) return false;
-  if (legalMoves(state).some((m) => locate(state, m.card)!.from.pile !== 'foundation')) return false;
-  return ![...state.stock, ...state.waste].some((card) => fitsAnywhere(state, card));
+  const deck = [...state.stock, ...state.waste];
+  const seen = new Set<string>();
+  const queue: { s: State; down: ReadonlySet<number> }[] = [{ s: state, down: new Set() }];
+  for (let at = 0; at < queue.length; at++) {
+    if (at >= STUCK_LIMIT) return false;
+    const { s, down } = queue[at];
+    if (deck.some((card) => fitsAnywhere(s, card))) return false;
+    for (const m of legalMoves(s)) {
+      if (locate(s, m.card)!.from.pile !== 'foundation') {
+        // Att flytta ett nedtaget kort en gång till ger inget nytt: det kunde ha lagts där direkt.
+        if (!down.has(m.card)) return false;
+        continue;
+      }
+      if (m.to.pile !== 'tableau') continue;
+      const next = applyMove(s, m);
+      const key = next.tableau.map((c) => c.up.map((x) => x.id).join()).join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      queue.push({ s: next, down: new Set([...down, m.card]) });
+    }
+  }
+  return true;
 }
 
 /** Sant om staten ser ut som ett Harpan-parti (för att läsa in sparade partier). */

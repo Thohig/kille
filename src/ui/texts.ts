@@ -74,11 +74,10 @@ export function outText(ids: string[], you: string, name: (id: string) => string
 
 export function describeResult(r: RoundResult, view: PlayerView): string {
   const n = nameFn(view);
-  if (r.voided) return t('Alla hade lika lågt på sista livet – rundan räknas inte.');
-  if (r.losers.length === 0) {
-    return t('Delat lägsta kort – ingen förlorar ett liv.');
-  }
+  // Den som förlorade sista livet på ett hugg är ute även när visningen inte kostar någon något.
   const out = r.eliminated.length ? ` ${outText(r.eliminated, view.you, n)}` : '';
+  if (r.voided) return t('Alla hade lika lågt på sista livet – rundan räknas inte.') + out;
+  if (r.losers.length === 0) return t('Delat lägsta kort – ingen förlorar ett liv.') + out;
   // Gruppera förlorarna per kort (Narr-regeln i Gnav ger förlorare med olika kort).
   const groups = new Map<string, string[]>();
   for (const id of r.losers) {
@@ -128,6 +127,15 @@ export function lastEventText(view: PlayerView): string {
     return describeEvent(e, view);
   }
   return '';
+}
+
+export const cardsText = (n: number) => (n === 1 ? t('1 kort') : t('{n} kort', { n }));
+export const tricksText = (n: number) => (n === 1 ? t('1 stick') : t('{tricks} stick', { tricks: n }));
+export const pointsText = (n: number) => (n === 1 ? t('1 poäng') : t('{n} poäng', { n }));
+
+/** "Annas tur", men "Lars tur": svenska namn på s, x och z får inget extra s. */
+export function turnText(name: string): string {
+  return pick(`${name}${/[sxz]$/i.test(name) ? '' : 's'} tur`, `${name}'s turn`);
 }
 
 /** "4 spelare" eller "3–7 spelare". */

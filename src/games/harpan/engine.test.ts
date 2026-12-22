@@ -180,6 +180,20 @@ describe('Harpan', () => {
     }
   });
 
+  it('är inte fast när ett kort från en grundhög öppnar ett drag', () => {
+    const s = empty();
+    s.foundations[SUIT.kl] = [c('kl', 14), c('kl', 2), c('kl', 3)];
+    s.tableau[0].up = [c('ru', 4)];
+    s.tableau[1] = { down: [c('sp', 12)], up: [c('hj', 2)] };
+    for (let i = 2; i < 7; i++) s.tableau[i].up = [c((['sp', 'kl', 'ru', 'hj', 'sp'] as const)[i - 2], [10, 10, 10, 10, 8][i - 2])];
+    expect(hint(s)).toBeNull();
+    // Klöver tre ner på ruter fyra, och sedan hjärter två på den.
+    expect(stuck(s)).toBe(false);
+    // Utan hjärter två finns inget att lägga på klöver tre.
+    s.tableau[1].up = [c('hj', 8)];
+    expect(stuck(s)).toBe(true);
+  });
+
   it('föreslår att lägga upp ess före att vända kort', () => {
     const s = empty();
     s.tableau[0] = { down: [c('kl', 5)], up: [c('sp', 14)] };

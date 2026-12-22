@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { t } from '../i18n';
 import { AVAILABLE_THEMES, getTheme } from '../themes';
 import { Card } from './Card';
+import { pushPickerEntry } from './router';
 import { activeTheme, loadAllFonts, previewRank, previewTheme, rankSetting, saveShowRank, saveTheme, showRank, theme } from './themeStore';
 
 /** "Välj kortlek". Valet förhandsvisas direkt; tillbaka utan att spara återställer. */
@@ -12,7 +13,19 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
     previewRank.value = rankSetting.value;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancel();
     addEventListener('keydown', onKey);
+    // Bakåt stänger rutan. Byter appen sida under den (ett bord blev klart) ligger den kvar.
+    const { href } = location;
+    let left = false;
+    const onPop = () => {
+      const back = left || location.href === href;
+      left = true;
+      if (back) cancel();
+    };
+    pushPickerEntry();
+    addEventListener('popstate', onPop);
     return () => {
+      removeEventListener('popstate', onPop);
+      if (!left) history.back();
       removeEventListener('keydown', onKey);
       previewTheme.value = null;
       previewRank.value = null;

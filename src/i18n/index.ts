@@ -97,7 +97,8 @@ export function translateMessage(message: string): string {
     });
   for (const p of patterns) {
     const m = p.re.exec(message);
-    if (m) return fill(p.text, Object.fromEntries(p.keys.map((k, i) => [k, m[i + 1]])));
+    // Spelets namn är också en svensk text ("Hjärter"); övriga värden är antal och id.
+    if (m) return fill(p.text, Object.fromEntries(p.keys.map((k, i) => [k, k === 'game' ? (en[m[i + 1]] ?? m[i + 1]) : m[i + 1]])));
   }
   return message;
 }

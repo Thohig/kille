@@ -108,8 +108,11 @@ describe('bordstjänsten', () => {
     // Ingen ser någon annans dolda kort.
     const host = server.tables.get(code)!.host;
     const hands = (host.state as { round: { hands: Record<string, { id: number } | null> } }).round.hands;
-    expect(cardsVisibleIn(bo.client.view.value)).not.toContain(hands.s1?.id);
-    expect(cardsVisibleIn(anna.client.view.value)).not.toContain(hands.s2?.id);
+    // Boten kan redan ha spelat, och då kan ett kort ha visats öppet för alla (Kille, Gök).
+    const seesHidden = (view: PlayerView, id: number | undefined) =>
+      view.phase === 'playing' && !Object.values(view.publicKnown).some((c) => c.id === id) && cardsVisibleIn(view).includes(id!);
+    expect(seesHidden(bo.client.view.value!, hands.s1?.id)).toBe(false);
+    expect(seesHidden(anna.client.view.value!, hands.s2?.id)).toBe(false);
 
     // Båda människorna spelar som botar och går vidare mellan rundorna.
     const def = getGame('enkortskille');
@@ -330,6 +333,64 @@ describe('bordstjänsten', () => {
     expect(server.tables.all().filter((t) => t.host.quick)).toHaveLength(1);
   });
 
+  it('snabbspel får plats på en full server när ett eget tomt bord kan stängas', async () => {
+    const { url, server } = await start({ maxTables: 1, limits: { tablesPerIp: 1 } });
+    const a = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
+    const b = await quickPlay(url, 'enkortskille', { createSocket });
+    expect(server.tables.get(a.code)).toBeUndefined();
+    expect(server.tables.get(b.code)).toBeDefined();
+    expect(server.tables.size).toBe(1);
+  });
+
+  it('slutar läsa från den som skickar för mycket, även om den inte stänger', async () => {
+    const { url, server } = await start({ limits: { msgsPerSec: 5 }, now: () => 1_000_000 });
+    const a = await createTable(url, { name: 'Anna', game: 'enkortskille' }, { createSocket });
+    // En egen klient som skickar ramar direkt och aldrig svarar på stängningen.
+    const socket = net.connect(server.port, '127.0.0.1');
+    cleanups.push(() => socket.destroy());
+    socket.on('error', () => {});
+    let upgraded = false;
+    let closed = false;
+    socket.on('data', () => (upgraded = true));
+    socket.on('close', () => (closed = true));
+    const frame = (msg: unknown) => {
+      const data = Buffer.from(JSON.stringify(msg));
+      const head = data.length < 126 ? Buffer.from([0x81, 0x80 | data.length]) : Buffer.from([0x81, 0xfe, data.length >> 8, data.length & 255]);
+      return Buffer.concat([head, Buffer.alloc(4), data]);
+    };
+    socket.write(
+      `GET ${new URL(url).pathname} HTTP/1.1\r\nHost: x\r\nOrigin: ${ORIGIN}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`,
+    );
+    await waitFor(() => upgraded);
+    socket.write(frame({ t: 'bord', code: a.code }));
+    socket.write(frame({ t: 'hello', name: 'Anna', token: a.token }));
+    const host = server.tables.get(a.code)!.host;
+    for (let i = 0; i < 40; i++) socket.write(frame({ t: 'cmd', cmd: { type: 'setRules', rules: { startingLives: 1 + (i % 5) } } }));
+    // Kuvertet, hello och tre kommandon ryms i gränsen på fem. Resten kastas och förbindelsen bryts.
+    await waitFor(() => closed);
+    expect(host.rules).toMatchObject({ startingLives: 3 });
+    expect(host.lobby().seats[0].connected).toBe(false);
+  });
+
+  it('ger upp ett försök som inte får svar och försöker igen', async () => {
+    // En server som tar emot förbindelser men aldrig svarar, som ett dött nät.
+    let attempts = 0;
+    const sockets: net.Socket[] = [];
+    const silent = net.createServer((s) => {
+      attempts++;
+      s.on('error', () => {});
+      sockets.push(s);
+    });
+    await new Promise<void>((r) => silent.listen(0, '127.0.0.1', r));
+    const { port } = silent.address() as net.AddressInfo;
+    const conn = openTable(`ws://127.0.0.1:${port}/kille`, 'ABCDEF', { createSocket, retryMs: [10, 20], giveUpMs: 100, connectMs: 40 });
+    cleanups.push(() => (conn.close(), sockets.forEach((s) => s.destroy()), silent.close()));
+    const statuses: TableStatus[] = [];
+    conn.onStatus((s) => statuses.push(s));
+    await waitFor(() => attempts >= 3 && statuses.includes('server-borta'));
+    expect(statuses).toContain('tappad');
+  });
+
   it('stänger inte egna tomma bord när det nya bordet ändå inte blir av', async () => {
     const { url, server } = await start({ limits: { tablesPerIp: 1, createsPerMin: 1 } });
     const req = { name: 'Anna', game: 'enkortskille' as const };
@@ -528,7 +589,8 @@ describe('listan över öppna bord', () => {
       pagar: [],
       antal: {},
     });
-    expect(JSON.stringify(list)).not.toMatch(/Anna|Bo|token/);
+    // Bordets namn är en slumpad ort och kan innehålla vad som helst ("Borås").
+    expect(JSON.stringify(list, (k, v) => (k === 'name' ? undefined : v))).not.toMatch(/Anna|Bo|token/);
 
     // Ett nytt öppet bord syns först när sekunden har gått.
     const c = await createTable(url, { name: 'Cia', game: 'enkortskille', open: true }, { createSocket });

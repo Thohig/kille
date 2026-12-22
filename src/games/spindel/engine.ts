@@ -184,13 +184,58 @@ export function autoTarget(state: State, cardId: number): number | null {
   return empty;
 }
 
-/** Ett drag att föreslå, eller null om inget gör nytta. Att ge föreslås när inga flyttar hjälper. */
+/**
+ * Ett drag att föreslå, eller null om inget gör nytta. Att ge föreslås när inga flyttar hjälper, och
+ * att fylla en tom hög när det är det som hindrar nästa giv.
+ */
 export function hint(state: State): Move | null {
   if (state.won) return null;
-  let best: { move: Move; score: number } | null = null;
-  const consider = (move: Move, score: number) => {
-    if (!best || score > best.score) best = { move, score };
-  };
+  const best = bestMove(state);
+  if (state.stock.length === 0) return best?.move ?? null;
+  if (best && (!best.empties || leadsOn(state, best))) return best.move;
+  return canDeal(state) ? { type: 'deal' } : fillMove(state);
+}
+
+interface Scored {
+  move: MoveTo;
+  score: number;
+  /** Lämnar flytten en tom hög efter sig? */
+  empties: boolean;
+}
+
+/**
+ * Leder en flytt som tömmer en hög till något mer än att högen måste fyllas igen före nästa giv?
+ * Annars skulle tipsen kunna tömma och fylla samma hög om och om igen.
+ */
+function leadsOn(state: State, first: Scored): boolean {
+  let s = state;
+  for (let m: Scored | null = first; m; m = bestMove(s)) {
+    if (!m.empties) return true;
+    s = applyMove(s, m.move);
+    if (s.done.length > state.done.length) return true;
+  }
+  return false;
+}
+
+/** Ett kort till en tom hög, helst utan att bryta en följd i samma färg. */
+function fillMove(state: State): MoveTo | null {
+  const to = state.tableau.findIndex((c) => c.up.length === 0);
+  if (to < 0) return null;
+  let best: { card: Card; score: number } | null = null;
+  for (const col of state.tableau) {
+    if (col.up.length < 2) continue;
+    const start = runStart(col);
+    // En hel följd med ett kort i annan färg under, annars bara det översta kortet i den längsta högen.
+    const card = col.up[start > 0 ? start : col.up.length - 1];
+    const score = (start > 0 ? 100 : 0) + col.up.length;
+    if (!best || score > best.score) best = { card, score };
+  }
+  return best && { type: 'move', card: best.card.id, to };
+}
+
+/** Flytten som gör mest nytta, eller null. */
+function bestMove(state: State): Scored | null {
+  let best: Scored | null = null;
   for (const m of legalMoves(state)) {
     const loc = locate(state, m.card)!;
     const from = state.tableau[loc.col];
@@ -200,6 +245,9 @@ export function hint(state: State): Move | null {
     if (beneath && follows(beneath, card)) continue;
     const reveals = loc.index === 0 && from.down.length > 0;
     const empties = loc.index === 0 && from.down.length === 0;
+    const consider = (move: MoveTo, score: number) => {
+      if (!best || score > best.score) best = { move, score, empties };
+    };
     // Ligger kortet redan på ett kort som är ett högre (i annan färg)?
     const linked = !!beneath && pip(beneath) === pip(card) + 1;
     const target = top(state.tableau[m.to].up);
@@ -214,8 +262,7 @@ export function hint(state: State): Move | null {
     else if (empties) consider(m, 30);
     else if (!linked) consider(m, 15);
   }
-  if (best) return (best as { move: Move }).move;
-  return canDeal(state) ? { type: 'deal' } : null;
+  return best;
 }
 
 /** Sant när ingen flytt går och det inte går att ge. */

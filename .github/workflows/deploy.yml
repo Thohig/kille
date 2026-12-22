@@ -10,9 +10,11 @@ permissions:
   pages: write
   id-token: write
 
+# En ny push väntar tills den pågående körningen är klar. Avbryts den mitt i utläggningen av
+# bordstjänsten hinner servern inte lägga tillbaka en version som inte startar.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

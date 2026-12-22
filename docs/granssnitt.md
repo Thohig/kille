@@ -98,7 +98,8 @@ just nu. Vid ett bord finns dessutom:
 **Pass-and-play** visar "Lämna över till <namn>" mellan turerna, så att ingen ser någon annans kort.
 
 **Gemensamt:** knappen ← lämnar partiet, högtalarknappen slår av och på ljudet, **?** visar reglerna och ⚙︎
-öppnar Välj kortlek (partiet pausas inte). Timern visas som en stapel som blir ockra de sista
+öppnar Välj kortlek (partiet pausas inte; webbläsarens Bakåt stänger rutan). Lämnar man ett parti på
+enheten med Bakåt stannar det och fortsätter från det sparade när man kommer tillbaka. Timern visas som en stapel som blir ockra de sista
 10 sekunderna.
 
 ## Regelpanelen
@@ -196,6 +197,7 @@ Alla ljud skapas med Web Audio i [`sound.ts`](../src/ui/sound.ts); det finns ing
 - Vyns logg är kapad till 50 händelser, så [`newEvents.ts`](../src/ui/newEvents.ts) hittar nya
   händelser genom att matcha slutet av den förra loggen.
 - Ljudknappen sparar valet (`kille.ljud`: `pa` eller `av`). Ljudet är på från början.
+- Webbläsaren låser ljudet tills man har tryckt någonstans. Ljud före det släpps i stället för att köas.
 
 ## Lagring
 

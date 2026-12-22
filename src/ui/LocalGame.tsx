@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { BaseView } from '../games';
-import { pick, t } from '../i18n';
+import { t } from '../i18n';
 import { SPECTATOR } from '../net/host';
 import type { Extras } from './Extras';
 import { GameTable } from './GameTable';
-import { go, showThemePicker } from './router';
-import { endLocalGame, resumeLocalGame, type LocalSession } from './session';
+import { go, redirect, showThemePicker } from './router';
+import { endLocalGame, localSession, resumeLocalGame, type LocalSession } from './session';
+import { turnText } from './texts';
 
 export function LocalGame() {
   const [session] = useState<LocalSession | null>(() => resumeLocalGame());
   useEffect(() => {
-    if (!session) go('');
+    if (!session) return redirect('');
+    // Lämnar man bordet med webbläsarens Bakåt ska klockan inte spela vidare. Partiet är sparat. Ett
+    // färdigt parti läses inte in igen, så det får vara kvar med sitt resultat.
+    return () => {
+      if (localSession.value === session && session.host.phase() !== 'gameOver') endLocalGame();
+    };
   }, [session]);
   if (!session) return null;
   return <LocalTable session={session} />;
@@ -68,7 +74,7 @@ function LocalTable({ session }: { session: LocalSession }) {
             extras={extrasFor(revealed)}
             onLeave={leave}
             onTheme={onTheme}
-            waitingFor={(n) => pick(`${n}s tur`, `${n}'s turn`)}
+            waitingFor={turnText}
             footer={
               !stillMyTurn && (
                 <button class="btn btn-primar btn-bred tona-in" onClick={() => setRevealed(null)}>

@@ -55,7 +55,31 @@ export const route = signal<Route>(parseHash(location.hash));
 addEventListener('hashchange', () => (route.value = parseHash(location.hash)));
 
 export function go(hash: string): void {
-  location.hash = hash;
+  // Ligger Välj kortlek öppen tar den nya sidan över rutans plats i historiken.
+  if (isPickerEntry()) location.replace(`#${hash}`);
+  else location.hash = hash;
+}
+
+/**
+ * Som go, men ersätter adressen i historiken. För omdirigeringar: annars leder webbläsarens Bakåt
+ * till sidan som genast skickar vidare igen.
+ */
+export function redirect(hash: string): void {
+  history.replaceState(null, '', `#${hash}`);
+  route.value = parseHash(location.hash);
 }
 
 export const showThemePicker = signal(false);
+
+/**
+ * Välj kortlek har en egen plats i historiken, så att webbläsarens Bakåt stänger rutan och inte
+ * lämnar bordet under.
+ */
+export function pushPickerEntry(): void {
+  history.pushState({ kortlek: true }, '');
+}
+function isPickerEntry(): boolean {
+  return (history.state as { kortlek?: boolean } | null)?.kortlek === true;
+}
+// Efter en omladdning är rutan stängd men platsen kvar. Utan det här gjorde nästa Bakåt ingenting.
+if (isPickerEntry()) history.back();
