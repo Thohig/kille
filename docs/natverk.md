@@ -36,27 +36,28 @@ förbindelsen.
 
 | Meddelande | Betydelse |
 |---|---|
-| `{ t: 'hello', name, token? }` | Gå med. Med en token från förut får man tillbaka sin plats. |
+| `{ t: 'hello', name, token?, resume? }` | Gå med. Med en token från förut får man tillbaka sin plats. `resume: true` skickar en klient som redan haft platsen med samma token sedan sidan öppnades; då är det en återanslutning även om värden ännu inte märkt att den gamla förbindelsen är bruten. |
 | `{ t: 'act', action }` | Ett drag, till exempel `{ type: 'swap' }` eller `{ type: 'play', card: 17 }`. |
 | `{ t: 'takeBack' }` | Ta tillbaka kontrollen från AI:n. |
 | `{ t: 'takeSeat' }` | Åskådare vid ett öppet bord: ta en bots plats (eller platsen efter någon som lämnat) när partiet är slut. Platsen spelar från nästa parti. |
 | `{ t: 'leave' }` | Lämna platsen för gott. I lobbyn tas platsen bort; under partiet spelar AI:n resten och token slutar gälla. Värden kan bara lämna när värdskapet kan flytta (`hostTransfer`, inte i rum i fliken). |
-| `{ t: 'cmd', cmd }` | Värdkommando: `setGame`, `addBot`, `removeSeat`, `setRules`, `setSettings`, `start`, `restart`, `backToLobby`, `nextRound`. Bara värdens plats får ge dem (med `anyoneAdvances` får alla spelare ge `nextRound` och `restart`). Varje fält kontrolleras; husregler med [`sanitize.ts`](../src/net/sanitize.ts). Även värden i ett rum i fliken skickar dem genom sin egen lokala förbindelse ([`ui/hostControls.ts`](../src/ui/hostControls.ts)). |
+| `{ t: 'cmd', cmd }` | Värdkommando: `setGame`, `addBot`, `removeSeat`, `setRules`, `setSettings`, `start`, `restart`, `backToLobby`, `nextRound`, och vid snabbbord `vote`. Bara värdens plats får ge dem (med `anyoneAdvances` får alla spelare ge `nextRound` och `restart`, och `vote` får alla människor vid ett snabbbord ge). Varje fält kontrolleras; husregler med [`sanitize.ts`](../src/net/sanitize.ts). Även värden i ett rum i fliken skickar dem genom sin egen lokala förbindelse ([`ui/hostControls.ts`](../src/ui/hostControls.ts)). |
 
 **Värd → klient (`HostMsg`)**
 
 | Meddelande | Betydelse |
 |---|---|
 | `{ t: 'welcome', seat, token }` | Din plats och din token (spara den). `seat: null` betyder åskådare. |
-| `{ t: 'lobby', lobby }` | Spel, platser (anslutna, värd, botar, AI, lämnade), husregler, inställningar, om partiet har börjat. Vid bord också `open`, `quick`, `maxSeats` och, vid snabbbord i lobbyn, `startsInMs`. |
+| `{ t: 'lobby', lobby }` | Spel, platser (anslutna, värd, botar, AI, lämnade), husregler, inställningar, om partiet har börjat. Vid bord också `open`, `quick`, `tableName`, `maxSeats` och, vid snabbbord i lobbyn, `startsInMs` och `vote` (rösterna). |
 | `{ t: 'view', view, seq }` | Din vy av partiet. `seq` räknas upp vid varje ändring. |
 | `{ t: 'clock', clock }` | Vems drag som tidsätts och hur många millisekunder som är kvar; när nästa runda startar. |
 | `{ t: 'auto', seat, reason, seq }` | Värden gjorde ett drag åt någon (`timeout`, `ai` eller `disconnected`). |
-| `{ t: 'error', message }` | Ett drag eller kommando avvisades, rummet är fullt, partiet har redan börjat eller bordet stängs. Texten är på svenska. |
+| `{ t: 'error', message }` | Ett drag eller kommando avvisades, rummet är fullt, partiet har redan börjat eller bordet stängs. Texten är på svenska; klienten översätter den med `translateMessage` när den visas. |
+| `{ t: 'closing', msLeft, maxAgeHours }` | Bara bord på servern: bordet stängs om `msLeft` ms eftersom det har funnits i `maxAgeHours` timmar. Skickas 10 minuter innan, och direkt till den som ansluter senare. |
 
 ## Rum
 
-1. **Skapa rum.** Värden får en kod med 4–12 tecken och länken `…/#rum=KOD`. Värden är själv
+1. **Skapa rum.** Värden får en kod med 6 tecken och länken `…/#rum=KOD` (adressen tar emot 4–12 tecken). Värden är själv
    spelare och håller partiet i sin flik.
 2. **Gå med.** Länken öppnar rummet. Klienten väntar tills någon säger att den är värd och
    pratar sedan bara med den.
@@ -86,7 +87,9 @@ påverkas inte. Trystero laddas först när man går in i ett rum, så startsida
   efter 10 sekunder (om AI-övertagande är på). Spelaren öppnar samma länk och får tillbaka sin
   plats med sin sparade token (`kille.token.<KOD>`). En banner visar "AI spelar åt dig – Ta tillbaka".
 - **Samma token från en annan flik** medan platsen är ansluten räknas som en ny spelare, så att två
-  flikar inte kan styra samma plats.
+  flikar inte kan styra samma plats. Undantaget är `resume`: en klient som själv har haft platsen
+  får den tillbaka direkt, till exempel efter ett byte från wifi till mobilnät där värden ännu inte
+  har märkt att den gamla förbindelsen är bruten.
 - **Värden försvinner.** Klienterna visar "Värden har tappat anslutningen" efter ungefär 8 sekunder.
   Värden sparar partiet i `kille.rum.<KOD>`; öppnar värden rummet igen fortsätter partiet där det
   var, och klienterna kopplar upp sig på nytt. I ett rum flyttar värdskapet aldrig; på ett bord
@@ -103,21 +106,22 @@ Samma `GameHost` och samma protokoll som i ett rum, men värden körs i bordstj�
 ([`server/`](../server)) och alla webbläsare, även den som skapade bordet, är klienter. Hela
 beskrivningen, gränserna och besluten finns i [server.md](server.md).
 
-1. **Skapa bord.** "Skapa rum" frågar först om servern svarar (`<adress>/halsa`, inom 3 s). Då är
-   blir det ett bord, annars ett rum i fliken. Sidan skickar `{ t: 'skapa', name, game, rules, settings }` och får
-   tillbaka kod och token, sparar token i `kille.bordtoken.<KOD>` och går till `#bord=KOD`.
+1. **Skapa bord.** "Skapa rum" frågar först om servern svarar (`<adress>/halsa`, inom 3 s). Då
+   blir det ett bord, annars ett rum i fliken. Sidan skickar `{ t: 'skapa', name, game, rules, settings, open? }` och får
+   tillbaka kod (8 tecken för privata bord, 6 för öppna) och token, sparar token i `kille.bordtoken.<KOD>` och går till `#bord=KOD`.
 2. **Gå med.** Varje förbindelse börjar med `{ t: 'bord', code }`. Svaret är `bord-ok`, och
    sedan går vanliga `ClientMsg` och `HostMsg`, eller `bord-saknas`. En kod utan länk provas
    först som bord och sedan som rum.
 3. **Återanslutning.** Webbläsaren återansluter själv (1, 2, 4 … högst 15 s) och skickar `hello`
-   med sin token igen. Efter 30 s visas "Servern svarar inte".
+   med sin token igen (med `resume`). Efter 30 s visas "Servern svarar inte".
 4. **Värdskapet flyttar.** Är värden borta i 60 s, eller trycker **Lämna bordet**, blir nästa
    anslutna människa värd och får bannern "Du är värd nu". Den förra värden får tillbaka sin
    plats men inte värdskapet. Alla spelare får trycka **Nästa runda** och **Spela igen**.
 5. **Lämna bordet** (`{ t: 'leave' }`). I lobbyn tas platsen bort; under partiet spelar AI:n
    resten och token slutar gälla.
-6. **Stängning.** Bord utan anslutna spelare stängs efter 10 minuter och alla bord efter
-   12 timmar. Borden sparas som filer och överlever att tjänsten startas om.
+6. **Stängning.** Bord utan anslutna spelare stängs efter 10 minuter, bord där ingen människa har
+   gjort något på 30 minuter stängs också, och alla bord stängs efter 12 timmar (med varningen
+   `closing` 10 minuter innan). Borden sparas som filer och överlever att tjänsten startas om.
 
 ### Öppna bord och snabbspel
 
@@ -135,7 +139,7 @@ Hela förslaget och besluten finns i [oppna-bord.md](oppna-bord.md).
 - **Snabbspel.** `{ t: 'snabbspel', game }` ger en plats vid det äldsta snabbbordet för spelet som
   står i lobbyn och har en ledig plats, eller vid ett nytt. Svaret är `skapat` med kod och token.
   Högst 30 per IP och timme.
-- **Snabbbord** har 5 platser i Enkortskille och 4 i de andra spelen, standardregler,
+- **Snabbbord** har 5 platser i Enkortskille och Esskille och 4 i Hjärter (`QUICK_SIZE`), standardregler,
   30 sekunder per drag och AI som tar över. De har ingen värd: alla kommandon utom
   `nextRound`, `restart` och `vote` avvisas. Med `{ type: 'vote', ready?, bots? }` röstar
   människorna: partiet startar när över hälften av de anslutna är redo, med medianen av

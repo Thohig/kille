@@ -14,11 +14,13 @@ src/
   games/    Ett GameDef per spel: kille.ts (Enkortskille, Esskille) och hjarter/.
             Patienserna (harpan/, spindel/, pyramiden/) står utanför GAMES.
   bots/     Botarna för Enkortskille och Esskille. Hjärters bot ligger i games/hjarter/bot.ts.
+  i18n/     Engelska översättningar med den svenska texten som nyckel. Se utveckling.md.
   net/      GameHost, GameClient, protokollet och transporterna (lokal, WebRTC och WebSocket).
   themes/   Kortlekarnas utseende. Importeras aldrig av engine/, games/, bots/ eller net/.
   ui/       Preact-komponenter, ljud, lagring och navigering.
   dev/      Utvecklingssidan /teman/ (byggs inte med).
-server/     Bordstjänsten: Tables, WebSocket-servern och lagring per bord. Se server.md.
+server/     Bordstjänsten: Tables, WebSocket-servern, slumpade namn och lagring per bord. Se server.md.
+deploy/     systemd-tjänsten och skripten som lägger ut bordstjänsten.
 scripts/    gravyr.mjs, som gör om design/gravyr/*.svg till kod.
 design/     Originalfilerna till gravyrlekarna.
 ```
@@ -132,6 +134,11 @@ Alternativ i `HostOptions` som bordstjänsten slår på, men inte rum i fliken:
 | `hostTransfer` | Värdskapet flyttar till nästa anslutna människa när värden varit borta i `HOST_AWAY_MS` (60 s) eller lämnar. |
 | `anyoneAdvances` | Alla spelare får ge `nextRound` och `restart`, inte bara värden. |
 | `storage` | Var partiet sparas. `storage: undefined` betyder ingen lagring (Node 25+ har ett eget `localStorage`). |
+| `open`, `quick`, `tableName` | Öppet bord, snabbbord och bordets namn (en ort). Sparas i snapshot. Se [oppna-bord.md](oppna-bord.md). |
+| `nameFor` | Ger slumpade namn åt människor vid öppna bord; namnet i `hello` används då inte. |
+| `dropAbsent` | Platser i lobbyn utan förbindelse tas bort efter `CLAIM_MS` (aldrig ansluten) eller `LOBBY_AWAY_MS` (tappad). Gäller inte värden. |
+| `seatsPerOwner` | Högst så många platser per IP-adress vid öppna bord; nästa blir åskådare. |
+| `allowGame` | Vilka spel `setGame` får byta till (parkerade spel). Rum i fliken sätter det också. |
 
 ## Timer och AI
 
@@ -143,6 +150,9 @@ Inställningar (`HostSettings`): `turnSeconds` (0, 15, 30 eller 60) och `takeove
 | `DISCONNECT_GRACE_MS` | 10 000 | Frist för en frånkopplad spelare vars tur det är. |
 | `AUTO_NEXT_ROUND_MS` | 8 000 | Paus innan nästa runda startar av sig själv (när timern är på). |
 | `HOST_AWAY_MS` | 60 000 | Hur länge värden får vara borta innan värdskapet flyttar (med `hostTransfer`). |
+| `QUICK_WAIT_MS` | 120 000 | Reservklockan vid snabbbord: sedan startar partiet även utan majoritet. |
+| `CLAIM_MS` | 15 000 | Med `dropAbsent`: så länge en plats i lobbyn väntar på att någon ansluter första gången. |
+| `LOBBY_AWAY_MS` | 60 000 | Med `dropAbsent`: så länge en spelare i lobbyn får vara frånkopplad innan platsen tas bort. |
 
 - När tiden går ut gör värden draget med den **beräknande** botens logik och skickar
   `{ t: 'auto', reason }`, så att alla ser vad som hände.
@@ -178,7 +188,7 @@ Den slumpartade boten gör ibland ett slumpmässigt tillåtet drag.
 ## Sparade partier
 
 - **Värden** sparar ett snapshot (version 4: spel, platser, regler, inställningar, state, när
-  partiet skapades och om bordet är öppet eller ett snabbbord) efter varje ändring: `kille.parti.lokalt` för partier på den här enheten,
+  partiet skapades, om bordet är öppet eller ett snabbbord och bordets namn) efter varje ändring: `kille.parti.lokalt` för partier på den här enheten,
   `kille.rum.<KOD>` för rum, och `<KILLE_DATA>/<KOD>.json` för bord på servern.
   `GameHost.restore` läser in det igen, även version 1–3 (som privata bord). Ett bord med ett
   spel som har tagits bort (Gnav, Femkortskille, Krypkille, Chicago, Plump, Mahjong, Vändåtta) läses inte in.
@@ -200,11 +210,14 @@ Alla nycklar finns i [granssnitt.md](granssnitt.md#lagring).
 | `server/parked.test.ts` | Att inget spel är parkerat, och parkeringen (med Hjärter tillfälligt parkerat): spelväljaren, servern vägrar nya bord och `setGame`, sparade bord läses in och spelas klart. |
 | `net/host.test.ts` | Värden: validering, återanslutning, timer, AI-övertagande, sparning, värdkommandon och rättigheter, flytt av värdskap, att lämna. |
 | `server/tables.test.ts` | Skapa bord, kontroller, taket för antalet bord, stängning av tomma och gamla bord. |
+| `server/names.test.ts` | De slumpade namnen på spelare och bord: längd, inga dubbletter vid samma bord. |
 | `server/fileStorage.test.ts` | Fördröjd och säker skrivning, rättigheter, återställning efter omstart. |
 | `server/ws.test.ts` | Hela vägen över riktiga WebSockets: ett helt parti, värden som lämnar, återanslutning, omstart av tjänsten, origin, gränser och felaktiga meddelanden. |
 | `themes/themes.test.ts` | Alla kort i alla lekar (snapshot), kontrast minst 4.5:1, parkerade lekar, importskydd. |
 | `net/webrtc.test.ts` | Rum i fliken med låtsad Trystero: klienten får läget igen efter uteblivna hjärtslag. |
 | `ui/texts.test.ts` | Rundans sammanfattning, engelska pluralformer och "Lars tur". |
+| `i18n/i18n.test.ts` | Att varje `t('…')` i koden har en engelsk översättning med samma platshållare, och valet av språk efter webbläsaren. |
+| `games/harpan/`, `spindel/`, `pyramiden/` `engine.test.ts` | De parkerade patiensernas regler och tips. |
 | `ui/newEvents.test.ts` | Att ljuden hittar nya händelser även när vyns logg är kapad. |
 
 Snapshot-testet uppdateras med `npx vitest run src/themes -u`. Kontrollera alltid diffen: en ny

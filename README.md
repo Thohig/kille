@@ -99,6 +99,7 @@ The documentation is in Swedish.
 | [docs/kortlekar.md](docs/kortlekar.md) | The card decks, the engraving script and the standard deck |
 | [docs/granssnitt.md](docs/granssnitt.md) | Screens, game tables, card sizes, sound and storage |
 | [docs/utveckling.md](docs/utveckling.md) | Running locally, deployment, ways of working and known limitations |
+| [docs/gemensam-server.md](docs/gemensam-server.md) | The server shared with other games, and what belongs to the server's own repository |
 | [docs/beslut.md](docs/beslut.md) | Decisions that are hard to change or that have been settled |
 
 ## Project layout
@@ -113,6 +114,7 @@ src/
   themes/   How the card decks look (used only by ui/)
   ui/       Preact components, sound, storage and navigation
 server/     The table service (Node): tables, WebSocket and storage per table
+deploy/     The systemd unit and scripts that deploy the table service
 design/     Source files for the engraved decks
 public/     Files served as they are, such as the social preview image
 scripts/    gravyr.mjs turns design/gravyr/ into code

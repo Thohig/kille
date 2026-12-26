@@ -1,7 +1,8 @@
 # Regler
 
 Alla regler som spelet följer, med standardvärden för husreglerna. Standardvärdena är
-bekräftade och kan ändras under **Husregler** före partiet. Samma texter, anpassade efter
+bekräftade (utom Esskilles, se nedan) och kan ändras under **Husregler** före partiet. Vid
+snabbbord gäller alltid standardvärdena. Samma texter, anpassade efter
 partiets inställningar, visas i regelpanelen under spelet (knappen **?**).
 
 ## Enkortskille
@@ -53,12 +54,10 @@ Standardvärdena är **inte bekräftade av ägaren än**. Regler i
 Husreglerna är desamma som i Enkortskille: utslagna hoppas över, och rundan räknas inte om alla
 kvarvarande skulle åka ut. 2–10 spelare, snabbspelsstorlek 5.
 
-## Fler spel
-
-Värden, botarna, rummen, timern och AI-övertagandet fungerar likadant för alla spel.
-Standardvärdena nedan är bekräftade och kan ändras under Husregler före partiet.
-
 ## Hjärter (vanlig kortlek)
+
+Värden, botarna, rummen, timern och AI-övertagandet fungerar likadant som för kille-spelen.
+Standardvärdena nedan är bekräftade och kan ändras under Husregler före partiet.
 
 4 spelare, 13 kort var ur en vanlig kortlek med 52 kort. Före varje giv ger alla tre kort,
 samtidigt: till vänster, till höger, till den mitt emot, och var fjärde giv inget byte. Klöver 2
@@ -69,7 +68,7 @@ andra 26. Lägst poäng vinner. Snabbspelsstorlek 4. Regler i [`src/games/hjarte
 
 | Regel | Standard |
 |---|---|
-| Partiet slutar vid | 100 poäng |
+| Partiet slutar vid | 100 poäng (25–200 i steg om 25) |
 | Kortbyte före given | Ja |
 
 Den vanliga kortleken ritas i varje kortlek: färgsymbol och valör i mitten, valör och

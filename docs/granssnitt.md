@@ -1,6 +1,7 @@
 # Gränssnitt
 
-Allt UI är Preact med signaler, och all text är på svenska. Mobilen kommer först (390 px bred,
+Allt UI är Preact med signaler. Texten skrivs på svenska i koden och visas på svenska eller engelska
+(`t()` i [`src/i18n`](../src/i18n/index.ts), se [utveckling.md](utveckling.md#arbetssätt-i-projektet)). Mobilen kommer först (390 px bred,
 knappar minst 48 px hög), och större skärmar får större kort och en bredare spelyta.
 
 ## Skärmar och adresser
@@ -21,7 +22,7 @@ Navigeringen sker med `#` i adressen ([`ui/router.ts`](../src/ui/router.ts)):
 | `#harpan`, `#spindelharpan`, `#pyramiden` | Patienserna; parkerade, så bara under utveckling (annars startsidan) | `Harpan.tsx`, `Spindel.tsx`, `Pyramiden.tsx` |
 
 **Startsidan** har ett enda läge, **Snabbspel**: en spelväljare (som minns spelet) och knappen
-**Spela**. Därunder finns, bara under utveckling, rutan **Patiens** med Harpan, Spindelharpan och Pyramiden (parkerade), och sist Korten förklarade och Välj kortlek.
+**Spela**. Därunder finns, bara under utveckling, rutan **Patiens** med Harpan, Spindelharpan och Pyramiden (parkerade), och sist Korten förklarade, Välj kortlek och språkknappen (🌐 English eller Svenska, alltid det andra språket).
 
 - När servern svarar och har plats ger Spela en plats vid ett snabbbord på servern.
 - Annars (ingen `VITE_BORD_URL`, servern svarar inte eller är full) startar Spela ett parti mot
@@ -240,12 +241,14 @@ Alla ljud skapas med Web Audio i [`sound.ts`](../src/ui/sound.ts); det finns ing
 
 ## Lagring
 
-Allt sparas i `localStorage` med prefixet `kille.` ([`storage.ts`](../src/ui/storage.ts) fångar
+Allt sparas i `localStorage` (några nycklar också eller bara i `sessionStorage`, se tabellen) med prefixet `kille.` ([`storage.ts`](../src/ui/storage.ts) fångar
 fel, till exempel i privat läge).
 
 | Nyckel | Innehåll |
 |---|---|
 | `kille.theme` | Vald kortlek |
+| `kille.rang` | `ja` eller `nej`: om korten visar hur högt de är (tillvalet i Välj kortlek) |
+| `kille.tips` | `sett` när första tipset om målet och ordningen har visats |
 | `kille.ljud` | `pa` eller `av` |
 | `kille.regelpanel` | `visa` eller `dolj` |
 | `kille.namn` | Ditt namn |
@@ -257,7 +260,10 @@ fel, till exempel i privat läge).
 | `kille.bordtoken.<KOD>` | Din token vid ett bord på servern (även i `sessionStorage`, så att två flikar blir två spelare) |
 | `kille.snabbspel` | Senast valda spel för Snabbspel |
 | `kille.oppet.<KOD>` | Bara i `sessionStorage`: bordet är öppet, så sidan frågar inte efter namn |
-| `kille.sprak` | `en` för engelska, annars svenska. Väljs med knappen 🌐 längst ned på startsidan, som laddar om sidan |
+| `kille.sprak` | `sv` eller `en`. Väljs med knappen 🌐 längst ned på startsidan, som laddar om sidan. Utan sparat val blir det svenska när webbläsarens främsta språk är svenska, annars engelska |
+| `kille.patiens.<patiens>` | Pågående giv i en patiens (`harpan`, `spindel-1`, `spindel-2`, `spindel-4`, `pyramiden`) |
+| `kille.patiens.<patiens>.statistik` | Vunna, spelade och vinster i rad för patiensen |
+| `kille.patiens.spindel.farger` | Senast valda svårighet i Spindelharpan |
 
 ## Tillgänglighet
 

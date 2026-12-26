@@ -10,7 +10,7 @@ npm run dev        # http://localhost:5173/kille/
 npm test           # alla tester (Vitest)
 npm run build      # typkontroll (tsc) och bygge till dist/
 npm run bord       # bordstjänsten på http://127.0.0.1:8787/kille (se server.md)
-npm run bord:build # bygger bordstjänsten till dist-server/main.js
+npm run bord:build # bygger bordstjänsten till dist-server/main.mjs
 npm run preview    # visa det byggda resultatet
 ```
 
@@ -47,6 +47,10 @@ npm run preview    # visa det byggda resultatet
 | `KILLE_STILLA_MIN` | `30` | Minuter utan drag eller kommando från en människa innan ett bord stängs |
 | `KILLE_MAX_TIMMAR` | `12` | Hur länge ett bord får finnas |
 | `KILLE_DATA` | `./data/bord` | Mapp med en fil per bord (`data/` ligger i `.gitignore`) |
+| `KILLE_PARKERADE` | (inte satt) | `tillat` låter nya bord ha parkerade spel. `npm run bord` sätter den; den utlagda tjänsten gör det inte |
+
+Övriga gränser (per IP, per förbindelse och för hela tjänsten) står i `DEFAULT_LIMITS` i
+[`server/app.ts`](../server/app.ts) och beskrivs i [server.md](server.md#gränser).
 
 ## Teknik
 
@@ -56,8 +60,8 @@ npm run preview    # visa det byggda resultatet
 | UI | Preact 11 och `@preact/signals` |
 | Tester | Vitest 5, tidsgräns 60 s per test (fuzz-testerna tar tid på en belastad dator) |
 | Nätverk | Trystero 0.27 med Nostr, laddas först i ett rum. WebSocket mot bordstjänsten |
-| Bordstjänst | Node med `ws` 8; `tsx` under utveckling, `vite build --ssr` till `dist-server/` |
-| Typsnitt | Google Fonts: Young Serif och Inter för appen, IM Fell English och IM Fell English SC för gravyrlekarna |
+| Bordstjänst | Node med `ws` 8; `tsx` under utveckling, `vite build --ssr` till en enda fil, `dist-server/main.mjs` |
+| Typsnitt | Google Fonts: Young Serif och Inter för appen, IM Fell English och IM Fell English SC för gravyrlekarna, Old Standard TT för Klassisk |
 
 `vite.config.ts` sätter `base` från `VITE_BASE` (repots namn i GitHub Actions, annars `/kille/`).
 
@@ -66,6 +70,8 @@ npm run preview    # visa det byggda resultatet
 [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) kör testerna, bygger och
 publicerar till GitHub Pages vid varje push till `main`. Pages ska vara inställt på
 **GitHub Actions** under Settings → Pages. Sidan finns på https://thohig.github.io/kille/.
+Jobbet `bordstjanst` i samma fil bygger bordstjänsten och lägger ut den över SSH när hemligheterna
+finns ([server.md](server.md#utläggning-med-github-actions)).
 
 **TURN (valfritt).** Spelet fungerar med enbart publika STUN-servrar. Bakom strikta brandväggar
 kan en TURN-server behövas:
@@ -116,7 +122,10 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
    fungerar, så att ett halvfärdigt spel aldrig syns i det byggda spelet.
 3. Välj bord: kille-spel använder `Table.tsx`. Andra spel får ett eget bord (`TrickTable.tsx` är
    Hjärters och en bra förlaga för stickspel), som kopplas in i `GameTable.tsx`.
-4. Lägg till regeltexter i `rulesText.ts` och fält för husreglerna i `TrickRulesEditor.tsx`.
+4. Lägg till regeltexter i `rulesText.ts`, fält för husreglerna i `TrickRulesEditor.tsx` och korten
+   i Korten förklarade (`deckText.ts`). All ny text behöver en engelsk översättning i
+   `src/i18n/en/`, och motorns felmeddelanden en mall i `en/games.ts`; `i18n.test.ts` säger till
+   om något saknas.
 5. Lägg till spelets händelser i `useSwapSounds.ts` om de ska låta.
 6. Testa: regler, poäng, partiets slut, att `viewFor` aldrig läcker och att botarnas drag alltid är
    tillåtna. Provspela mot botar på mobilbredd och på bred skärm.
@@ -131,4 +140,5 @@ tjänsten och utläggningen beskrivs i [server.md](server.md).
 - **Cucù** är inte med (se [regler.md](regler.md#cucù-är-inte-med)).
 - **Ljuden** är syntetiska och har bara kontrollerats tekniskt, inte lyssnats på av en människa i
   projektet.
-- **Startsidan** laddar ungefär 53 kB (gzip), främst gravyrfigurerna och reglerna för alla spel.
+- **Startsidan** laddar ungefär 90 kB (gzip: 82 kB JavaScript och 8 kB CSS), främst gravyrfigurerna,
+  reglerna för alla spel och den engelska ordlistan.

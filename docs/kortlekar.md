@@ -18,7 +18,7 @@ dessutom ett tips om målet och ordningen (`kille.tips`), med en länk till till
 
 ## Parkerade lekar
 
-Sedan 2026-12-11 går bara gravyrlekarna att välja. De här fem finns kvar i koden, i testerna och i
+Sedan 2026-12-11 går de äldre lekarna inte att välja (Klassisk kom till 2026-12-14). De här fem finns kvar i koden, i testerna och i
 dev-galleriet `/kille/teman/` (märkta "parkerad"), men visas inte i "Välj kortlek":
 
 | Id | Namn | Stil |
@@ -46,11 +46,13 @@ interface Theme {
   fonts: string[];         // Google Fonts-familjer som laddas när leken används
   renderFace(kind): string; // mitten av kortet (SVG/HTML)
   renderBack(): string;     // baksidan
+  pictures?: Partial<Record<CardKind, string>>; // vad bilden på de klädda killekorten föreställer
 }
 ```
 
 - `cardFaceHtml(theme, kind)` bygger hela framsidan: värdet i hörnet, figuren i mitten och namnet
-  nertill. Kortkomponenten ([`ui/Card.tsx`](../src/ui/Card.tsx)) sätter `data-theme` på kortet.
+  nertill. En sort som ingen lek känner till (`isKnownKind`) ritas som baksida, så att text från en
+  värd aldrig blir HTML. Kortkomponenten ([`ui/Card.tsx`](../src/ui/Card.tsx)) sätter `data-theme` på kortet.
 - `themeCss()` gör om varje leks `tokens` till CSS-variabler för `[data-theme="…"]`. Att byta lek
   kräver därför ingen omritning av partiet.
 - `installThemes()` i [`ui/themeStore.ts`](../src/ui/themeStore.ts) lägger in CSS:en och
@@ -107,15 +109,19 @@ dem på samma sätt med [`themes/french.ts`](../src/themes/french.ts):
 
 - varje sort i killeleken och Gnavleken har en figur i varje lek,
 - alla 42 kort i båda lekarna och den vanliga kortleken ritas utan fel (snapshot),
-- värde och namn har minst 4.5:1 i kontrast mot kortet i varje lek,
+- värde och namn har minst 4.5:1 i kontrast mot kortet i varje lek, liksom de röda färgerna i
+  hörnet på den vanliga kortleken,
 - bara Medeltiden, Svenskt 1700-tal och Klassisk går att välja, med Medeltiden som standard,
-- regelmotor, botar och nätverk aldrig importerar något från `themes/`.
+- regelmotor, botar och nätverk aldrig importerar något från `themes/`,
+- en okänd sort ritas som baksida.
 
 ## Lägga till en ny lek
 
 1. Skapa `src/themes/<id>.ts` som exporterar ett `Theme`.
 2. Lägg till id:t i `ThemeId` och leken i `THEMES`.
 3. Lägg till färger i `SUIT_COLORS` i `french.ts` (testerna kräver det för Hjärter).
-4. Lägg typsnitten i `fonts`, och i `teman/index.html` för dev-galleriet.
+4. Lägg typsnitten i `fonts`, och i `teman/index.html` för dev-galleriet. Lägg namn och beskrivning
+   i den engelska ordlistan (`src/i18n/en/deck.ts`), och `pictures` om Korten förklarade ska säga
+   vad bilderna föreställer.
 5. Kör `npx vitest run src/themes -u` och kontrollera att snapshot-diffen bara är tillägg.
 6. Granska leken i `/kille/teman/` och i ett parti på mobilbredd.

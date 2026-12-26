@@ -72,20 +72,24 @@ interface TableConnection {
   onStatus(cb: (s: TableStatus) => void): Unsubscribe;
   close(): void;
 }
-type TableStatus = 'ansluter' | 'ansluten' | 'tappad' | 'saknas' | 'server-borta';
+type TableStatus = 'ansluter' | 'ansluten' | 'tappad' | 'saknas' | 'server-borta' | 'nekad';
 
 /** Skapar ett bord. Svarar med kod och token, eller ett fel. */
 export function createTable(url: string, req: CreateRequest): Promise<{ code: string; token: string }>;
 ```
 
+Senare tillkom `quickPlay` (snabbspel), `checkTable` (finns koden som bord?), `serviceUrl` och
+`parseListing` (listan) i samma fil.
+
 ### Kuvertet
 
-Före spelprotokollet skickas ett av två meddelanden. Sedan är förbindelsen en vanlig länk till
+Före spelprotokollet skickas ett kuvertmeddelande. Sedan är förbindelsen en vanlig länk till
 bordet.
 
 | Riktning | Meddelande | Betydelse |
 |---|---|---|
-| → | `{ t: 'skapa', name, game, rules, settings }` | Skapa ett bord med mig som värd. |
+| → | `{ t: 'skapa', name, game, rules, settings, open? }` | Skapa ett bord med mig som värd. `open: true` ger ett öppet bord (nivå 4). |
+| → | `{ t: 'snabbspel', game }` | Ge mig en plats vid ett snabbbord (nivå 4, se [oppna-bord.md](oppna-bord.md)). Svaret är `skapat`. |
 | ← | `{ t: 'skapat', code, token }` | Bordet finns. Förbindelsen stängs; klienten går till `#bord=KOD`. |
 | → | `{ t: 'bord', code }` | Anslut till ett bord. |
 | ← | `{ t: 'bord-ok' }` eller `{ t: 'bord-saknas' }` | Efter `bord-ok` skickar klienten `hello` med sin token, som i ett rum. |
@@ -111,13 +115,16 @@ Ny mapp `server/`, utanför `src/` så att den aldrig byggs in i sidan:
 
 ```
 server/
-  main.ts          Startar HTTP + WebSocket, läser miljövariabler, laddar sparade bord
-  tables.ts        Tables: kod → bord, gränser, gemensam klocka, städning
+  main.ts          Läser miljövariabler och startar tjänsten
+  app.ts           startServer: HTTP (/halsa, /lista) + WebSocket, kuvertet, gränser per IP och förbindelse
+  tables.ts        Tables: kod → bord, gränser, gemensam klocka, städning, snabbspel och listan
+  names.ts         Slumpade namn på spelare (adjektiv + djur) och bord (orter)
   fileStorage.ts   Lagring per bord som en fil
-  tables.test.ts   Gränser och städning med falsk klocka
-  ws.test.ts       Hela vägen: riktig server på slumpad port, Nodes egen WebSocket som klient
-  tsconfig.json    Utan DOM, med Node-typer
+  *.test.ts        Tester: gränser och städning med falsk klocka, lagring, namn, parkerade spel,
+                   och hela vägen med riktig server på slumpad port och Nodes egen WebSocket
 ```
+
+Någon egen `tsconfig.json` blev det inte: `server/` ingår i repots enda, med Node-typer.
 
 ### Tables
 
@@ -129,7 +136,7 @@ server/
 | Parkerade spel | Nya bord och snabbbord med ett parkerat spel (just nu inga) vägras med `'Spelet är parkerat.'`, och `setGame` får inte byta till dem (`HostOptions.allowGame`). `KILLE_PARKERADE=tillat` tillåter dem; `npm run bord` sätter den. Sparade bord läses in som förut. |
 | Gränser | Se tabellen nedan. |
 | Städning | Varje minut: stäng bord utan anslutna människor sedan 10 minuter, bord där ingen människa gjort något på 30 minuter, och alla bord äldre än 12 timmar. Stänga = skicka `fel` med förklaring, `dispose()`, ta bort filen. Bord som stängs inom 10 minuter för att de är gamla får `closing` (se nedan). |
-| Hälsa | `GET /halsa` svarar `{ ok: true, bord: 17 }`. Används av sidan för att avgöra om servern går att använda. |
+| Hälsa | `GET <sökväg>/halsa` svarar `{ ok: true, bord: 17, max: 200 }`. Används av sidan för att avgöra om servern svarar och har plats. |
 
 ### Gränser
 
@@ -182,7 +189,7 @@ ingen skillnad:
   `GameHost.restore`, och alla människor räknas som frånkopplade tills de ansluter igen.
 
 Snapshot-formatet får version 3 med `createdAt` och värdskapets fält. Version 1 och 2 läses som
-idag.
+idag. (Nu version 4, med `open`, `quick` och bordets namn, se [arkitektur.md](arkitektur.md#sparade-partier).)
 
 ## Ändringar i GameHost
 
@@ -251,7 +258,7 @@ type HostCommand =
 
 | Ändring | Varför |
 |---|---|
-| `humansConnected(): number` och `lastHumanAt: number` | Tables behöver dem för att stänga tomma bord. |
+| `humansConnected(): number` och `lastHumanAt: number` | Tables behöver dem för att stänga tomma bord. *Byggt:* `lastHumanAt` ligger på bordet i `Tables`, och `GameHost.lastActiveAt` (senaste drag, kommando, röst eller nya plats) styr gränsen för stilla bord. |
 | `createdAt` i snapshot | 12-timmarsgränsen överlever en omstart. |
 | Texter: "Rummet är fullt" blir neutralt, t.ex. "Bordet är fullt" via ett alternativ `label: 'rum' \| 'bord'` | Samma kod används för båda. |
 | `Snapshot` version 3 | Se ovan. |
@@ -328,7 +335,7 @@ lite som möjligt:
   hemligheterna saknas. Är filen oförändrad startas tjänsten inte om, så ändringar som bara rör
   sidan stör inga partier.
 - **Bygget görs i Actions** med `npm run bord:build`. `ws` packas in, så resultatet är en enda fil,
-  `dist-server/main.mjs` (ungefär 220 kB). Servern behöver bara Node: ingen `git`, ingen källkod
+  `dist-server/main.mjs` (ungefär 290 kB). Servern behöver bara Node: ingen `git`, ingen källkod
   och ingen `npm install`.
 - **Egen användare för utläggningen**, `kille-deploy`, skild från användaren som kör tjänsten
   (`DynamicUser`). Den får bara skriva i `/opt/kille-bord` och köra
@@ -417,8 +424,8 @@ förbindelsen. Namn kortas och rensas med `cleanName` som idag.
 Skript i `package.json`:
 
 ```json
-"bord": "tsx watch server/main.ts",
-"bord:build": "vite build --ssr server/main.ts --outDir dist-server"
+"bord": "KILLE_PARKERADE=tillat tsx watch server/main.ts",
+"bord:build": "vite build --ssr server/main.ts --outDir dist-server && mv dist-server/main.js dist-server/main.mjs"
 ```
 
 `tsx` är ett utvecklingsberoende, `ws` ett beroende som bara tjänsten använder. Alla
@@ -443,8 +450,9 @@ blir en egen spelare) eller två webbläsare:
 3. Öppna länken igen som den förra värden: platsen kommer tillbaka, värdskapet inte.
 4. Stoppa tjänsten med Ctrl-C och starta den igen. Båda webbläsarna återansluter och partiet
    fortsätter där det var.
-5. Stoppa tjänsten och ladda om startsidan: Skapa rum säger att servern inte svarar och gör ett
-   rum i fliken, och rum med WebRTC fungerar som förut.
+5. Stoppa tjänsten och ladda om startsidan: Spela startar ett parti mot botar i fliken, Skapa rum
+   (`#skapa-rum`) säger att servern inte svarar och gör ett rum i fliken, och rum med WebRTC
+   fungerar som förut.
 6. Starta tjänsten med `KILLE_MAX_BORD=2 KILLE_TOM_MIN=1` och se att gränserna och städningen
    slår till.
 

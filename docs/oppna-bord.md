@@ -195,7 +195,7 @@ Tagna av ägaren 2026-12-12; alla enligt förslaget.
 | 1 | Slumpade namn vid öppna bord, eller eget namn? | Slumpade. Inget att moderera. |
 | 2 | Får snabbbord en värd som kan ändra regler och botar? | Nej. Fasta regler, ingen värdpanel. |
 | 3 | Hur länge väntar snabbspel innan botar fyller? | 20 sekunder, utan förlängning. *Ändrat:* majoriteten röstar om start och antal botar, med en reservklocka på 2 minuter. |
-| 4 | Hur många platser har ett snabbbord? | Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4, Plump 4. |
+| 4 | Hur många platser har ett snabbbord? | Enkortskille 5, Gnav 5, Femkortskille 4, Krypkille 4, Hjärter 4, Plump 4. *Nu* (`QUICK_SIZE` i `host.ts`): Enkortskille 5, Esskille 5, Hjärter 4. |
 | 5 | Får en åskådare ta en botplats mellan partier? | Ja, vid "Spela igen" på öppna bord. Kräver en ändring i `GameHost`. Kan byggas sist. |
 | 6 | Snabbspel: en knapp per spel, eller en knapp och en spelväljare? | En knapp och en väljare som minns senaste spelet. |
 | 7 | Dagens parti nu eller senare? | Senare, som eget steg. Mest spelat nu. |
